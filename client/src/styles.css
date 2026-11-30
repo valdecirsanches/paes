@@ -2301,3 +2301,11 @@ button.lk-versao{background:none!important;border:0!important;box-shadow:none!im
 .fp-barra .fp-filtros{flex-direction:row;flex-wrap:wrap;gap:6px 22px;align-items:center}
 .fp-lista table.grade{width:auto;min-width:60%}
 .fp-lista table.grade th:nth-child(2),.fp-lista table.grade td:nth-child(2){min-width:260px}
+/* Atualizar passou para a linha dos filtros; "Informações do cliente" voltou compacto na coluna da direita */
+.fp-barra .fp-filtros .fp-atu{margin-left:auto;min-width:150px}
+.fp-dir .fp-cli{flex:none;gap:5px;padding:8px 10px}
+/* "Informações do cliente" ocupa o espaço vazio à direita da lista de unidades */
+.fp-unis-corpo{display:flex;gap:12px;align-items:stretch;flex:1}
+.fp-unis-corpo .fp-lista{flex:1 1 auto;margin-top:6px}
+.fp-unis-corpo .fp-cli{flex:0 0 290px;margin-top:6px;display:flex;flex-direction:column;gap:6px;padding:0 0 0 12px;border-left:1px solid #e8dfcd}
+.fp-unis-corpo .fp-cli h4{margin:0}
