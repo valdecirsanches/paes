@@ -1,3 +1,4 @@
+import { CHAVE_NFE_FOCO } from '../lib/abrirNfe.js';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../api.js';
 import { Modal } from '../components/ui.jsx';
@@ -273,6 +274,7 @@ export default function NFe({ onFechar }) {
 
   // bFiltroClick
   const seqFiltro = useRef(0);
+  const focarRef = useRef(null);
   const filtrar = useCallback(async (manter, fixa) => {
     const q = new URLSearchParams();
     const fx = fixa ?? (manter ? focoRef.current : null);
@@ -290,12 +292,23 @@ export default function NFe({ onFechar }) {
       if (minha !== seqFiltro.current) return; // resposta velha: o filtro já mudou
       recarregaDetalhe.current?.(manter || fixa ? (fixa ?? focoRef.current) : null);
       setLinhas(ordenaLinhas(rows, ordemRef.current)); setMarcados(new Set()); setDraft({}); setSubNfe('nfe');
-      setFoco((a) => (fixa && rows.some((r) => r.id === fixa) ? fixa : manter && rows.some((r) => r.id === a) ? a : rows.at(-1)?.id ?? null));
+      const alvo = focarRef.current && rows.some((r) => r.id === focarRef.current) ? focarRef.current : null;
+      if (alvo) focarRef.current = null;
+      setFoco((a) => (alvo ? alvo : fixa && rows.some((r) => r.id === fixa) ? fixa : manter && rows.some((r) => r.id === a) ? a : rows.at(-1)?.id ?? null));
     } catch (e) { if (minha === seqFiltro.current) notificar('erro', e.message); } finally { if (minha === seqFiltro.current) setOcupado(false); }
   }, [f, notificar]);
   // O filtro vale a cada alteração (sem botão Filtrar); espera 350 ms de pausa na digitação para não consultar a cada tecla.
   useEffect(() => { const t = setTimeout(() => filtrar(false), 350); return () => clearTimeout(t); }, [filtrar]);
   // outra tela (Faturamento, Comandas) gerou/alterou notas: recarrega a lista mantendo a nota em foco — sem descartar edição em andamento
+  // Faturamento/Comandas pedem para abrir a nota recém-gerada: mostra pendentes sem outros filtros e deixa a nota em foco
+  useEffect(() => {
+    const focar = (id) => { if (!id) return; focarRef.current = id; setF((x) => ({ ...x, periodo: false, cli: false, cliente: '', nfe1: '', nfe2: '', ref: '', st: { ...ST_INICIAL } })); setTimeout(() => recarga.current.filtrar(false, id), 400); };
+    let pend = null; try { pend = Number(sessionStorage.getItem(CHAVE_NFE_FOCO)) || null; sessionStorage.removeItem(CHAVE_NFE_FOCO); } catch { /* sem storage */ }
+    if (pend) focar(pend);
+    const ev = (e) => { try { sessionStorage.removeItem(CHAVE_NFE_FOCO); } catch { /* ok */ } focar(e.detail?.id); };
+    window.addEventListener('nfe-focar', ev);
+    return () => window.removeEventListener('nfe-focar', ev);
+  }, []);
   const recarga = useRef({});
   recarga.current = { filtrar, sujo: Object.keys(draft).length > 0 };
   useEffect(() => {

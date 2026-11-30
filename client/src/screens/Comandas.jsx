@@ -1,3 +1,4 @@
+import { abrirNfe } from '../lib/abrirNfe.js';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useDigitaNaLista } from '../lib/digitaNaLista.js';
 import { assinaUnidade, publicaUnidade, unidadeSelecionada, useRolarParaSelecionada } from '../lib/unidadeSel.js';
@@ -119,7 +120,7 @@ function PreviaComanda({ dados, unidadeNome, onFechar, notificar }) {
   );
 }
 
-export default function Comandas({ onFechar }) {
+export default function Comandas({ onFechar, abrirTela }) {
   const [unidades, setUnidades] = useState([]);
   const [fUni, setFUni] = useState({ g: '', u: '', c: '', t: '' }); // g = pesquisa geral (acima da grade); u/c/t = filtros nas colunas
   const unisVisiveis = useMemo(() => {
@@ -272,7 +273,7 @@ export default function Comandas({ onFechar }) {
       texto: `Gerar a NF-e com ${alvos.length} comanda(s) (${alvos.join(', ')}) — saída em ${brData(saida)}?`,
       sim: async () => {
         setOcupado(true);
-        try { const r = await api.post('/comandas/nfe', { ids: alvos, unidade: uniId, data_saida: saida }); notificar(r.avisos?.length ? 'aviso' : 'ok', `NF gerada (controle ${r.id}). Abra a tela NFe para emitir.${r.avisos?.length ? ` ATENÇÃO: ${r.avisos.join(' ')}` : ''}`); await atualizar(false); }
+        try { const r = await api.post('/comandas/nfe', { ids: alvos, unidade: uniId, data_saida: saida }); notificar(r.avisos?.length ? 'aviso' : 'ok', `NF gerada (controle ${r.id}). Abra a tela NFe para emitir.${r.avisos?.length ? ` ATENÇÃO: ${r.avisos.join(' ')}` : ''}`); await atualizar(false); setTimeout(() => setConfirma({ texto: 'NF gerada. Deseja acessar a NFe gerada?', sim: () => abrirNfe(abrirTela, r.id) }), 300); }
         catch (e) { notificar('erro', e.message); } finally { setOcupado(false); }
       },
     });

@@ -1,4 +1,5 @@
 [
+  {"fase": 416, "itens": ["Gerar NFe pelo Faturamento ou pelo Controle de comandas: depois de gerada, pergunta 'Deseja acessar a NFe gerada?' e, se Sim, abre a tela NFe já com a nota em foco."]},
   {"fase": 415, "itens": ["Faturamento: layout refeito com CSS Container Queries — a tela se organiza pela largura do próprio espaço (aba/painel/container), não da janela: 3 colunas → 2 → 1; Edição e lista de unidades também se reorganizam sozinhas."]},
   {"fase": 414, "itens": ["Faturamento: removido o botão Recolher filtros da lateral; a linha de filtros (Produtos/Programação/Status) ocupa toda a largura."]},
   {"fase": 413, "itens": ["Faturamento responsivo: a tela não passa mais da largura da janela (as seções quebram de linha), a grade de itens ocupa todo o espaço disponível e o botão Atualizar voltou ao topo da coluna da direita."]},

@@ -1,3 +1,4 @@
+import { abrirNfe } from '../lib/abrirNfe.js';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useDigitaNaLista } from '../lib/digitaNaLista.js';
 import { assinaUnidade, publicaUnidade, unidadeSelecionada, useRolarParaSelecionada } from '../lib/unidadeSel.js';
@@ -153,7 +154,7 @@ function Edicao({ linha, draft, mudar, resolver, comandas, onExcluirComanda, onS
 }
 
 /** Painel direito: comanda recém-gerada (pnlComanda). */
-function PainelComanda({ id, saida, onNfe, condicao, onFechar, onExcluida, onImpressa, unidadeNome, perguntar, aviso }) {
+function PainelComanda({ id, saida, onNfe, onNfeGerada, condicao, onFechar, onExcluida, onImpressa, unidadeNome, perguntar, aviso }) {
   const [dados, setDados] = useState(null);
   const [itemSel, setItemSel] = useState(null);
   const [detalhes, setDetalhes] = useState([]);
@@ -187,7 +188,7 @@ function PainelComanda({ id, saida, onNfe, condicao, onFechar, onExcluida, onImp
     if (itens.length === 0) { aviso('erro', 'Não há itens para emissão da NF.'); return; }
     try {
       const r = await api.post(`/faturamento/comandas/${id}/nfe`, { data_saida: saida });
-      aviso(r.avisos?.length ? 'aviso' : 'ok', `NF gerada (controle ${r.id}).${r.avisos?.length ? ` ATENÇÃO: ${r.avisos.join(' ')}` : ''}`); onFechar(); onNfe?.();
+      aviso(r.avisos?.length ? 'aviso' : 'ok', `NF gerada (controle ${r.id}).${r.avisos?.length ? ` ATENÇÃO: ${r.avisos.join(' ')}` : ''}`); onFechar(); onNfe?.(); onNfeGerada?.(r.id);
     } catch (e) { aviso('erro', e.message); }
   };
 
@@ -256,7 +257,7 @@ function PainelComanda({ id, saida, onNfe, condicao, onFechar, onExcluida, onImp
   );
 }
 
-export default function Faturamento({ onFechar }) {
+export default function Faturamento({ onFechar, abrirTela }) {
   const [aba, setAba] = useState('param'); // 'param' | 'edicao'
   const [recolhido, setRecolhido] = useState(false); // esconde calendários/unidades/filtros e deixa só as ações, para a grade ganhar espaço
   const [d1, setD1] = useState(hoje());
@@ -650,7 +651,7 @@ export default function Faturamento({ onFechar }) {
       </div>
 
       {painel && (
-        <PainelComanda id={painel} saida={emissao} onNfe={() => atualizar(true)} condicao={condicao} unidadeNome={atual?.unidade_nome ?? unidade?.unidade_nome} perguntar={perguntar} aviso={notificar}
+        <PainelComanda id={painel} saida={emissao} onNfe={() => atualizar(true)} onNfeGerada={(nid) => setTimeout(() => perguntar({ texto: 'NF gerada. Deseja acessar a NFe gerada?', opcoes: [{ rotulo: 'Sim', acao: () => abrirNfe(abrirTela, nid) }, { rotulo: 'Não' }] }), 250)} condicao={condicao} unidadeNome={atual?.unidade_nome ?? unidade?.unidade_nome} perguntar={perguntar} aviso={notificar}
           onFechar={() => setPainel(null)} onExcluida={() => { setPainel(null); atualizar(true); }} onImpressa={() => { setPainel(null); atualizar(true); }} />
       )}
 
