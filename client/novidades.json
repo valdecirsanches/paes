@@ -1,4 +1,5 @@
 [
+  {"fase": 413, "itens": ["Faturamento responsivo: a tela não passa mais da largura da janela (as seções quebram de linha), a grade de itens ocupa todo o espaço disponível e o botão Atualizar voltou ao topo da coluna da direita."]},
   {"fase": 412, "itens": ["Faturamento ▸ Edição: reorganizada igual à tela antiga — produto, cobrança (amarela) e quantidades (azuis) à esquerda; observações, opções e justificativa no meio; comandas e Salvar/Desfazer à direita."]},
   {"fase": 411, "itens": ["Faturamento: abas Edição/Parâmetros, Recolher filtros e Sair foram para a barra lateral esquerda (vertical) — ganha uma linha; a aba Edição ficou bem mais compacta."]},
   {"fase": 410, "itens": ["Faturamento ▸ Parâmetros: 'Informações do cliente' voltou (compacto, no espaço vazio à direita da lista de unidades) e o botão Atualizar foi para a linha dos filtros."]},

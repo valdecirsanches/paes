@@ -581,6 +581,7 @@ export default function Faturamento({ onFechar }) {
               </section>
               <div className="fp-dir">
               <section className="fp-card fp-acoes">
+                <button type="button" className="fp-atu" disabled={ocupado} onClick={() => atualizar(false)}>🔄 <u>A</u>tualizar</button>
                 <label className="fp-saida"><span>Saída</span><input type="date" value={emissao} onChange={(e) => e.target.value && setEmissao(e.target.value)} /></label>
                 <div className="fp-bts">
                   <button type="button" className="cv2-bt" disabled={!temItens || ocupado} onClick={gerarComanda}>📝 Gerar comanda</button>
@@ -602,7 +603,6 @@ export default function Faturamento({ onFechar }) {
                 <div className="fp-grupo"><span>Produtos</span><div className="seg">{['Mercadorias', 'Pães', 'Todos'].map((r, i) => <label key={r}><input type="radio" name="fat-prod" checked={rgMerc === i} onChange={() => setRgMerc(i)} /><span>{r}</span></label>)}</div></div>
                 <div className="fp-grupo"><span>Programação</span><div className="seg">{['Fixas', 'Extras', 'Todas'].map((r, i) => <label key={r}><input type="radio" name="fat-tipo" checked={rgTipo === i} onChange={() => setRgTipo(i)} /><span>{r}</span></label>)}</div></div>
                 <div className="fp-grupo"><span>Status</span><div className="seg">{['Pendentes', 'Cobrados', 'Descontos', 'Cancelados', 'Todos'].map((r, i) => <label key={r}><input type="radio" name="fat-stat" checked={rgStatus === i} onChange={() => setRgStatus(i)} /><span>{r}</span></label>)}</div></div>
-                <button type="button" className="fp-atu" disabled={ocupado} onClick={() => atualizar(false)}>🔄 <u>A</u>tualizar</button>
               </section>
             </div>
           </div>

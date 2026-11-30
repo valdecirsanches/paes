@@ -2352,3 +2352,22 @@ button.lk-versao{background:none!important;border:0!important;box-shadow:none!im
 .fe-corpo .cv2-destino input{background:#efe29a}
 .fe-corpo .cv2-card{border-radius:4px}
 .fe-lado textarea{min-height:60px;max-height:none;width:100%}
+
+/* Faturamento responsivo: nada passa da largura da janela; as seções quebram de linha e a grade de itens ocupa todo o espaço que sobra (largura e altura) */
+.fatur{min-width:0;overflow:hidden}
+.fat-principal{min-width:0;max-width:100%;overflow:hidden}
+.fat-nt{min-width:0;max-width:100%}
+.fat-nt>.fat-pagina{min-width:0;overflow:hidden}
+.fp-topo{flex-wrap:wrap}
+.fp-topo>*{min-width:0}
+.fp-per{flex:none}
+.fp-unis{flex:1 1 560px}
+.fp-dir{flex:1 1 300px;max-width:440px}
+.fp-lista{min-width:0}
+.fp-unis-corpo{flex-wrap:wrap}
+.fp-unis-corpo .fp-lista{flex:1 1 300px}
+.fp-unis-corpo .fp-cli{flex:1 1 230px;max-width:320px}
+.fp-barra .fp-filtros{min-width:0}
+.fp-barra .fp-filtros .fp-atu{display:none}
+.fat-grade{flex:1 1 0;min-height:0;min-width:0;width:100%;overflow:auto}
+.fat-grade table.fat-tab{width:100%}
