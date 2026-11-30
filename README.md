@@ -1020,6 +1020,9 @@ O campo numérico da Diária/Programação fixa (Extra, Preço, Cada, Qtde…) p
 ## Fase 220 — Diária: abas na lateral esquerda, na vertical
 As abas **Programação diária / Programação fixa / Reclamações** saíram da linha acima da grade e ficam na **lateral esquerda, na vertical** (texto de baixo para cima, como no sistema antigo), ganhando uma linha inteira para a edição e a grade.
 
+## Fase 406 — Correção do aviso da fixa (diária) e etiquetas de Cargas
+A consulta da fixa em `aviso-inclusao` passava o id no lugar do código (regressão da 404). Etiquetas de Cargas respeitam marcação/visibilidade/ordem e só registram impressão se enviadas.
+
 ## Fase 405 — Fixa: coluna Código e aviso de duplicidade
 Grade da fixa ganhou a coluna Código; ao digitar o produto numa inclusão avisa se já consta no dia da semana (rota `/status/:id/fixa-aviso`), e confirma ao gravar no mesmo horário.
 

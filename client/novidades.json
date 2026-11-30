@@ -1,4 +1,5 @@
 [
+  {"fase": 406, "itens": ["Diária ▸ incluir: CORRIGIDO o aviso 'pão já consta na fixa' (consulta da fixa usava o parâmetro errado desde a fase 404 e nunca encontrava). Reinicie a API.", "Cargas ▸ etiquetas: imprime só os itens marcados e visíveis, na ordem da grade (hora); avisa se há marcados ocultos pelo filtro; não registra como impressa se a impressora falhar."]},
   {"fase": 405, "itens": ["Programação fixa: nova coluna Código na grade; ao incluir, o aviso 'o pão já consta na fixa' (com os horários, marcando o mesmo horário) aparece ao sair/dar Enter no código do produto, e ao gravar pede confirmação se for o mesmo horário."]},
   {"fase": 404, "itens": ["Diária ▸ incluir: o aviso 'o pão já consta na fixa/diária' agora dispara ao SAIR do código do produto mesmo que o código seja o mesmo já mostrado, e reconhece o produto por CÓDIGO (cobre cadastros duplicados por cliente). Se a consulta falhar, aparece uma mensagem em vez de falhar em silêncio."]},
   {"fase": 403, "itens": ["Diária ▸ incluir: ao responder NÃO no aviso 'já consta neste horário', o cursor volta para a quantidade (Extra) e não vai mais para o campo Horário."]},

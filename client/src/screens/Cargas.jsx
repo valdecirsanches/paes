@@ -273,15 +273,21 @@ function CargaDiaria({ roteiros, notificar }) {
   useEffect(() => { if (!sel.foco) { setLog([]); return; } api.get(`/cargas/diaria/${sel.foco}/etiquetas`).then(setLog).catch(() => setLog([])); }, [sel.foco]);
 
   const etiquetas = async () => {
-    const ids = sel.marcados.size ? [...sel.marcados] : item ? [item.id] : []; // sem marcação: o item em foco
-    if (!ids.length) { notificar('erro', 'Selecione ao menos um item para impressão.'); return; }
+    // Só o que está MARCADO e VISÍVEL na grade, na ordem da grade (hora). Marcas em linhas escondidas por filtro não saem.
+    const ids = sel.marcados.size ? rows.filter((r) => sel.marcados.has(r.id)).map((r) => r.id) : item ? [item.id] : [];
+    const ocultas = sel.marcados.size - (sel.marcados.size ? ids.length : 0);
+    if (!ids.length) { notificar('erro', sel.marcados.size ? 'Os itens marcados estão ocultos pelo filtro da grade.' : 'Selecione ao menos um item para impressão.'); return; }
     try {
-      const dados = await api.post('/cargas/etiquetas/dados', { ids });
-      if (!(await confirmar(`Prosseguir com ${dados.length} etiqueta(s)?`))) return;
+      const dados0 = await api.post('/cargas/etiquetas/dados', { ids });
+      const porId = new Map(dados0.map((d) => [d.id, d]));
+      const dados = ids.map((id) => porId.get(id)).filter(Boolean); // mesma ordem da grade
+      if (dados.length !== ids.length) notificar('erro', `Atenção: ${ids.length - dados.length} item(ns) marcado(s) não foram encontrados no servidor.`);
+      if (!(await confirmar(`Prosseguir com ${dados.length} etiqueta(s)?${ocultas > 0 ? `\n(${ocultas} marcado(s) estão ocultos pelo filtro e NÃO serão impressos.)` : ''}`))) return;
       const pecas = dados.map((d) => etiquetaCarga({ ...d, nome: d.unidade_nome }));
-      await imprimirDocumento('etiqueta-carga', { corpo: pecas.map((p) => p.corpo).join(''), css: `${pecas[0].css}.e{page-break-after:always}`, semNavegador: temDestino('etiqueta-carga') }, notificar);
-      await api.post('/cargas/etiquetas', { ids }); // o navegador não confirma a impressão: registra ao enviar (como o Delphi)
-      notificar('ok', `${ids.length} etiqueta(s) enviada(s) para impressão.`);
+      const via = await imprimirDocumento('etiqueta-carga', { corpo: pecas.map((p) => p.corpo).join(''), css: `${pecas[0].css}.e{page-break-after:always}`, semNavegador: temDestino('etiqueta-carga') }, notificar);
+      if (via === 'erro') return; // impressora indisponível: não registra como impressa
+      await api.post('/cargas/etiquetas', { ids: dados.map((d) => d.id) }); // o navegador não confirma a impressão: registra ao enviar (como o Delphi)
+      notificar('ok', `${dados.length} etiqueta(s) enviada(s) para impressão.`);
       await carrega();
       if (sel.foco) api.get(`/cargas/diaria/${sel.foco}/etiquetas`).then(setLog).catch(() => {});
     } catch (e) { notificar('erro', e.message); }
