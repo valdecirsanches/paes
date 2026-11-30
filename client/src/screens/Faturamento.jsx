@@ -526,7 +526,7 @@ export default function Faturamento({ onFechar }) {
       <div className="fat-principal">
         <Toast aviso={aviso} />
         <div className="fat-nt">
-          <div className="fat-abas" role="tablist">
+          <div className="fat-abas" role="tablist" aria-label="Seções">
             <button role="tab" aria-selected={aba === 'edicao'} className={aba === 'edicao' ? 'on' : ''} onClick={() => trocarAba('edicao')}><span>Edição</span></button>
             <button role="tab" aria-selected={aba === 'param'} className={aba === 'param' ? 'on' : ''} onClick={() => trocarAba('param')}><span>Parâmetros</span></button>
             {aba === 'param' && !painel && <button type="button" className="fat-recolhe" onClick={() => setRecolhido((x) => !x)} title="Mostrar ou esconder calendários, unidades e filtros">{recolhido ? '▾ Mostrar filtros' : '▴ Recolher filtros'}</button>}

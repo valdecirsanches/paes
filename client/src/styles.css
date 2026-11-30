@@ -2309,3 +2309,28 @@ button.lk-versao{background:none!important;border:0!important;box-shadow:none!im
 .fp-unis-corpo .fp-lista{flex:1 1 auto;margin-top:6px}
 .fp-unis-corpo .fp-cli{flex:0 0 290px;margin-top:6px;display:flex;flex-direction:column;gap:6px;padding:0 0 0 12px;border-left:1px solid #e8dfcd}
 .fp-unis-corpo .fp-cli h4{margin:0}
+
+/* Faturamento: abas Edição/Parâmetros + Recolher filtros/Sair na LATERAL esquerda (vertical, como no sistema antigo) — ganha-se a linha do topo */
+.fat-nt{flex-direction:row;align-items:stretch}
+.fat-nt>.fat-pagina{flex:1;min-width:0}
+.fat-nt>.fat-abas{flex-direction:column;align-items:stretch;flex:none;gap:4px;padding:6px 0 6px 4px}
+.fat-nt>.fat-abas button{writing-mode:vertical-rl;transform:rotate(180deg);border:1px solid #e2d8c5;border-left:0;border-radius:0 10px 10px 0;padding:12px 4px;font-size:12.5px;white-space:nowrap;cursor:pointer;background:#ebe4d6;color:#6f5d42}
+.fat-nt>.fat-abas button[role=tab].on{background:#fff;color:#3b2d18;font-weight:700;box-shadow:none;border-top:3px solid var(--cor-btn)}
+.fat-nt>.fat-abas .fat-recolhe,.fat-nt>.fat-abas .fat-sair{margin:0;order:1;font-size:11.5px;padding:10px 4px}
+.fat-nt>.fat-abas .fat-recolhe{margin-top:auto}
+.fat-nt>.fat-abas .fat-recolhe+.fat-sair{margin-top:0}
+.fat-nt>.fat-abas .fat-sair:first-of-type{margin-top:auto}
+
+/* Edição do item de faturamento: bem mais compacta — produto e cobrança lado a lado com as observações/comandas ao lado */
+.fe-corpo{grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(250px,.8fr);gap:6px 8px;padding:4px 8px 6px;align-items:start}
+.fe-col{display:contents}
+.fe-corpo .cv2-card{padding:4px 8px 6px;margin:0}.fe-corpo .cv2-card h4{margin:0 0 3px;font-size:11px}
+.fe-corpo .fe-stats{grid-column:1 / 3;gap:6px}.fe-corpo .fe-stat{padding:2px 10px;flex-direction:row;gap:8px;align-items:baseline;border-radius:8px}
+.fe-corpo .fe-nums{gap:6px;margin-top:3px;grid-template-columns:repeat(auto-fit,minmax(84px,1fr))}
+.fe-corpo .cv2-lin{gap:6px}
+.fe-corpo input,.fe-corpo select{height:26px;font-size:12.5px;padding:0 6px}
+.fe-corpo label span,.fe-corpo .cv2-campo>span{font-size:10.5px}
+.fe-lado{grid-column:3;grid-row:1 / span 3;gap:5px}.fe-lado textarea{min-height:38px;max-height:48px}
+.fe-pilulas{flex-direction:row;flex-wrap:wrap;gap:4px 8px}
+.fe-cmds{padding:4px 6px}.fe-cmds-lista{max-height:70px}
+.fe .if-topo{padding:2px 8px;min-height:0}
