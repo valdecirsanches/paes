@@ -1020,6 +1020,10 @@ O campo numérico da Diária/Programação fixa (Extra, Preço, Cada, Qtde…) p
 ## Fase 220 — Diária: abas na lateral esquerda, na vertical
 As abas **Programação diária / Programação fixa / Reclamações** saíram da linha acima da grade e ficam na **lateral esquerda, na vertical** (texto de baixo para cima, como no sistema antigo), ganhando uma linha inteira para a edição e a grade.
 
+## Fase 403 — Aviso de duplicidade: "Não" devolve o foco ao Extra
+
+`DiariaTab.jsx` `gravarItem`: ao recusar a confirmação, `foca('extra')` (antes o foco pendente em `pedeFoco` era o da inclusão, 'hora').
+
 ## Fase 402 — Aviso do pão já existente ao digitar o produto
 
 `GET /api/status/:id/aviso-inclusao` agora aceita sem `hora` (lista todos os horários do produto na diária do dia e na fixa do dia da semana, se a fixa ainda não foi ativada); `DiariaTab.avisaExistente` mostra um toast de aviso em `aplicarProduto` (só inclusão).

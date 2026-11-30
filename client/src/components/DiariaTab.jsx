@@ -283,7 +283,7 @@ export default function DiariaTab({ status, data, filtro, roteiros, onChanged, n
         const linhas = [];
         if (av.diaria?.length) linhas.push(`⚠ "${nome}" JÁ CONSTA na programação deste dia às ${av.hora}: ${av.diaria.map((x) => `${Number(x.qtde)} (${x.programacao_fixa === 'True' ? 'fixo' : 'extra'})`).join(' + ')}.\nIncluir assim vai DOBRAR a produção neste horário.`);
         if (av.fixa?.length) linhas.push(`⚠ "${nome}" já consta na programação FIXA de ${imp.nomeDiaMaiusculo(av.data)} às ${av.hora} (${av.fixa.map((x) => Number(x.qtde)).join(' + ')}), e a fixa AINDA NÃO FOI ATIVADA para este dia.\nQuando a fixa for ativada, este pedido ficará em duplicidade com ela.`);
-        if (linhas.length && !(await confirmar(`${linhas.join('\n\n')}\n\nIncluir mesmo assim?`))) return false;
+        if (linhas.length && !(await confirmar(`${linhas.join('\n\n')}\n\nIncluir mesmo assim?`))) { foca('extra'); return false; } // "Não": volta para a quantidade (Extra), NÃO para o horário
       } catch { /* o aviso é uma ajuda: se não der para consultar, não impede de gravar */ }
     }
     setOcupado(true);
