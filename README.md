@@ -1020,6 +1020,9 @@ O campo numérico da Diária/Programação fixa (Extra, Preço, Cada, Qtde…) p
 ## Fase 220 — Diária: abas na lateral esquerda, na vertical
 As abas **Programação diária / Programação fixa / Reclamações** saíram da linha acima da grade e ficam na **lateral esquerda, na vertical** (texto de baixo para cima, como no sistema antigo), ganhando uma linha inteira para a edição e a grade.
 
+## Fase 412 — Faturamento: Edição como no Delphi
+Disposição em 3 colunas conforme a tela antiga.
+
 ## Fase 411 — Faturamento: abas na lateral e Edição compacta
 Abas/Recolher/Sair na barra lateral; Edição em 3 colunas, campos menores.
 
