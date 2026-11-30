@@ -125,11 +125,11 @@ router.get('/status/:id/aviso-inclusao', async (req, res) => {
   const [diaria] = await pool.query(
     `select d.id, left(d.hora, 5) as hora, (d.qtde_original + d.qtde_alterada) as qtde, d.programacao_fixa
        from tb_diaria d join tb_status s on s.id = d.id_status
-      where s.id_unidade = ? and s.data = ? and d.id_produto = ? and (? is null or d.hora = ?) and coalesce(d.cancelado, 'False') <> 'True' order by d.hora`, [st.id_unidade, data, p.id, h, h]);
+      where s.id_unidade = ? and s.data = ? and d.id_produto in (select id from tb_produtos where codigo = ?) and (? is null or d.hora = ?) and coalesce(d.cancelado, 'False') <> 'True' order by d.hora`, [st.id_unidade, data, String(p.codigo), h, h]);
   const [[ativada]] = await pool.query(
     `select count(*) as n from tb_diaria d join tb_status s on s.id = d.id_status where s.id_unidade = ? and s.data = ? and d.programacao_fixa = 'True'`, [st.id_unidade, data]);
   const [fixa] = Number(ativada.n) ? [[]] : await pool.query(
-    `select f.id, left(f.hora, 5) as hora, f.produto_qtde as qtde from tb_fixa f where f.id_unidade = ? and f.semana_dia = dayofweek(?) and f.id_produto = ? and (? is null or f.hora = ?) order by f.hora`, [st.id_unidade, data, p.id, h, h]);
+    `select f.id, left(f.hora, 5) as hora, f.produto_qtde as qtde from tb_fixa f where f.id_unidade = ? and f.semana_dia = dayofweek(?) and f.id_produto in (select id from tb_produtos where codigo = ?) and (? is null or f.hora = ?) order by f.hora`, [st.id_unidade, data, p.id, h, h]);
   res.json({ produto: p.descricao, data, hora: h ? h.slice(0, 5) : null, diaria, fixa });
 });
 

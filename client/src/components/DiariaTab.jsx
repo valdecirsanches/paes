@@ -172,7 +172,7 @@ export default function DiariaTab({ status, data, filtro, roteiros, onChanged, n
       if (av.fixa?.length) partes.push(`FIXA (ainda NÃO ativada neste dia): ${av.fixa.map((x) => `${x.hora} → ${Number(x.qtde)}${marca(x.hora)}`).join(' · ')}`);
       if (av.diaria?.length) partes.push(`DIÁRIA: ${av.diaria.map((x) => `${x.hora} → ${Number(x.qtde)} (${x.programacao_fixa === 'True' ? 'fixo' : 'extra'})${marca(x.hora)}`).join(' · ')}`);
       if (partes.length) mensagem('aviso', `⚠ "${p.descricao}" já consta em ${imp.nomeDiaMaiusculo(av.data)}: ${partes.join(' | ')}`, { id: 'aviso-produto', timeOut: 25000 });
-    } catch { /* aviso é ajuda: não atrapalha a digitação */ }
+    } catch (e) { console.warn('aviso-inclusao falhou:', e); mensagem('info', `Não foi possível verificar se "${p.descricao}" já consta na fixa/diária: ${e.message ?? e}`, { id: 'aviso-produto' }); }
   };
   const aplicarProduto = (p, alvo) => {
     const especial = bool(p.produto_especial);
@@ -205,7 +205,7 @@ export default function DiariaTab({ status, data, filtro, roteiros, onChanged, n
   const resolverCodigo = async (codigo, alvo = 'prod') => {
     const c = String(codigo ?? '').trim();
     if (!c || c === '0') { setModal({ tipo: 'busca', alvo }); return; }
-    if (alvo === 'prod' && c === ultimoCodigo.current) return true;
+    if (alvo === 'prod' && c === ultimoCodigo.current) { if (novo) avisaExistente({ codigo: c, descricao: draft?.produto_descricao || c }); return true; }
     try { aplicarProduto(await api.get(`/produtos/codigo/${encodeURIComponent(c)}${status?.id_cliente ? `?cliente=${status.id_cliente}` : ''}`), alvo); return true; } catch {
       notify.erro('Produto não encontrado!!!');
       foca(alvo === 'conv' ? 'conv' : 'codigo');
@@ -284,7 +284,7 @@ export default function DiariaTab({ status, data, filtro, roteiros, onChanged, n
         if (av.diaria?.length) linhas.push(`⚠ "${nome}" JÁ CONSTA na programação deste dia às ${av.hora}: ${av.diaria.map((x) => `${Number(x.qtde)} (${x.programacao_fixa === 'True' ? 'fixo' : 'extra'})`).join(' + ')}.\nIncluir assim vai DOBRAR a produção neste horário.`);
         if (av.fixa?.length) linhas.push(`⚠ "${nome}" já consta na programação FIXA de ${imp.nomeDiaMaiusculo(av.data)} às ${av.hora} (${av.fixa.map((x) => Number(x.qtde)).join(' + ')}), e a fixa AINDA NÃO FOI ATIVADA para este dia.\nQuando a fixa for ativada, este pedido ficará em duplicidade com ela.`);
         if (linhas.length && !(await confirmar(`${linhas.join('\n\n')}\n\nIncluir mesmo assim?`))) { foca('extra'); return false; } // "Não": volta para a quantidade (Extra), NÃO para o horário
-      } catch { /* o aviso é uma ajuda: se não der para consultar, não impede de gravar */ }
+      } catch (e) { console.warn('aviso-inclusao falhou:', e); mensagem('info', `Não foi possível verificar duplicidade: ${e.message ?? e}`); }
     }
     setOcupado(true);
     try {
