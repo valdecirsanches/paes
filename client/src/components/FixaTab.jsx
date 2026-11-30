@@ -87,11 +87,14 @@ export default function FixaTab({ status, roteiros, onChanged, notify, onEditand
     if (r.hora && r.produto_codigo && Number(r.produto_qtde) > 0) gravarRef.current?.(); else foca(r.hora ? 'qtde' : 'hora');
   }, 120);
   // Inclusão: avisa assim que o produto é digitado se ele já consta neste dia da semana na fixa (marca o mesmo horário).
+  const [avisoDup, setAvisoDup] = useState('');
+  useEffect(() => { if (!draft) setAvisoDup(''); }, [draft]); // some ao salvar/cancelar
   const avisaExistente = async (codigo, descricao) => {
     try {
       const av = await api.get(`/status/${status.id}/fixa-aviso?semana_dia=${draft?.semana_dia ?? dia}&produto_codigo=${encodeURIComponent(codigo)}&hora=${encodeURIComponent(draft?.hora ?? '')}`);
-      if (!av.itens.length) return;
+      if (!av.itens.length) { setAvisoDup(''); return; }
       const lista = av.itens.map((x) => `${x.hora} → ${Number(x.qtde)}${x.mesma_hora ? ' ◀ MESMO HORÁRIO!' : ''}`).join(' · ');
+      setAvisoDup(`⚠ "${descricao}" já consta na FIXA de ${DIAS[av.semana_dia - 1]}: ${lista}`);
       mensagem('aviso', `⚠ "${descricao}" já consta na FIXA de ${DIAS[av.semana_dia - 1]}: ${lista}`, { id: 'aviso-fixa', timeOut: 25000 });
     } catch (e) { console.warn('fixa-aviso falhou:', e); mensagem('info', `Não foi possível verificar se "${descricao}" já consta na fixa: ${e.message ?? e}`, { id: 'aviso-fixa' }); }
   };
@@ -268,6 +271,7 @@ export default function FixaTab({ status, roteiros, onChanged, notify, onEditand
               </div>
             )}
           </div>
+          {avisoDup && <div className="aviso-dup" role="alert">{avisoDup}</div>}
         </div>
       )}
 

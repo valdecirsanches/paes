@@ -174,6 +174,8 @@ export default function DiariaTab({ status, data, filtro, roteiros, onChanged, n
   });
 
   // Assim que o produto é digitado numa INCLUSÃO: informa se ele já consta hoje nesta empresa (diária e/ou programação FIXA ainda não ativada), com os horários.
+  const [avisoDup, setAvisoDup] = useState('');
+  useEffect(() => { if (!draft) setAvisoDup(''); }, [draft]); // some ao salvar/cancelar
   const avisaExistente = async (p) => {
     try {
       const d = draft;
@@ -182,6 +184,7 @@ export default function DiariaTab({ status, data, filtro, roteiros, onChanged, n
       const partes = [];
       if (av.fixa?.length) partes.push(`FIXA (ainda NÃO ativada neste dia): ${av.fixa.map((x) => `${x.hora} → ${Number(x.qtde)}${marca(x.hora)}`).join(' · ')}`);
       if (av.diaria?.length) partes.push(`DIÁRIA: ${av.diaria.map((x) => `${x.hora} → ${Number(x.qtde)} (${x.programacao_fixa === 'True' ? 'fixo' : 'extra'})${marca(x.hora)}`).join(' · ')}`);
+      setAvisoDup(partes.length ? `⚠ "${p.descricao}" já consta em ${imp.nomeDiaMaiusculo(av.data)}: ${partes.join(' | ')}` : '');
       if (partes.length) mensagem('aviso', `⚠ "${p.descricao}" já consta em ${imp.nomeDiaMaiusculo(av.data)}: ${partes.join(' | ')}`, { id: 'aviso-produto', timeOut: 25000 });
     } catch (e) { console.warn('aviso-inclusao falhou:', e); mensagem('info', `Não foi possível verificar se "${p.descricao}" já consta na fixa/diária: ${e.message ?? e}`, { id: 'aviso-produto' }); }
   };
@@ -505,6 +508,7 @@ export default function DiariaTab({ status, data, filtro, roteiros, onChanged, n
             )}
             <TopoItem lateral novo={novo} sujo={editando} cliente={status?.cliente_nome ?? ''} contexto={status?.unidade_nome ?? ''} data={v.data ? `${diaDaSemana(v.data)}, ${brData(v.data)}` : ''} />
           </div>
+          {avisoDup && <div className="aviso-dup" role="alert">{avisoDup}</div>}
         </div>
       )}
 

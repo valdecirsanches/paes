@@ -2291,3 +2291,6 @@ button.lk-versao{background:none!important;border:0!important;box-shadow:none!im
 
 /* NFe: aviso de nota incompleta (geração interrompida) */
 .nf2-incompleta{display:flex;gap:10px;align-items:center;justify-content:space-between;margin:6px 0;padding:8px 12px;background:#fff1d6;border:1px solid #e0a63a;border-radius:8px;color:#5a3a00;font-size:13px}
+
+/* Aviso "o pão já consta" (diária/fixa): linha vermelha abaixo do item, fica até salvar/cancelar */
+.aviso-dup { margin: 6px 0 0; padding: 5px 10px; border-top: 3px solid #d00000; background: #fff0f0; color: #a00000; font-weight: 700; }

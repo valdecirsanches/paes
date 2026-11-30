@@ -1,4 +1,5 @@
 [
+  {"fase": 408, "itens": ["Diária e Fixa ▸ incluir: o aviso 'o pão já consta' agora também fica numa linha vermelha abaixo do item, até salvar ou cancelar."]},
   {"fase": 407, "itens": ["Diária e Fixa ▸ incluir: agora o SERVIDOR trava a inclusão do mesmo pão no mesmo horário (diária, ou fixa ainda não ativada) e pede confirmação — não depende mais do aviso da tela. Reinicie a API."]},
   {"fase": 406, "itens": ["Diária ▸ incluir: CORRIGIDO o aviso 'pão já consta na fixa' (consulta da fixa usava o parâmetro errado desde a fase 404 e nunca encontrava). Reinicie a API.", "Cargas ▸ etiquetas: imprime só os itens marcados e visíveis, na ordem da grade (hora); avisa se há marcados ocultos pelo filtro; não registra como impressa se a impressora falhar."]},
   {"fase": 405, "itens": ["Programação fixa: nova coluna Código na grade; ao incluir, o aviso 'o pão já consta na fixa' (com os horários, marcando o mesmo horário) aparece ao sair/dar Enter no código do produto, e ao gravar pede confirmação se for o mesmo horário."]},
