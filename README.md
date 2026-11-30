@@ -1020,6 +1020,9 @@ O campo numérico da Diária/Programação fixa (Extra, Preço, Cada, Qtde…) p
 ## Fase 220 — Diária: abas na lateral esquerda, na vertical
 As abas **Programação diária / Programação fixa / Reclamações** saíram da linha acima da grade e ficam na **lateral esquerda, na vertical** (texto de baixo para cima, como no sistema antigo), ganhando uma linha inteira para a edição e a grade.
 
+## Fase 417 — NFC-e na Programação diária
+server/services/nfce.js + routes/nfce.js (tb_nfce, config em tb_config_app); client NfceDialog. Corpo da API provisório; caminho via NFCE_API_PATH.
+
 ## Fase 416 — Acessar a NFe gerada
 Pergunta ao gerar (Faturamento/Comandas) e abre a NFe em foco (lib/abrirNfe.js + evento nfe-focar).
 

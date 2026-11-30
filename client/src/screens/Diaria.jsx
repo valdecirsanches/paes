@@ -10,6 +10,7 @@ import FixaTab from '../components/FixaTab.jsx';
 import ReclamacoesTab from '../components/ReclamacoesTab.jsx';
 import ConfigTab from '../components/ConfigTab.jsx';
 import { Toast } from '../components/toast.jsx';
+import NfceDialog from '../components/NfceDialog.jsx';
 import { Modal } from '../components/ui.jsx';
 import { useDigitaNaLista } from '../lib/digitaNaLista.js';
 import { Busca, useBusca } from '../components/cad.jsx';
@@ -174,6 +175,7 @@ export default function Diaria({ onFechar, ativa = true }) {
       && executar(() => api.post('/diaria/ajusta-preco-lote', { data }), (r) => `${r.atualizados} itens atualizados.`)]]),
   ];
   const [menuAberto, setMenuAberto] = useState(false);
+  const [nfce, setNfce] = useState(null); // null | 'emitir' | 'cfg'
   const [ausentes, setAusentes] = useState(null); // { lista, marc } — empresas fora da lista do dia
   const incluirAusentes = async () => {
     const ids = [...ausentes.marc]; if (!ids.length) return;
@@ -190,6 +192,8 @@ export default function Diaria({ onFechar, ativa = true }) {
     <div className="tela dr2" ref={raiz}>
 
       <Toast aviso={aviso} />
+      {nfce && sel && <NfceDialog status={sel} abrirConfig={nfce === 'cfg'} onFechar={() => setNfce(null)} onAviso={(m) => notify.ok(m)} />}
+      {nfce === 'cfg' && !sel && <NfceDialog status={{ id: 0 }} abrirConfig onFechar={() => setNfce(null)} onAviso={(m) => notify.ok(m)} />}
       {ausentes && (
         <Modal titulo={`Empresas que não aparecem em ${diaExtenso(data)}`} onFechar={() => setAusentes(null)} largo>
           <div style={{ padding: '6px 10px', maxWidth: 900 }}>
@@ -254,7 +258,7 @@ export default function Diaria({ onFechar, ativa = true }) {
               {[1, 2, 0, 3].map((s) => <span key={s} className={`dr2-pill s${s}`}><i />{contagem[s]} {STATUS[s].toLowerCase()}</span>)}
             </div>
             <div className="dr2-mais">
-              {!ehFabrica() && <><button type="button" className="dr2-b prim" aria-haspopup="menu" aria-expanded={menuAberto} onClick={() => setMenuAberto((x) => !x)}>⚡ Ações do dia ▾</button>
+              {!ehFabrica() && <><button type="button" className="dr2-b" disabled={!sel} onClick={() => setNfce('emitir')} title="Emitir NFC-e (consumidor) do cliente selecionado neste dia">🧾 NFC-e</button><button type="button" className="dr2-b" onClick={() => setNfce('cfg')} title="Configurar a emissão de NFC-e (série, CSC, ambiente)" aria-label="Configurar NFC-e">⚙</button><button type="button" className="dr2-b prim" aria-haspopup="menu" aria-expanded={menuAberto} onClick={() => setMenuAberto((x) => !x)}>⚡ Ações do dia ▾</button>
               {menuAberto && (
                 <>
                   <div className="nf2-veu" onClick={() => setMenuAberto(false)} />

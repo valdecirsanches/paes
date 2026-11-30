@@ -96,3 +96,15 @@ test('inclusão repetida em até 15 s não grava de novo (anti-duplicidade da di
   const e = await _umaVez('k3', grava); // falhou antes: pode tentar de novo
   assert.equal(e.repetido, false);
 });
+
+test('nfce: cpfValido e montaJsonNfce', async () => {
+  const { cpfValido, montaJsonNfce } = await import('../src/services/nfce.js');
+  assert.equal(cpfValido(''), true);
+  assert.equal(cpfValido('529.982.247-25'), true);
+  assert.equal(cpfValido('111.111.111-11'), false);
+  assert.equal(cpfValido('123'), false);
+  const j = montaJsonNfce({ cfg: { serie: 1, ambiente: 2, id_token: '1', csc: 'x', cfop: '5102', forma_pagamento: '01' }, numero: 7, cpf: '', forma: '17',
+    itens: [{ produto_codigo: '10.04', descricao: 'PAO', ncm_final: '19059090', qtde: 10, preco: 0.76, cada: 1, valor: 7.6 }] });
+  assert.equal(j.modelo, 65); assert.equal(j.numero, 7); assert.equal(j.totais.valorNota, 7.6);
+  assert.equal(j.pagamentos[0].forma, '17'); assert.equal(j.consumidor, null);
+});
