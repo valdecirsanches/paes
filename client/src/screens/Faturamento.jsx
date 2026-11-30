@@ -562,29 +562,7 @@ export default function Faturamento({ onFechar }) {
                   </table>
                 </div>
               </section>
-              <section className="fp-card fp-cli">
-                <h4>🧾 Informações do cliente</h4>
-                <label className="fp-lb">Tipo de faturamento (Nota Fiscal)</label>
-                <select value={uniV?.tipo_faturamento ?? ''} disabled={!unidade} onChange={(e) => setUniDraft((d) => ({ ...d, tipo_faturamento: e.target.value }))}>
-                  <option value="" />
-                  {TIPOS.map(([v, r]) => <option key={v} value={v}>{r}</option>)}
-                </select>
-                <Pilula marcado={verdadeiro(uniV?.emite_comanda_diaria)} onChange={(e) => unidade && setUniDraft((d) => ({ ...d, emite_comanda_diaria: e.target.checked ? 'True' : 'False' }))}>Com emissão de comanda diária</Pilula>
-                <Pilula marcado={verdadeiro(uniV?.quitar_automaticamente)} onChange={(e) => unidade && setUniDraft((d) => ({ ...d, quitar_automaticamente: e.target.checked ? 'True' : 'False' }))}>Quitar automaticamente</Pilula>
-                <div className="fp-grava">
-                  <button type="button" className="cv2-bt prim" disabled={!Object.keys(uniDraft).length} onClick={gravarUnidade}>✔ Gravar</button>
-                  <button type="button" className="cv2-bt" disabled={!Object.keys(uniDraft).length} onClick={() => setUniDraft({})}>✘ Descartar</button>
-                </div>
-                {unidade && !verdadeiro(uniV.emite_comanda_diaria) && <div className="fp-aviso">Não emitir comanda diária para {unidade.nome}</div>}
-              </section>
-            </div>
-
-            <div className="fp-linha fp-barra">
-              <section className="fp-card fp-filtros">
-                <div className="fp-grupo"><span>Produtos</span><div className="seg">{['Mercadorias', 'Pães', 'Todos'].map((r, i) => <label key={r}><input type="radio" name="fat-prod" checked={rgMerc === i} onChange={() => setRgMerc(i)} /><span>{r}</span></label>)}</div></div>
-                <div className="fp-grupo"><span>Programação</span><div className="seg">{['Fixas', 'Extras', 'Todas'].map((r, i) => <label key={r}><input type="radio" name="fat-tipo" checked={rgTipo === i} onChange={() => setRgTipo(i)} /><span>{r}</span></label>)}</div></div>
-                <div className="fp-grupo"><span>Status</span><div className="seg">{['Pendentes', 'Cobrados', 'Descontos', 'Cancelados', 'Todos'].map((r, i) => <label key={r}><input type="radio" name="fat-stat" checked={rgStatus === i} onChange={() => setRgStatus(i)} /><span>{r}</span></label>)}</div></div>
-              </section>
+              <div className="fp-dir">
               <section className="fp-card fp-acoes">
                 <button type="button" className="fp-atu" disabled={ocupado} onClick={() => atualizar(false)}>🔄 <u>A</u>tualizar</button>
                 <label className="fp-saida"><span>Saída</span><input type="date" value={emissao} onChange={(e) => e.target.value && setEmissao(e.target.value)} /></label>
@@ -599,6 +577,15 @@ export default function Faturamento({ onFechar }) {
                 <ul className="fat-legenda">
                   {LEGENDA.map(([cor, r]) => <li key={r}><i style={{ background: SUAVES.get(cor)?.[0] ?? cor, boxShadow: `inset 3px 0 0 ${cor}` }} />{r}</li>)}
                 </ul>
+              </section>
+              </div>
+            </div>
+
+            <div className="fp-linha fp-barra">
+              <section className="fp-card fp-filtros">
+                <div className="fp-grupo"><span>Produtos</span><div className="seg">{['Mercadorias', 'Pães', 'Todos'].map((r, i) => <label key={r}><input type="radio" name="fat-prod" checked={rgMerc === i} onChange={() => setRgMerc(i)} /><span>{r}</span></label>)}</div></div>
+                <div className="fp-grupo"><span>Programação</span><div className="seg">{['Fixas', 'Extras', 'Todas'].map((r, i) => <label key={r}><input type="radio" name="fat-tipo" checked={rgTipo === i} onChange={() => setRgTipo(i)} /><span>{r}</span></label>)}</div></div>
+                <div className="fp-grupo"><span>Status</span><div className="seg">{['Pendentes', 'Cobrados', 'Descontos', 'Cancelados', 'Todos'].map((r, i) => <label key={r}><input type="radio" name="fat-stat" checked={rgStatus === i} onChange={() => setRgStatus(i)} /><span>{r}</span></label>)}</div></div>
               </section>
             </div>
           </div>

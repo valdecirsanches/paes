@@ -1313,7 +1313,7 @@ dialog.modal:has(.ee) .ee{min-width:0}
 .fat-faixa.vermelha{color:#a2331b}
 .fat-cmd tfoot td{background:#5c4a2d}
 .fat-recolhe{margin-left:auto;margin-bottom:4px;border:1px solid #d8cdbb;background:#fff;border-radius:9px;padding:5px 14px;font-size:13px;color:#5c4a2d;cursor:pointer}.fat-recolhe+.fat-sair{margin-left:8px}
-.fp-min .fp-topo{display:none}
+.fp-min .fp-per,.fp-min .fp-unis{display:none}
 .fp-min .fp-filtros{flex-direction:row;flex-wrap:wrap;gap:6px 18px}
 .fat-tab thead th,.fat-cmd thead th{background:#6b5a3e;color:#fff;border-color:#85734f}
 .fat-tab thead tr.bandas th{background:#52432c}
@@ -2294,3 +2294,10 @@ button.lk-versao{background:none!important;border:0!important;box-shadow:none!im
 
 /* Aviso "o pão já consta" (diária/fixa): linha vermelha abaixo do item, fica até salvar/cancelar */
 .aviso-dup { margin: 6px 0 0; padding: 5px 10px; border-top: 3px solid #d00000; background: #fff0f0; color: #a00000; font-weight: 700; }
+
+/* Faturamento ▸ Parâmetros: sem o painel "Informações do cliente" (isso é do cadastro); Atualizar/Saída e Valor total sobem para a direita da lista; filtros numa linha só */
+.fp-dir{flex:0 1 400px;display:flex;flex-direction:column;gap:8px;min-width:300px}
+.fp-dir .fp-acoes,.fp-dir .fp-valor{flex:none}
+.fp-barra .fp-filtros{flex-direction:row;flex-wrap:wrap;gap:6px 22px;align-items:center}
+.fp-lista table.grade{width:auto;min-width:60%}
+.fp-lista table.grade th:nth-child(2),.fp-lista table.grade td:nth-child(2){min-width:260px}

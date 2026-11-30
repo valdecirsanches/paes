@@ -1020,6 +1020,9 @@ O campo numérico da Diária/Programação fixa (Extra, Preço, Cada, Qtde…) p
 ## Fase 220 — Diária: abas na lateral esquerda, na vertical
 As abas **Programação diária / Programação fixa / Reclamações** saíram da linha acima da grade e ficam na **lateral esquerda, na vertical** (texto de baixo para cima, como no sistema antigo), ganhando uma linha inteira para a edição e a grade.
 
+## Fase 409 — Faturamento: ganho de espaço
+Removido o painel Informações do cliente dos Parâmetros; ações e valor total ao lado das unidades; filtros em uma linha.
+
 ## Fase 408 — Linha vermelha do aviso de duplicidade
 O aviso fica fixo abaixo do item (vermelho) até salvar/cancelar, além do toast.
 
