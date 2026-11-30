@@ -229,7 +229,15 @@ export default function DiariaTab({ status, data, filtro, roteiros, onChanged, n
   };
   const desfazer = () => { setDraft(null); };
 
-  const gravar = async (manterPainel = false) => { // manterPainel: grava sem fechar a edição (passagem de um item para outro com as setas)
+  // TRAVA contra gravação dupla: Enter/F5/clique repetidos (internet lenta) disparavam um 2º envio antes da resposta do 1º e o item era incluído 2x (produção em dobro).
+  // É um ref (síncrono), não estado: o estado `ocupado` só muda no próximo render e não segurava o 2º disparo.
+  const gravandoRef = useRef(false);
+  const gravar = async (manterPainel = false) => {
+    if (gravandoRef.current) return false;
+    gravandoRef.current = true;
+    try { return await gravarItem(manterPainel); } finally { gravandoRef.current = false; }
+  };
+  const gravarItem = async (manterPainel = false) => { // manterPainel: grava sem fechar a edição (passagem de um item para outro com as setas)
     const r = draft;
     if (!r) return true;
     const qtde = (Number(r.qtde_original) || 0) + (Number(r.qtde_alterada) || 0);
@@ -255,6 +263,16 @@ export default function DiariaTab({ status, data, filtro, roteiros, onChanged, n
         conversao_produto_qtde: Number(r.conversao_produto_qtde) || 0, conversao_produto_valor: Number(r.conversao_produto_valor) || 0,
       } : {}),
     };
+    if (novo) { // inclusão: avisa se o mesmo pão já consta NAQUELE horário (na diária ou na fixa que ainda não foi ativada para o dia)
+      try {
+        const av = await api.get(`/status/${status.id}/aviso-inclusao?data=${r.data}&hora=${encodeURIComponent(r.hora)}&produto_codigo=${encodeURIComponent(r.produto_codigo)}`);
+        const nome = r.produto_descricao_expedicao || r.produto_descricao;
+        const linhas = [];
+        if (av.diaria?.length) linhas.push(`⚠ "${nome}" JÁ CONSTA na programação deste dia às ${av.hora}: ${av.diaria.map((x) => `${Number(x.qtde)} (${x.programacao_fixa === 'True' ? 'fixo' : 'extra'})`).join(' + ')}.\nIncluir assim vai DOBRAR a produção neste horário.`);
+        if (av.fixa?.length) linhas.push(`⚠ "${nome}" já consta na programação FIXA de ${imp.nomeDiaMaiusculo(av.data)} às ${av.hora} (${av.fixa.map((x) => Number(x.qtde)).join(' + ')}), e a fixa AINDA NÃO FOI ATIVADA para este dia.\nQuando a fixa for ativada, este pedido ficará em duplicidade com ela.`);
+        if (linhas.length && !(await confirmar(`${linhas.join('\n\n')}\n\nIncluir mesmo assim?`))) return false;
+      } catch { /* o aviso é uma ajuda: se não der para consultar, não impede de gravar */ }
+    }
     setOcupado(true);
     try {
       let id = r.id;

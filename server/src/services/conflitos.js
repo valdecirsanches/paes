@@ -5,8 +5,10 @@ import { addDays, isIsoDate } from '../rules.js';
 //  1) fixa_ausente: item da Programação FIXA que não consta na diária (mesmo produto, hora e quantidade);
 //  2) fixa_fora_producao: item da fixa com produção fora do esquema (comum = mesmo dia da entrega; especial = 1 dia antes);
 //  3) fora_producao: o mesmo, para o item da diária.
+//  + duplicado_diaria: mesmo produto lançado 2x+ no mesmo horário da diária (produção em dobro — prejuízo); pedido do atendimento após uma inclusão duplicada.
 // (As conferências extras que existiram nas fases 3xx — preço zero, duplicado, quantidade atípica, situação etc. — foram retiradas: ruído demais.)
 export const REGRAS = {
+  duplicado_diaria: 'PROGRAMAÇÃO DIÁRIA — item duplicado no mesmo horário (possível produção em dobro)',
   fixa_ausente: 'PROGRAMAÇÃO FIXA — não consta na diária',
   fixa_fora_producao: 'PROGRAMAÇÃO FIXA — produção fora do esquema',
   fora_producao: 'PROGRAMAÇÃO DIÁRIA — produção fora do esquema',
@@ -54,6 +56,17 @@ export async function verificaProgramacao(de, ate, db = pool) {
   const FCOLS = `f.id as id_item, ps.id as id_status, ps.id_unidade, ps.data, un.nome as unidade, left(f.hora, 5) as hora,
       coalesce(nullif(f.produto_descricao_expedicao, ''), pr.descricao) as produto, f.produto_qtde as qtde, f.producao_dias as dias_prod,
       coalesce(rf.produto_especial, 'False') as especial`;
+
+  const duplicados = await q(`select p.id as id_item, p.id_status, p.id_unidade, p.data, left(p.hora, 5) as hora, un.nome as unidade, d.n,
+      coalesce(nullif(p.produto_descricao_expedicao, ''), p.produto_descricao) as produto, (p.qtde_original + p.qtde_alterada) as qtde, p.programacao_fixa
+    from tb_diaria p
+      join (select id_status, id_produto, hora, count(*) as n from tb_diaria
+             where data between ? and ? and coalesce(cancelado, 'False') <> 'True' group by id_status, id_produto, hora having count(*) > 1) d
+        on d.id_status = p.id_status and d.id_produto = p.id_produto and d.hora = p.hora
+      left join tb_unidades un on un.id = p.id_unidade
+    where p.data between ? and ? and coalesce(p.cancelado, 'False') <> 'True'
+    order by p.data, un.nome, p.hora, p.id limit ${LIMITE}`, [per.de, per.ate, per.de, per.ate]);
+  add('duplicado_diaria', duplicados, (l) => `Lançado ${l.n}x neste horário (${l.programacao_fixa === 'True' ? 'item fixo' : 'item extra'}): confira se não é produção em dobro.`);
 
   const fixaAus = await q(`select ${FCOLS} ${FIXA}
       and exists (select 1 from tb_diaria p2 where p2.id_status = ps.id and p2.programacao_fixa = 'True')

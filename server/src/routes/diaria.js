@@ -98,9 +98,45 @@ router.get('/status/:id/diaria', async (req, res) => {
   res.json(rows);
 });
 
+// Anti-duplicidade: o mesmo pedido de inclusão (mesmo usuário, empresa, produto, data, hora, qtde e obs) repetido em até 15 s — duplo Enter/F5/clique com internet
+// lenta, ou reenvio automático — NÃO grava de novo: devolve o item que já foi gravado (ou que ainda está sendo gravado). Evita produção em dobro.
+const recentes = new Map();
+function umaVez(chave, fn, ms = 15000) {
+  const agora = Date.now();
+  for (const [k, v] of recentes) if (agora - v.t > ms) recentes.delete(k);
+  const ja = recentes.get(chave);
+  if (ja) return ja.p.then((id) => ({ id, repetido: true }));
+  const p = fn();
+  recentes.set(chave, { p, t: agora });
+  p.catch(() => recentes.delete(chave));
+  return p.then((id) => ({ id, repetido: false }));
+}
+export const _umaVez = umaVez;
+
+// Aviso ao incluir: o mesmo produto já consta NAQUELE horário na diária do dia, ou na programação FIXA (quando a fixa ainda não foi ativada para o dia)?
+router.get('/status/:id/aviso-inclusao', async (req, res) => {
+  const st = await getStatus(pool, req.params.id);
+  const data = isIsoDate(String(req.query.data ?? '')) ? String(req.query.data) : st.data;
+  const hora = String(req.query.hora ?? '').trim();
+  if (!hora || !req.query.produto_codigo) return res.json({ diaria: [], fixa: [] });
+  const p = await produtoPorCodigo(pool, req.query.produto_codigo, st.id_cliente);
+  if (!p) return res.json({ diaria: [], fixa: [] });
+  const h = hhmmss(hora);
+  const [diaria] = await pool.query(
+    `select d.id, left(d.hora, 5) as hora, (d.qtde_original + d.qtde_alterada) as qtde, d.programacao_fixa
+       from tb_diaria d join tb_status s on s.id = d.id_status
+      where s.id_unidade = ? and s.data = ? and d.id_produto = ? and d.hora = ? and coalesce(d.cancelado, 'False') <> 'True'`, [st.id_unidade, data, p.id, h]);
+  const [[ativada]] = await pool.query(
+    `select count(*) as n from tb_diaria d join tb_status s on s.id = d.id_status where s.id_unidade = ? and s.data = ? and d.programacao_fixa = 'True'`, [st.id_unidade, data]);
+  const [fixa] = Number(ativada.n) ? [[]] : await pool.query(
+    `select f.id, left(f.hora, 5) as hora, f.produto_qtde as qtde from tb_fixa f where f.id_unidade = ? and f.semana_dia = dayofweek(?) and f.id_produto = ? and f.hora = ?`, [st.id_unidade, data, p.id, h]);
+  res.json({ produto: p.descricao, data, hora: h.slice(0, 5), diaria, fixa });
+});
+
 // Incluir item avulso (programação extra)
 router.post('/status/:id/diaria', async (req, res) => {
-  const id = await tx(async (c) => {
+  const chave = [req.params.id, req.userId ?? '', req.body?.produto_codigo, req.body?.data, req.body?.hora, Number(req.body?.qtde_alterada) || 0, req.body?.obs ?? ''].join('|');
+  const { id, repetido } = await umaVez(chave, () => tx(async (c) => {
     let st = await getStatus(c, req.params.id);
     const b = pick(req.body, CAMPOS_EDITAVEIS);
     const data = b.data || st.data;
@@ -140,8 +176,9 @@ router.post('/status/:id/diaria', async (req, res) => {
     await ajustaCobranca(c, r.insertId);
     await atualizaStatus(c, st.id);
     return r.insertId;
-  });
-  res.status(201).json({ id });
+  }));
+  if (repetido) { console.warn(`[diaria] inclusão repetida ignorada (item ${id})`); audita(res, { efeito: { duplicidade_evitada: true, id_item: id } }); }
+  res.status(201).json({ id, repetido });
 });
 
 // Alterar item

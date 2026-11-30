@@ -81,3 +81,18 @@ test('ncmDoItem: NCM digitado no item vale; igual ao do tributo volta a seguir o
   assert.deepEqual(ncmDoItem({ manualAtual: true, trocouTributo: true, doTrib }), { ncm: '19059090', manual: false });
   assert.deepEqual(ncmDoItem({ doTrib }), { ncm: '19059090', manual: false });
 });
+
+import { _umaVez } from '../src/routes/diaria.js';
+test('inclusão repetida em até 15 s não grava de novo (anti-duplicidade da diária)', async () => {
+  let gravacoes = 0;
+  const grava = () => new Promise((ok) => setTimeout(() => { gravacoes += 1; ok(100 + gravacoes); }, 30));
+  const [a, b, c] = await Promise.all([_umaVez('k1', grava), _umaVez('k1', grava), _umaVez('k1', grava)]);
+  assert.equal(gravacoes, 1);
+  assert.deepEqual([a, b, c].map((x) => x.id), [101, 101, 101]);
+  assert.deepEqual([a, b, c].map((x) => x.repetido), [false, true, true]);
+  const d = await _umaVez('k2', grava); // outra chave: grava normalmente
+  assert.equal(d.id, 102); assert.equal(gravacoes, 2);
+  await assert.rejects(() => _umaVez('k3', () => Promise.reject(new Error('x'))), /x/);
+  const e = await _umaVez('k3', grava); // falhou antes: pode tentar de novo
+  assert.equal(e.repetido, false);
+});
