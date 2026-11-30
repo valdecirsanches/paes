@@ -1020,6 +1020,10 @@ O campo numérico da Diária/Programação fixa (Extra, Preço, Cada, Qtde…) p
 ## Fase 220 — Diária: abas na lateral esquerda, na vertical
 As abas **Programação diária / Programação fixa / Reclamações** saíram da linha acima da grade e ficam na **lateral esquerda, na vertical** (texto de baixo para cima, como no sistema antigo), ganhando uma linha inteira para a edição e a grade.
 
+## Fase 402 — Aviso do pão já existente ao digitar o produto
+
+`GET /api/status/:id/aviso-inclusao` agora aceita sem `hora` (lista todos os horários do produto na diária do dia e na fixa do dia da semana, se a fixa ainda não foi ativada); `DiariaTab.avisaExistente` mostra um toast de aviso em `aplicarProduto` (só inclusão).
+
 ## Fase 401 — Diária: fim da inclusão duplicada e aviso de pão repetido no horário
 
 Causa do duplicado: `gravar()` não tinha trava própria (só os botões checavam o estado `ocupado`, que muda no render seguinte); o `enterComoTab` chama `gravarRef` direto, então Enter repetido com a resposta lenta enviava 2 POSTs. Correções: `gravandoRef` (ref síncrono) em `DiariaTab.jsx`; `umaVez()` em `routes/diaria.js` (mesmo usuário/empresa/produto/data/hora/qtde/obs em 15 s → devolve o item já gravado, `repetido:true`, auditado como `duplicidade_evitada`). `services/conflitos.js` ganhou `duplicado_diaria`. `GET /api/status/:id/aviso-inclusao` (diária no horário; fixa do dia da semana se a fixa ainda não foi ativada) + confirmação na tela.

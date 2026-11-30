@@ -117,20 +117,20 @@ export const _umaVez = umaVez;
 router.get('/status/:id/aviso-inclusao', async (req, res) => {
   const st = await getStatus(pool, req.params.id);
   const data = isIsoDate(String(req.query.data ?? '')) ? String(req.query.data) : st.data;
-  const hora = String(req.query.hora ?? '').trim();
-  if (!hora || !req.query.produto_codigo) return res.json({ diaria: [], fixa: [] });
+  const hora = String(req.query.hora ?? '').trim(); // sem hora (aviso ao digitar o produto): lista o produto em QUALQUER horário do dia
+  if (!req.query.produto_codigo) return res.json({ diaria: [], fixa: [] });
   const p = await produtoPorCodigo(pool, req.query.produto_codigo, st.id_cliente);
   if (!p) return res.json({ diaria: [], fixa: [] });
-  const h = hhmmss(hora);
+  const h = hora ? hhmmss(hora) : null;
   const [diaria] = await pool.query(
     `select d.id, left(d.hora, 5) as hora, (d.qtde_original + d.qtde_alterada) as qtde, d.programacao_fixa
        from tb_diaria d join tb_status s on s.id = d.id_status
-      where s.id_unidade = ? and s.data = ? and d.id_produto = ? and d.hora = ? and coalesce(d.cancelado, 'False') <> 'True'`, [st.id_unidade, data, p.id, h]);
+      where s.id_unidade = ? and s.data = ? and d.id_produto = ? and (? is null or d.hora = ?) and coalesce(d.cancelado, 'False') <> 'True' order by d.hora`, [st.id_unidade, data, p.id, h, h]);
   const [[ativada]] = await pool.query(
     `select count(*) as n from tb_diaria d join tb_status s on s.id = d.id_status where s.id_unidade = ? and s.data = ? and d.programacao_fixa = 'True'`, [st.id_unidade, data]);
   const [fixa] = Number(ativada.n) ? [[]] : await pool.query(
-    `select f.id, left(f.hora, 5) as hora, f.produto_qtde as qtde from tb_fixa f where f.id_unidade = ? and f.semana_dia = dayofweek(?) and f.id_produto = ? and f.hora = ?`, [st.id_unidade, data, p.id, h]);
-  res.json({ produto: p.descricao, data, hora: h.slice(0, 5), diaria, fixa });
+    `select f.id, left(f.hora, 5) as hora, f.produto_qtde as qtde from tb_fixa f where f.id_unidade = ? and f.semana_dia = dayofweek(?) and f.id_produto = ? and (? is null or f.hora = ?) order by f.hora`, [st.id_unidade, data, p.id, h, h]);
+  res.json({ produto: p.descricao, data, hora: h ? h.slice(0, 5) : null, diaria, fixa });
 });
 
 // Incluir item avulso (programação extra)

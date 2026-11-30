@@ -11,7 +11,7 @@ import { imprimirDocumento, temDestino } from '../lib/impressora.js';
 const imprimirDoc = (tipo, doc, aviso) => imprimirDocumento(tipo, { ...doc, semNavegador: temDestino(tipo) }, aviso);
 import { BuscaProduto, Modal } from './ui.jsx';
 import { Campo, HoraGrande, Pilula, TopoItem, diaDaSemana, horasDoDia } from './ItemForm.jsx';
-import { confirmar, entrada } from './toast.jsx';
+import { confirmar, entrada, mensagem } from './toast.jsx';
 
 const classeLinha = (i) => {
   if (Number(i.status) === 3) return 'l-bloq';
@@ -162,6 +162,18 @@ export default function DiariaTab({ status, data, filtro, roteiros, onChanged, n
     return base ? derivar({ ...base, ...mud }, Object.keys(mud)) : d;
   });
 
+  // Assim que o produto é digitado numa INCLUSÃO: informa se ele já consta hoje nesta empresa (diária e/ou programação FIXA ainda não ativada), com os horários.
+  const avisaExistente = async (p) => {
+    try {
+      const d = draft;
+      const av = await api.get(`/status/${status.id}/aviso-inclusao?data=${d?.data ?? data}&produto_codigo=${encodeURIComponent(p.codigo)}`);
+      const marca = (h) => (d?.hora && String(h).slice(0, 5) === String(d.hora).slice(0, 5) ? ' ◀ MESMO HORÁRIO!' : '');
+      const partes = [];
+      if (av.fixa?.length) partes.push(`FIXA (ainda NÃO ativada neste dia): ${av.fixa.map((x) => `${x.hora} → ${Number(x.qtde)}${marca(x.hora)}`).join(' · ')}`);
+      if (av.diaria?.length) partes.push(`DIÁRIA: ${av.diaria.map((x) => `${x.hora} → ${Number(x.qtde)} (${x.programacao_fixa === 'True' ? 'fixo' : 'extra'})${marca(x.hora)}`).join(' · ')}`);
+      if (partes.length) mensagem('aviso', `⚠ "${p.descricao}" já consta em ${imp.nomeDiaMaiusculo(av.data)}: ${partes.join(' | ')}`, { id: 'aviso-produto', timeOut: 25000 });
+    } catch { /* aviso é ajuda: não atrapalha a digitação */ }
+  };
   const aplicarProduto = (p, alvo) => {
     const especial = bool(p.produto_especial);
     setDraft((d) => {
@@ -186,6 +198,7 @@ export default function DiariaTab({ status, data, filtro, roteiros, onChanged, n
       }, ['produto_preco']);
     });
     ultimoCodigo.current = p.codigo;
+    if (alvo !== 'conv' && novo) avisaExistente(p);
     if (alvo !== 'conv' && ['999.999', '99999'].includes(String(p.codigo))) foca('nf');
   };
 
