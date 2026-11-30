@@ -1020,6 +1020,9 @@ O campo numérico da Diária/Programação fixa (Extra, Preço, Cada, Qtde…) p
 ## Fase 220 — Diária: abas na lateral esquerda, na vertical
 As abas **Programação diária / Programação fixa / Reclamações** saíram da linha acima da grade e ficam na **lateral esquerda, na vertical** (texto de baixo para cima, como no sistema antigo), ganhando uma linha inteira para a edição e a grade.
 
+## Fase 414 — Faturamento: sem Recolher filtros
+Filtros distribuídos na largura total.
+
 ## Fase 413 — Faturamento responsivo
 Sem estouro horizontal; grade ocupa todo o espaço; Atualizar de volta ao bloco de ações.
 

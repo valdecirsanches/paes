@@ -2371,3 +2371,8 @@ button.lk-versao{background:none!important;border:0!important;box-shadow:none!im
 .fp-barra .fp-filtros .fp-atu{display:none}
 .fat-grade{flex:1 1 0;min-height:0;min-width:0;width:100%;overflow:auto}
 .fat-grade table.fat-tab{width:100%}
+
+/* Faturamento: sem "Recolher filtros"; a linha de filtros usa toda a largura (grupos distribuídos) */
+.fp-barra,.fp-barra .fp-filtros{width:100%}
+.fp-barra .fp-filtros{justify-content:space-between;gap:6px 16px}
+.fp-barra .fp-filtros .fp-grupo{display:flex;align-items:center;gap:8px}
