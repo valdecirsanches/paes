@@ -8,7 +8,7 @@ import * as imp from '../lib/print.js';
 import { BuscaProduto, Modal } from './ui.jsx';
 import { Num } from './DiariaTab.jsx';
 import { Campo, HoraGrande, Pilula, TopoItem, horasDoDia } from './ItemForm.jsx';
-import { confirmar } from './toast.jsx';
+import { confirmar, mensagem } from './toast.jsx';
 
 const Ico = ({ children }) => <svg className="ico" viewBox="0 0 24 24" width="26" height="26" aria-hidden="true">{children}</svg>;
 const IcoUsuario = () => <Ico><circle cx="12" cy="8" r="4.2" fill="#e8b98a" stroke="#6b4a2b" /><path d="M3 22c0-5 4-8 9-8s9 3 9 8z" fill="#3b4a5c" /><path d="M7 5.5c1-3 9-3 10 0z" fill="#2b2b2b" /></Ico>;
@@ -86,6 +86,15 @@ export default function FixaTab({ status, roteiros, onChanged, notify, onEditand
     const r = draftRef.current; if (!r) return;
     if (r.hora && r.produto_codigo && Number(r.produto_qtde) > 0) gravarRef.current?.(); else foca(r.hora ? 'qtde' : 'hora');
   }, 120);
+  // Inclusão: avisa assim que o produto é digitado se ele já consta neste dia da semana na fixa (marca o mesmo horário).
+  const avisaExistente = async (codigo, descricao) => {
+    try {
+      const av = await api.get(`/status/${status.id}/fixa-aviso?semana_dia=${draft?.semana_dia ?? dia}&produto_codigo=${encodeURIComponent(codigo)}&hora=${encodeURIComponent(draft?.hora ?? '')}`);
+      if (!av.itens.length) return;
+      const lista = av.itens.map((x) => `${x.hora} → ${Number(x.qtde)}${x.mesma_hora ? ' ◀ MESMO HORÁRIO!' : ''}`).join(' · ');
+      mensagem('aviso', `⚠ "${descricao}" já consta na FIXA de ${DIAS[av.semana_dia - 1]}: ${lista}`, { id: 'aviso-fixa', timeOut: 25000 });
+    } catch (e) { console.warn('fixa-aviso falhou:', e); mensagem('info', `Não foi possível verificar se "${descricao}" já consta na fixa: ${e.message ?? e}`, { id: 'aviso-fixa' }); }
+  };
   const aplicarProduto = (p) => {
     const especial = bool(p.produto_especial);
     editar({
@@ -96,12 +105,14 @@ export default function FixaTab({ status, roteiros, onChanged, notify, onEditand
       acomodacao_carga: especial ? 'CAIXA AMARELINHA' : 'SACARIA',
       ...Object.fromEntries(EXTRAS.map(([k]) => [`extra_${k}`, p[`extra_${k}`] ?? 'False'])),
     });
+    if (novo) avisaExistente(p.codigo, p.descricao);
     gravaSeCompleto();
   };
   const resolverCodigo = async (codigo) => {
     const c = String(codigo ?? '').trim();
     if (!c || c === '0') { setModal({ tipo: 'busca' }); return; }
     if (c === (item?.produto_codigo ?? '') && !novo) return;
+    if (novo && c === (draft?.produto_codigo ?? '') && draft?.id_produto) { avisaExistente(c, draft.produto_descricao_original || c); return; }
     try { aplicarProduto(await api.get(`/produtos/codigo/${encodeURIComponent(c)}${status?.id_cliente ? `?cliente=${status.id_cliente}` : ""}`)); } catch { notify.erro('Produto não encontrado!!!'); foca('codigo'); }
   };
 
@@ -133,6 +144,13 @@ export default function FixaTab({ status, roteiros, onChanged, notify, onEditand
       ...(r.carga ? { carga: Number(r.carga) } : {}), ...(r.producao_turno ? { producao_turno: Number(r.producao_turno) } : {}),
       ...Object.fromEntries(EXTRAS.map(([k]) => [`extra_${k}`, r[`extra_${k}`] ?? 'False'])),
     };
+    if (novo) { // mesmo pão no mesmo horário da fixa: pede confirmação
+      try {
+        const av = await api.get(`/status/${status.id}/fixa-aviso?semana_dia=${r.semana_dia}&produto_codigo=${encodeURIComponent(r.produto_codigo)}&hora=${encodeURIComponent(r.hora)}`);
+        const iguais = av.itens.filter((x) => x.mesma_hora);
+        if (iguais.length && !(await confirmar(`⚠ "${r.produto_descricao_original || r.produto_codigo}" JÁ CONSTA na fixa de ${DIAS[r.semana_dia - 1]} às ${r.hora} (${iguais.map((x) => Number(x.qtde)).join(' + ')}).\nIncluir assim vai DOBRAR a produção.\n\nIncluir mesmo assim?`))) { foca('qtde'); return false; }
+      } catch (e) { console.warn('fixa-aviso falhou:', e); mensagem('info', `Não foi possível verificar duplicidade: ${e.message ?? e}`); }
+    }
     setOcupado(true);
     try {
       let id = r.id;
@@ -262,7 +280,7 @@ export default function FixaTab({ status, roteiros, onChanged, notify, onEditand
 
       <div className="rolagem diaria-grade" onContextMenu={(e) => { if (!item || consulta) return; e.preventDefault(); setMenu({ x: e.clientX, y: e.clientY }); }}>
         <table className="grade">
-          <thead><tr><th className="ind" /><th>Entrega</th><th>Qtde</th><th>Descrição</th><th>Preço</th><th>Produção</th></tr></thead>
+          <thead><tr><th className="ind" /><th>Entrega</th><th>Qtde</th><th>Código</th><th>Descrição</th><th>Preço</th><th>Produção</th></tr></thead>
           <tbody>
             {info.itens.map((i) => {
               const ed = draft && draft.id === i.id ? draft : i;
@@ -271,12 +289,12 @@ export default function FixaTab({ status, roteiros, onChanged, notify, onEditand
                   onContextMenu={(e) => { e.preventDefault(); e.stopPropagation(); escolher(i.id); if (!consulta) setMenu({ x: e.clientX, y: e.clientY }); }}>
                   <td className="ind">{(painel && i.id === selId) ? '✎' : i.id === selId ? '▶' : ''}</td>
                   <td className="num">{hhmm(ed.hora)}</td><td className="num">{fmtQtde(ed.produto_qtde)}</td>
-                  <td>{ed.produto_descricao_expedicao}</td><td className="num">{i.xproduto_preco != null ? fmtMoeda(i.xproduto_preco) : ''}</td>
+                  <td className="num">{i.xcodigo ?? ed.produto_codigo}</td><td>{ed.produto_descricao_expedicao}</td><td className="num">{i.xproduto_preco != null ? fmtMoeda(i.xproduto_preco) : ''}</td>
                   <td className="num">{i.producao_esquema}</td>
                 </tr>
               );
             })}
-            {info.itens.length === 0 && <tr className="semlinha"><td colSpan="6" className="vazio">&lt; Sem programação fixa para {DIAS[dia - 1]}. Use F2 Incluir. &gt;</td></tr>}
+            {info.itens.length === 0 && <tr className="semlinha"><td colSpan="7" className="vazio">&lt; Sem programação fixa para {DIAS[dia - 1]}. Use F2 Incluir. &gt;</td></tr>}
           </tbody>
         </table>
       </div>

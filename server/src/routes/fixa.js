@@ -17,7 +17,7 @@ select p.*, left(p.hora, 5) as xhora,
        if(pr.produto_producao <> 'True', 'MERCADORIA',
           concat(if(p.producao_dias = 0, 'MESMO DIA', if(p.producao_dias = 1, '1 DIA ANTES',
                  if(p.producao_dias = 2, '2 DIAS ANTES', 'SEM ESQUEMA'))), ' ', p.producao_turno, 'º')) as producao_esquema,
-       pr.descricao as produto_descricao, pr.produto_producao, pr.divisor_basico, pr.preco as xproduto_preco,
+       pr.codigo as xcodigo, pr.descricao as produto_descricao, pr.produto_producao, pr.divisor_basico, pr.preco as xproduto_preco,
        r.produto_especial, r.codigo_referencia, r.descricao as referencia_descricao,
        concat(rt.horario, '/', f.nome) as roteiro_info,
        left(rt.horario, 5) as roteiro_horario,
@@ -87,6 +87,21 @@ router.get('/status/:id/pasta', async (req, res) => {
        left join tb_produtos_precos pp on pp.id_cliente = p.id_cliente and pp.id_produto = pr.id
       where p.id_unidade = ? order by p.semana_dia, p.hora, pr.descricao`, [st.id_unidade]);
   res.json(rows);
+});
+
+// Aviso ao incluir na fixa: o mesmo produto (por código) já consta neste dia da semana? Lista todos os horários; `hora` (opcional) marca o mesmo horário.
+router.get('/status/:id/fixa-aviso', async (req, res) => {
+  const st = await getStatus(pool, req.params.id);
+  const dia = Number(req.query.semana_dia) || semanaDia(st.data);
+  const codigo = String(req.query.produto_codigo ?? '').trim();
+  if (!codigo) return res.json({ itens: [] });
+  const h = String(req.query.hora ?? '').trim() ? hhmmss(String(req.query.hora)) : null;
+  const [rows] = await pool.query(
+    `select f.id, left(f.hora, 5) as hora, f.produto_qtde as qtde, pr.descricao, (? is not null and f.hora = ?) as mesma_hora
+       from tb_fixa f join tb_produtos pr on pr.id = f.id_produto
+      where f.id_unidade = ? and f.semana_dia = ? and pr.codigo = ? and f.id <> ? order by f.hora`,
+    [h, h, st.id_unidade, dia, codigo, Number(req.query.ignorar) || 0]);
+  res.json({ semana_dia: dia, itens: rows.map((r) => ({ ...r, mesma_hora: !!Number(r.mesma_hora) })) });
 });
 
 router.post('/status/:id/fixa', async (req, res) => {

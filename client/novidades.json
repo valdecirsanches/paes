@@ -1,4 +1,5 @@
 [
+  {"fase": 405, "itens": ["Programação fixa: nova coluna Código na grade; ao incluir, o aviso 'o pão já consta na fixa' (com os horários, marcando o mesmo horário) aparece ao sair/dar Enter no código do produto, e ao gravar pede confirmação se for o mesmo horário."]},
   {"fase": 404, "itens": ["Diária ▸ incluir: o aviso 'o pão já consta na fixa/diária' agora dispara ao SAIR do código do produto mesmo que o código seja o mesmo já mostrado, e reconhece o produto por CÓDIGO (cobre cadastros duplicados por cliente). Se a consulta falhar, aparece uma mensagem em vez de falhar em silêncio."]},
   {"fase": 403, "itens": ["Diária ▸ incluir: ao responder NÃO no aviso 'já consta neste horário', o cursor volta para a quantidade (Extra) e não vai mais para o campo Horário."]},
   {"fase": 402, "itens": ["Diária ▸ incluir item: assim que o PRODUTO é digitado, um aviso informa se ele já consta no dia nesta empresa — na programação FIXA ainda não ativada e/ou na diária — com os horários e quantidades (marca '◀ MESMO HORÁRIO' quando coincide com a hora digitada). A confirmação ao gravar continua para o mesmo horário."]},
