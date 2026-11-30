@@ -113,6 +113,19 @@ function umaVez(chave, fn, ms = 15000) {
 }
 export const _umaVez = umaVez;
 
+// O mesmo produto (por CÓDIGO) já consta na diária do dia e/ou na programação FIXA ainda não ativada? `h` (HH:MM:SS) restringe ao horário; null = qualquer.
+export async function existentes(db, st, data, codigo, h = null) {
+  const [diaria] = await db.query(
+    `select d.id, left(d.hora, 5) as hora, (d.qtde_original + d.qtde_alterada) as qtde, d.programacao_fixa
+       from tb_diaria d join tb_status s on s.id = d.id_status
+      where s.id_unidade = ? and s.data = ? and d.id_produto in (select id from tb_produtos where codigo = ?) and (? is null or d.hora = ?) and coalesce(d.cancelado, 'False') <> 'True' order by d.hora`, [st.id_unidade, data, String(codigo), h, h]);
+  const [[ativada]] = await db.query(
+    `select count(*) as n from tb_diaria d join tb_status s on s.id = d.id_status where s.id_unidade = ? and s.data = ? and d.programacao_fixa = 'True'`, [st.id_unidade, data]);
+  const [fixa] = Number(ativada.n) ? [[]] : await db.query(
+    `select f.id, left(f.hora, 5) as hora, f.produto_qtde as qtde from tb_fixa f where f.id_unidade = ? and f.semana_dia = dayofweek(?) and f.id_produto in (select id from tb_produtos where codigo = ?) and (? is null or f.hora = ?) order by f.hora`, [st.id_unidade, data, String(codigo), h, h]);
+  return { diaria, fixa };
+}
+
 // Aviso ao incluir: o mesmo produto já consta NAQUELE horário na diária do dia, ou na programação FIXA (quando a fixa ainda não foi ativada para o dia)?
 router.get('/status/:id/aviso-inclusao', async (req, res) => {
   const st = await getStatus(pool, req.params.id);
@@ -122,14 +135,7 @@ router.get('/status/:id/aviso-inclusao', async (req, res) => {
   const p = await produtoPorCodigo(pool, req.query.produto_codigo, st.id_cliente);
   if (!p) return res.json({ diaria: [], fixa: [] });
   const h = hora ? hhmmss(hora) : null;
-  const [diaria] = await pool.query(
-    `select d.id, left(d.hora, 5) as hora, (d.qtde_original + d.qtde_alterada) as qtde, d.programacao_fixa
-       from tb_diaria d join tb_status s on s.id = d.id_status
-      where s.id_unidade = ? and s.data = ? and d.id_produto in (select id from tb_produtos where codigo = ?) and (? is null or d.hora = ?) and coalesce(d.cancelado, 'False') <> 'True' order by d.hora`, [st.id_unidade, data, String(p.codigo), h, h]);
-  const [[ativada]] = await pool.query(
-    `select count(*) as n from tb_diaria d join tb_status s on s.id = d.id_status where s.id_unidade = ? and s.data = ? and d.programacao_fixa = 'True'`, [st.id_unidade, data]);
-  const [fixa] = Number(ativada.n) ? [[]] : await pool.query(
-    `select f.id, left(f.hora, 5) as hora, f.produto_qtde as qtde from tb_fixa f where f.id_unidade = ? and f.semana_dia = dayofweek(?) and f.id_produto in (select id from tb_produtos where codigo = ?) and (? is null or f.hora = ?) order by f.hora`, [st.id_unidade, data, String(p.codigo), h, h]);
+  const { diaria, fixa } = await existentes(pool, st, data, p.codigo, h);
   res.json({ produto: p.descricao, data, hora: h ? h.slice(0, 5) : null, diaria, fixa });
 });
 
@@ -147,6 +153,13 @@ router.post('/status/:id/diaria', async (req, res) => {
 
     const p = await produtoPorCodigo(c, req.body.produto_codigo, st.id_cliente);
     if (!p) throw invalid('Produto não encontrado!!!');
+    if (!req.body.confirmar_duplicado) { // trava no servidor: o mesmo pão no mesmo horário só entra se o atendente confirmar
+      const ex = await existentes(c, st, data, p.codigo, hora);
+      if (ex.diaria.length || ex.fixa.length) {
+        const onde = [ex.diaria.length ? `na DIÁRIA (${ex.diaria.map((x) => Number(x.qtde)).join(' + ')})` : '', ex.fixa.length ? `na programação FIXA ainda não ativada (${ex.fixa.map((x) => Number(x.qtde)).join(' + ')})` : ''].filter(Boolean).join(' e ');
+        throw new AppError(409, `"${p.descricao}" JÁ CONSTA às ${hora.slice(0, 5)} ${onde}. Incluir vai DOBRAR a produção.`, { code: 'DUPLICADO' });
+      }
+    }
 
     const item = {
       ...camposDoProduto(p, data),

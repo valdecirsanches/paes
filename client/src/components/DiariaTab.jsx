@@ -63,6 +63,17 @@ const cobranca = (r) => {
   return `${fmtMoeda(preco)}${cada !== 1 ? `/${fmtQtde(cada)}` : ''} = ${fmtMoeda(total(r))}`;
 };
 const total = (r) => ((Number(r.qtde_original) || 0) + (Number(r.qtde_alterada) || 0)) * ((Number(r.produto_preco) || 0) / (Number(r.produto_preco_cada) || 1));
+// Inclusão com trava do servidor: se o mesmo pão já consta no horário (409 DUPLICADO), pergunta e reenvia confirmando.
+export async function postConfirmandoDuplicado(caminho, corpo) {
+  try { return await api.post(caminho, corpo); } catch (e) {
+    if (e.status === 409 && e.data?.code === 'DUPLICADO') {
+      if (!(await confirmar(`⚠ ${e.message}\n\nIncluir mesmo assim?`))) { const c = new Error('Inclusão cancelada.'); c.cancelada = true; throw c; }
+      return api.post(caminho, { ...corpo, confirmar_duplicado: true });
+    }
+    throw e;
+  }
+}
+
 const novoItem = (status) => ({
   data: status.data, hora: '', produto_codigo: '', produto_descricao: '', produto_descricao_original: '', produto_descricao_expedicao: '',
   referencia_descricao: '', qtde_original: 0, qtde_alterada: 0, produto_preco: 0, produto_preco_cada: 1, preco_total: 0,
@@ -276,20 +287,10 @@ export default function DiariaTab({ status, data, filtro, roteiros, onChanged, n
         conversao_produto_qtde: Number(r.conversao_produto_qtde) || 0, conversao_produto_valor: Number(r.conversao_produto_valor) || 0,
       } : {}),
     };
-    if (novo) { // inclusão: avisa se o mesmo pão já consta NAQUELE horário (na diária ou na fixa que ainda não foi ativada para o dia)
-      try {
-        const av = await api.get(`/status/${status.id}/aviso-inclusao?data=${r.data}&hora=${encodeURIComponent(r.hora)}&produto_codigo=${encodeURIComponent(r.produto_codigo)}`);
-        const nome = r.produto_descricao_expedicao || r.produto_descricao;
-        const linhas = [];
-        if (av.diaria?.length) linhas.push(`⚠ "${nome}" JÁ CONSTA na programação deste dia às ${av.hora}: ${av.diaria.map((x) => `${Number(x.qtde)} (${x.programacao_fixa === 'True' ? 'fixo' : 'extra'})`).join(' + ')}.\nIncluir assim vai DOBRAR a produção neste horário.`);
-        if (av.fixa?.length) linhas.push(`⚠ "${nome}" já consta na programação FIXA de ${imp.nomeDiaMaiusculo(av.data)} às ${av.hora} (${av.fixa.map((x) => Number(x.qtde)).join(' + ')}), e a fixa AINDA NÃO FOI ATIVADA para este dia.\nQuando a fixa for ativada, este pedido ficará em duplicidade com ela.`);
-        if (linhas.length && !(await confirmar(`${linhas.join('\n\n')}\n\nIncluir mesmo assim?`))) { foca('extra'); return false; } // "Não": volta para a quantidade (Extra), NÃO para o horário
-      } catch (e) { console.warn('aviso-inclusao falhou:', e); mensagem('info', `Não foi possível verificar duplicidade: ${e.message ?? e}`); }
-    }
     setOcupado(true);
     try {
       let id = r.id;
-      if (novo) ({ id } = await api.post(`/status/${status.id}/diaria`, corpo));
+      if (novo) ({ id } = await postConfirmandoDuplicado(`/status/${status.id}/diaria`, corpo));
       else await api.put(`/diaria/${r.id}`, corpo);
       setDraft(null); if (!manterPainel) setPainel(false);
       if (novo) { // item novo: precisa do que o servidor calculou (id, preços, produção)
@@ -301,7 +302,7 @@ export default function DiariaTab({ status, data, filtro, roteiros, onChanged, n
       atualizaLista();
       notify.ok('Item gravado.');
       return true;
-    } catch (e) { notify.erro(e.message); return false; } finally { setOcupado(false); }
+    } catch (e) { if (e.cancelada) { foca('extra'); return false; } notify.erro(e.message); return false; } finally { setOcupado(false); }
   };
 
   /** Trocar de linha com registro em edição: o Delphi gravava sozinho; aqui pergunta antes. */

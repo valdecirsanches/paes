@@ -6,7 +6,7 @@ import {
 } from '../lib/rules.js';
 import * as imp from '../lib/print.js';
 import { BuscaProduto, Modal } from './ui.jsx';
-import { Num } from './DiariaTab.jsx';
+import { Num, postConfirmandoDuplicado } from './DiariaTab.jsx';
 import { Campo, HoraGrande, Pilula, TopoItem, horasDoDia } from './ItemForm.jsx';
 import { confirmar, mensagem } from './toast.jsx';
 
@@ -144,20 +144,13 @@ export default function FixaTab({ status, roteiros, onChanged, notify, onEditand
       ...(r.carga ? { carga: Number(r.carga) } : {}), ...(r.producao_turno ? { producao_turno: Number(r.producao_turno) } : {}),
       ...Object.fromEntries(EXTRAS.map(([k]) => [`extra_${k}`, r[`extra_${k}`] ?? 'False'])),
     };
-    if (novo) { // mesmo pão no mesmo horário da fixa: pede confirmação
-      try {
-        const av = await api.get(`/status/${status.id}/fixa-aviso?semana_dia=${r.semana_dia}&produto_codigo=${encodeURIComponent(r.produto_codigo)}&hora=${encodeURIComponent(r.hora)}`);
-        const iguais = av.itens.filter((x) => x.mesma_hora);
-        if (iguais.length && !(await confirmar(`⚠ "${r.produto_descricao_original || r.produto_codigo}" JÁ CONSTA na fixa de ${DIAS[r.semana_dia - 1]} às ${r.hora} (${iguais.map((x) => Number(x.qtde)).join(' + ')}).\nIncluir assim vai DOBRAR a produção.\n\nIncluir mesmo assim?`))) { foca('qtde'); return false; }
-      } catch (e) { console.warn('fixa-aviso falhou:', e); mensagem('info', `Não foi possível verificar duplicidade: ${e.message ?? e}`); }
-    }
     setOcupado(true);
     try {
       let id = r.id;
-      if (novo) ({ id } = await api.post(`/status/${status.id}/fixa`, corpo)); else await api.put(`/fixa/${r.id}`, corpo);
+      if (novo) ({ id } = await postConfirmandoDuplicado(`/status/${status.id}/fixa`, corpo)); else await api.put(`/fixa/${r.id}`, corpo);
       setDraft(null); setPainel(false); await carregar(); setSelId(id); notify.ok('Item gravado.');
       return true;
-    } catch (e) { notify.erro(e.message); return false; } finally { setOcupado(false); }
+    } catch (e) { if (e.cancelada) { foca('qtde'); return false; } notify.erro(e.message); return false; } finally { setOcupado(false); }
   };
   const ativarOuDesativar = async () => {
     if (info.ativada) {

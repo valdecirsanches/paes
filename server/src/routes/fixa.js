@@ -112,6 +112,13 @@ router.post('/status/:id/fixa', async (req, res) => {
     const b = pick(req.body, CAMPOS);
     if (!b.hora) throw invalid('Informe a hora da entrega.');
     b.hora = hhmmss(b.hora);
+    if (!req.body.confirmar_duplicado) { // trava no servidor: o mesmo pão no mesmo horário/dia da fixa só entra se o atendente confirmar
+      const dia = Number(b.semana_dia) || semanaDia(st.data);
+      const [dup] = await c.query(
+        `select f.produto_qtde as qtde from tb_fixa f where f.id_unidade = ? and f.semana_dia = ? and f.hora = ? and f.id_produto in (select id from tb_produtos where codigo = ?)`,
+        [st.id_unidade, dia, b.hora, String(p.codigo)]);
+      if (dup.length) throw new AppError(409, `"${p.descricao}" JÁ CONSTA na programação FIXA às ${b.hora.slice(0, 5)} (${dup.map((x) => Number(x.qtde)).join(' + ')}). Incluir vai DOBRAR a produção.`, { code: 'DUPLICADO' });
+    }
 
     const item = {
       ...camposDoProduto(p),
