@@ -2376,3 +2376,41 @@ button.lk-versao{background:none!important;border:0!important;box-shadow:none!im
 .fp-barra,.fp-barra .fp-filtros{width:100%}
 .fp-barra .fp-filtros{justify-content:space-between;gap:6px 16px}
 .fp-barra .fp-filtros .fp-grupo{display:flex;align-items:center;gap:8px}
+
+/* ===== Faturamento: layout por CONTAINER QUERIES (reage à largura da própria tela/aba, não da janela — certo dentro de container, aba ou painel) ===== */
+.fat-nt>.fat-pagina{container-type:inline-size;container-name:fat}
+.fp2 .fp-topo{display:grid;gap:10px;grid-template-columns:auto minmax(0,1fr) minmax(280px,400px);align-items:stretch}
+.fp2 .fp-topo>section,.fp2 .fp-topo>.fp-dir{min-width:0;max-width:none;height:100%}
+.fp2 .fp-unis{container-type:inline-size;container-name:unis;flex:none}
+.fp2 .fp-dir{display:flex;flex-direction:column;gap:8px}
+.fp-card h4{font-size:clamp(11px,.7vw + 8px,13px)}
+@container fat (max-width:1280px){
+  .fp2 .fp-topo{grid-template-columns:auto minmax(0,1fr)}
+  .fp2 .fp-dir{grid-column:1 / -1;flex-direction:row;flex-wrap:wrap;max-width:none}
+  .fp2 .fp-dir>*{flex:1 1 340px}
+}
+@container fat (max-width:860px){
+  .fp2 .fp-topo{grid-template-columns:minmax(0,1fr)}
+  .fp2 .fp-per .fat-cals{flex-wrap:wrap}
+  .fp-barra .fp-filtros{justify-content:flex-start}
+}
+@container unis (max-width:640px){
+  .fp-unis-corpo{flex-direction:column}
+  .fp-unis-corpo .fp-cli{max-width:none;border-left:0;padding:6px 0 0;border-top:1px solid #e8dfcd}
+  .fp-unis-corpo .fp-lista{flex:none;max-height:200px}
+}
+/* Edição por container */
+@container fat (max-width:1000px){
+  .fe-corpo{grid-template-columns:minmax(0,1fr) minmax(220px,.8fr)}
+  .fe-corpo .fe-col{grid-column:1;grid-row:1 / span 4}
+  .fe-corpo .fe-lado>label.cd-campo{grid-column:2 !important}
+  .fe-corpo .fe-pilulas,.fe-corpo .fe-cmds{grid-column:2}
+  .fe-corpo .fe-cmds{grid-row:3}.fe-corpo .fe-botoes{grid-column:2;grid-row:4;flex-direction:row;max-width:none}
+}
+@container fat (max-width:620px){
+  .fe-corpo{grid-template-columns:minmax(0,1fr)}
+  .fe-corpo .fe-col,.fe-corpo .fe-pilulas,.fe-corpo .fe-cmds,.fe-corpo .fe-botoes,.fe-corpo .fe-lado>label.cd-campo{grid-column:1 !important;grid-row:auto !important}
+}
+/* grade de itens: colunas se ajustam; rolagem só nela */
+.fat-grade{container-type:inline-size;scrollbar-gutter:stable}
+@container (max-width:1100px){.fat-tab{font-size:11.5px}.fat-tab tbody td{padding:1px 3px}}
