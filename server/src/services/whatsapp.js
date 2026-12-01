@@ -49,7 +49,21 @@ async function chama(c, method, path, body, extra = {}) {
 const motivo = (r) => r.body?.message ?? r.body?.error ?? r.body?.response?.message ?? r.body?.texto ?? JSON.stringify(r.body).slice(0, 200);
 const exige = async () => { const c = await getConfig(); if (!c.ativo) throw new AppError(422, 'O WhatsApp está desativado. Ative em Outros ▸ Configuração WhatsApp.'); return c; };
 
-/** Cria a sessão (WAHA) ou instância (Evolution) com o nome configurado e inicia; se já existir, só inicia. */
+const dorme = (ms) => new Promise((r) => setTimeout(r, ms));
+/** Espera a sessão ficar pronta para parear e devolve { estado, qr }: pede o QR até sair (a Evolution só o gera ao "conectar"; o WAHA leva alguns segundos). */
+async function preparaQr(tentativas = 12) {
+  let s = null;
+  for (let i = 0; i < tentativas; i++) {
+    s = await status().catch(() => null);
+    if (s?.estado === 'conectado') return { ...s, qr: null };
+    const qr = await qrCode().catch(() => null);
+    if (qr) return { ...(s ?? {}), estado: 'aguardando_qr', qr };
+    await dorme(1500);
+  }
+  return { ...(s ?? { estado: 'erro' }), qr: null, aviso: 'A sessão iniciou, mas o servidor ainda não entregou o QR Code. Clique em “Verificar” em alguns segundos.' };
+}
+
+/** Cria a sessão (WAHA) ou instância (Evolution) com o nome configurado, inicia e devolve o QR Code para parear; se já existir, só inicia. */
 export async function criarSessao() {
   const c = await getConfig();
   if (c.provedor === 'waha') {
@@ -62,7 +76,7 @@ export async function criarSessao() {
     const r = await chama(c, 'POST', '/instance/create', { instanceName: c.sessao, integration: 'WHATSAPP-BAILEYS', qrcode: true });
     if (r.status >= 400 && ![403, 409].includes(r.status)) throw new AppError(502, `Evolution recusou criar a instância (HTTP ${r.status}): ${motivo(r)}`);
   }
-  return status();
+  return preparaQr();
 }
 
 /** { estado: 'conectado'|'aguardando_qr'|'iniciando'|'parado'|'inexistente'|'erro', bruto } */
@@ -107,16 +121,19 @@ export async function reiniciar() {
   const r = c.provedor === 'waha' ? await chama(c, 'POST', `/api/sessions/${n}/restart`, {}) : await chama(c, 'PUT', `/instance/restart/${n}`, {});
   if (r.status === 404) return criarSessao();
   if (r.status >= 400) throw new AppError(502, `Não foi possível reiniciar a sessão (HTTP ${r.status}): ${motivo(r)}`);
-  return status();
+  return preparaQr();
 }
 
-/** Trocar o número: desloga o WhatsApp atual e reinicia a sessão para gerar um novo QR Code. */
+/** Trocar o número: desloga o WhatsApp atual, reinicia a sessão e devolve o QR Code novo. */
 export async function trocarNumero() {
   const c = await getConfig(); const n = encodeURIComponent(c.sessao);
   const r = c.provedor === 'waha' ? await chama(c, 'POST', `/api/sessions/${n}/logout`, {}) : await chama(c, 'DELETE', `/instance/logout/${n}`);
-  if (r.status >= 400 && r.status !== 404 && r.status !== 422 && r.status !== 400) throw new AppError(502, `Não foi possível desconectar o número atual (HTTP ${r.status}): ${motivo(r)}`);
-  if (c.provedor === 'waha') await chama(c, 'POST', `/api/sessions/${n}/start`, {}); // após o logout a sessão fica parada
-  return criarSessao();
+  if (r.status >= 500) throw new AppError(502, `Não foi possível desconectar o número atual (HTTP ${r.status}): ${motivo(r)}`);
+  if (c.provedor === 'waha') { // após o logout a sessão fica parada (ou deixa de existir): inicia, ou cria se preciso
+    const st = await chama(c, 'POST', `/api/sessions/${n}/start`, {});
+    if (st.status >= 400 && st.status !== 422) return criarSessao();
+  }
+  return c.provedor === 'waha' ? preparaQr() : criarSessao();
 }
 
 export async function enviarTexto(numero, texto) {

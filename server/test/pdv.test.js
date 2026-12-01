@@ -78,12 +78,12 @@ test('WhatsApp: reiniciar e trocar número chamam as rotas de cada provedor', as
   const { pool } = await import('../src/db.js'); const orig = pool.query; const f = globalThis.fetch; const ch = [];
   let cfg = { ativo: true, provedor: 'waha', url: 'http://wa:3000', apikey: 'k', sessao: 'Levpao' };
   pool.query = async (s) => (/from tb_config_app/.test(String(s)) ? [[{ valor: JSON.stringify(cfg) }]] : [[]]);
-  globalThis.fetch = async (u, o) => { ch.push(`${o.method} ${u.replace('http://wa:3000', '')}`); return { status: 200, text: async () => '{"status":"SCAN_QR_CODE"}' }; };
+  globalThis.fetch = async (u, o) => { ch.push(`${o.method} ${u.replace('http://wa:3000', '')}`); return { status: 200, text: async () => (/auth\/qr|instance\/connect/.test(u) ? '{"mimetype":"image/png","data":"QQ==","base64":"QQ=="}' : '{"status":"SCAN_QR_CODE"}') }; };
   try {
     await w.reiniciar(); assert.ok(ch.includes('POST /api/sessions/Levpao/restart'));
-    ch.length = 0; await w.trocarNumero(); assert.deepEqual(ch.slice(0, 3), ['POST /api/sessions/Levpao/logout', 'POST /api/sessions/Levpao/start', 'POST /api/sessions']);
+    ch.length = 0; const tr = await w.trocarNumero(); assert.deepEqual(ch.slice(0, 2), ['POST /api/sessions/Levpao/logout', 'POST /api/sessions/Levpao/start']); assert.ok(tr.qr?.startsWith('data:image/png;base64,')); assert.equal(tr.estado, 'aguardando_qr');
     cfg = { ...cfg, provedor: 'evolution' }; ch.length = 0; await w.reiniciar(); assert.ok(ch.includes('PUT /instance/restart/Levpao'));
-    ch.length = 0; await w.trocarNumero(); assert.equal(ch[0], 'DELETE /instance/logout/Levpao');
+    ch.length = 0; const te = await w.trocarNumero(); assert.equal(ch[0], 'DELETE /instance/logout/Levpao'); assert.ok(ch.includes('GET /instance/connect/Levpao')); assert.ok(te.qr);
   } finally { pool.query = orig; globalThis.fetch = f; }
 });
 

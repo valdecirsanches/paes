@@ -1,4 +1,5 @@
 [
+  {"fase": 444, "itens": ["WhatsApp: Trocar número / Reiniciar / Criar sessão agora esperam a sessão subir, pedem o QR Code ao servidor (a Evolution só gera ao conectar) e mostram o QR na tela, atualizando até conectar."]},
   {"fase": 443, "itens": ["WhatsApp no PDV: agora envia o CUPOM DA NFC-e (imagem igual ao cupom impresso, com QR Code) e não mais o DANFE A4 da NF-e."]},
   {"fase": 442, "itens": ["Ícone do WhatsApp no topo: verde = conectado, vermelho = desconectado; clique abre a Configuração WhatsApp."]},
   {"fase": 441, "itens": ["Configuração WhatsApp: ↻ Reiniciar sessão e 📱 Trocar número (desconecta o atual e mostra novo QR Code)."]},
