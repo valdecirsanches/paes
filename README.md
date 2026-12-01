@@ -1020,6 +1020,9 @@ O campo numérico da Diária/Programação fixa (Extra, Preço, Cada, Qtde…) p
 ## Fase 220 — Diária: abas na lateral esquerda, na vertical
 As abas **Programação diária / Programação fixa / Reclamações** saíram da linha acima da grade e ficam na **lateral esquerda, na vertical** (texto de baixo para cima, como no sistema antigo), ganhando uma linha inteira para a edição e a grade.
 
+## Fase 432 — NFC-e: 629 mostra o XML gravado pela API; unitário com o mínimo de casas
+Na rejeição 6xx, a mensagem inclui qCom/vUnCom/vProd/qTrib/vUnTrib que a API gravou (GET /api/nfe/{id}/xml do documento rejeitado) ao lado do que foi enviado; o valor unitário passa a usar o menor número de casas que fecha qtd × unit = valor (2,3,4,5,6,8,10). Reiniciar a API.
+
 ## Fase 431 — NFC-e: o cupom sempre corta
 O cupom da NFC-e envia o comando de corte (e avança 4 linhas antes) mesmo quando o destino tem "Cortar após imprimir" desmarcado (caso da impressora compartilhada com as etiquetas). Cada via corta. Só o cliente muda.
 

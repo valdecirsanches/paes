@@ -159,7 +159,7 @@ export function montaJsonNfce({ emi, cfg, numero, itens, cpf, nome, pagamentos, 
   for (const it of j.itens) {
     if (/^[67]/.test(it.cfop)) it.cfop = `5${it.cfop.slice(1)}`; delete it.valorOutro;
     // SEFAZ 629: vProd = arred(qCom × vUnCom, 2). O unitário em 3 casas não fecha (ex.: 235 × 0,722 ≠ 169,79): usa a precisão necessária (até 10 casas).
-    if (it.quantidade > 0) for (const casas of [3, 6, 8, 10]) {
+    if (it.quantidade > 0) for (const casas of [2, 3, 4, 5, 6, 8, 10]) {
       const vun = Number((it.valorBruto / it.quantidade).toFixed(casas));
       if (r2(it.quantidade * vun) === it.valorBruto || casas === 10) { it.valorUnitario = vun; break; }
     }
@@ -251,6 +251,16 @@ export function emitirNfce({ idStatus, ids, cpf, nome, pagamentos, usuario }) {
     const msg0 = r.status === 422 ? `${doc.status === 300 ? 'Denegada' : 'Rejeitada'} pela SEFAZ: ${doc.codigoStatusRetorno ?? ''} ${motivoDe(doc)}`.trim() : `Erro da API de emissão (HTTP ${r.status}): ${motivoDe(doc)}`;
     if (r.status === 422 && /^6[0-9]{2}$/.test(String(doc.codigoStatusRetorno ?? ''))) {
       extra += `\nEnviado (fase ${process.env.APP_FASE ?? '425+'}): ` + (json.itens ?? []).slice(0, 6).map((it) => `${it.codigo}: ${it.quantidade} × ${it.valorUnitario} = ${it.valorBruto}`).join(' | ');
+    }
+    if (r.status === 422 && /^6[0-9]{2}$/.test(String(doc.codigoStatusRetorno ?? '')) && (doc.id || doc.documentoId)) {
+      try { // o que a API realmente gravou no XML (para comparar com o que enviamos)
+        const rx = await api.xmlAutorizado(doc.id ?? doc.documentoId);
+        if (rx.status === 200 && rx.buffer?.length) {
+          const x = rx.buffer.toString('utf8');
+          const dets = blocos(x, 'det').map((d) => `${tag(d, 'cProd')}: qCom=${tag(d, 'qCom')} vUnCom=${tag(d, 'vUnCom')} vProd=${tag(d, 'vProd')} qTrib=${tag(d, 'qTrib')} vUnTrib=${tag(d, 'vUnTrib')}`);
+          if (dets.length) extra += `\nXML gravado pela API: ${dets.slice(0, 6).join(' | ')}`;
+        }
+      } catch { /* sem XML da rejeitada: segue só com o que enviamos */ }
     }
     const msg = msg0 + extra;
     const enviado = { ...json, csc: json.csc ? '***' : undefined, configuracao: { ...json.configuracao, csc: '***' } };
