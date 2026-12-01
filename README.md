@@ -1020,6 +1020,9 @@ O campo numérico da Diária/Programação fixa (Extra, Preço, Cada, Qtde…) p
 ## Fase 220 — Diária: abas na lateral esquerda, na vertical
 As abas **Programação diária / Programação fixa / Reclamações** saíram da linha acima da grade e ficam na **lateral esquerda, na vertical** (texto de baixo para cima, como no sistema antigo), ganhando uma linha inteira para a edição e a grade.
 
+## Fase 425 — NFC-e: corrige rejeição 629 (valor do produto × unitário × quantidade)
+O valor unitário agora é enviado com a precisão necessária (até 10 casas) para que arred(quantidade × unitário, 2) = valor do item. Reiniciar a API.
+
 ## Fase 424 — NFC-e: envia base/alíquotas de ICMS, PIS e COFINS (CST 20)
 A API recusava o item com CST 20 ("baseCalculoIcms (0) deve ser menor que o valor do item"). A NFC-e agora calcula e envia redução de base, base e valor de ICMS/PIS/COFINS pela mesma fórmula da NF-e. Reiniciar a API.
 

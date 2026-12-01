@@ -147,7 +147,14 @@ export function montaJsonNfce({ emi, cfg, numero, itens, cpf, nome, pagamentos, 
   const j = montaJsonNfe(nfe, its, { ...emi, nfe_configuracoes_webservice_ambiente: amb }, { numero, agora });
   j.modelo = 65; j.indicadorPresenca = 1; j.destinoOperacao = 1; j.modalidadeFrete = 9; j.consumidorFinal = true;
   for (const k of ['valorFrete', 'transportadora', 'veiculo', 'quantidadeVolumes', 'especie', 'marca', 'pesoLiquido', 'pesoBruto', 'duplicatas']) delete j[k];
-  for (const it of j.itens) { if (/^[67]/.test(it.cfop)) it.cfop = `5${it.cfop.slice(1)}`; delete it.valorOutro; }
+  for (const it of j.itens) {
+    if (/^[67]/.test(it.cfop)) it.cfop = `5${it.cfop.slice(1)}`; delete it.valorOutro;
+    // SEFAZ 629: vProd = arred(qCom × vUnCom, 2). O unitário em 3 casas não fecha (ex.: 235 × 0,722 ≠ 169,79): usa a precisão necessária (até 10 casas).
+    if (it.quantidade > 0) for (const casas of [3, 6, 8, 10]) {
+      const vun = Number((it.valorBruto / it.quantidade).toFixed(casas));
+      if (r2(it.quantidade * vun) === it.valorBruto || casas === 10) { it.valorUnitario = vun; break; }
+    }
+  }
   if (homolog && j.itens[0]) j.itens[0].descricao = HOMOLOG_DESCRICAO;
   const doc = dig(cpf);
   if (doc) j.destinatario = { documento: doc, nome: homolog ? HOMOLOG_NOME : (String(nome || '').trim() || undefined), indicadorIe: 9 }; else delete j.destinatario;
