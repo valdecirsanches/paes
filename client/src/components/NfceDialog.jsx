@@ -22,7 +22,7 @@ async function imprimeCupom(id) {
 }
 export const abreCupom = async (id) => { const url = await imagemApi(`/nfce/${id}/cupom.pdf`); if (!url) throw new Error('Não foi possível obter o PDF do cupom.'); window.open(url, '_blank'); };
 
-export default function NfceDialog({ status, onFechar, onAviso, abrirConfig = false }) {
+export default function NfceDialog({ status, onFechar, onAviso, abrirConfig = false, embutido = false }) {
   const [aba, setAba] = useState(abrirConfig ? 'cfg' : 'emitir');
   const [cfg, setCfg] = useState(null);
   const [pend, setPend] = useState([]);
@@ -100,8 +100,8 @@ export default function NfceDialog({ status, onFechar, onAviso, abrirConfig = fa
 
   const hom = (cfg?.ambiente ?? 'homologacao') !== 'producao';
   return (
-    <div onClick={onFechar} style={{ position: 'fixed', inset: 0, zIndex: 80, background: 'rgba(0,0,0,.4)', display: 'grid', placeItems: 'center' }}>
-      <div role="dialog" aria-label="NFC-e" className="nfd" onClick={(e) => e.stopPropagation()} style={{ background: '#faf6ee', color: '#222', width: 'min(900px, 97vw)', height: 'min(92vh, 860px)', borderRadius: 10, boxShadow: '0 8px 30px rgba(0,0,0,.4)', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+    <div onClick={embutido ? undefined : onFechar} style={embutido ? { height: '100%', display: 'grid' } : { position: 'fixed', inset: 0, zIndex: 80, background: 'rgba(0,0,0,.4)', display: 'grid', placeItems: 'center' }}>
+      <div role="dialog" aria-label="NFC-e" className="nfd" onClick={(e) => e.stopPropagation()} style={{ background: '#faf6ee', color: '#222', width: embutido ? '100%' : 'min(900px, 97vw)', height: embutido ? '100%' : 'min(92vh, 860px)', borderRadius: 10, boxShadow: '0 8px 30px rgba(0,0,0,.4)', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
         <header style={{ flex: 'none', display: 'flex', alignItems: 'center', gap: 10, padding: '10px 14px', background: '#5a3a1a', color: '#fff' }}>
           <b style={{ fontSize: 16 }}>🧾 NFC-e</b>
           <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', opacity: .9 }}>{status?.id ? (status.unidade_nome ?? status.nome ?? `programação ${status.id}`) : 'Configuração'}</span>

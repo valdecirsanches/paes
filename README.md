@@ -1020,6 +1020,9 @@ O campo numérico da Diária/Programação fixa (Extra, Preço, Cada, Qtde…) p
 ## Fase 220 — Diária: abas na lateral esquerda, na vertical
 As abas **Programação diária / Programação fixa / Reclamações** saíram da linha acima da grade e ficam na **lateral esquerda, na vertical** (texto de baixo para cima, como no sistema antigo), ganhando uma linha inteira para a edição e a grade.
 
+## Fase 437 — Configuração Fiscal
+O botão ⚙ da Programação diária foi removido; a configuração da NFC-e (série, CSC, ambiente, obrigações, maquininhas, cupom) abre em **Outros ▸ Configuração Fiscal**. Próximo: PDV "Cupom Fiscal" (venda de balcão).
+
 ## Fase 436 — Janela da NFC-e modernizada, sem rolagem horizontal
 Aba Emitir refeita em cartões: painel verde da nota autorizada (Imprimir cupom / PDF A4 / Cancelar, que quebram de linha em vez de sumir), itens em linhas responsivas (código, nome, chip ✔ NFC-e, qtd × unitário, valor), Consumidor e Pagamento lado a lado (empilham em tela estreita) e histórico recolhível. Corpo com overflow-x oculto e min-width:0 em tudo (também na aba Configurar). Só o cliente muda.
 

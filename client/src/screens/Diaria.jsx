@@ -193,7 +193,6 @@ export default function Diaria({ onFechar, ativa = true }) {
 
       <Toast aviso={aviso} />
       {nfce && sel && <NfceDialog status={sel} abrirConfig={nfce === 'cfg'} onFechar={() => { setNfce(null); carregarLista(); }} onAviso={(m) => { notify.ok(m); carregarLista(); }} />}
-      {nfce === 'cfg' && !sel && <NfceDialog status={{ id: 0 }} abrirConfig onFechar={() => setNfce(null)} onAviso={(m) => notify.ok(m)} />}
       {ausentes && (
         <Modal titulo={`Empresas que não aparecem em ${diaExtenso(data)}`} onFechar={() => setAusentes(null)} largo>
           <div style={{ padding: '6px 10px', maxWidth: 900 }}>
@@ -258,7 +257,7 @@ export default function Diaria({ onFechar, ativa = true }) {
               {[1, 2, 0, 3].map((s) => <span key={s} className={`dr2-pill s${s}`}><i />{contagem[s]} {STATUS[s].toLowerCase()}</span>)}
             </div>
             <div className="dr2-mais">
-              {!ehFabrica() && <><button type="button" className="dr2-b" disabled={!sel} onClick={() => setNfce('emitir')} title="Emitir NFC-e (consumidor) do cliente selecionado neste dia">🧾 NFC-e</button><button type="button" className="dr2-b" onClick={() => setNfce('cfg')} title="Configurar a emissão de NFC-e (série, CSC, ambiente)" aria-label="Configurar NFC-e">⚙</button><button type="button" className="dr2-b prim" aria-haspopup="menu" aria-expanded={menuAberto} onClick={() => setMenuAberto((x) => !x)}>⚡ Ações do dia ▾</button>
+              {!ehFabrica() && <><button type="button" className="dr2-b" disabled={!sel} onClick={() => setNfce('emitir')} title="Emitir NFC-e (consumidor) do cliente selecionado neste dia">🧾 NFC-e</button><button type="button" className="dr2-b prim" aria-haspopup="menu" aria-expanded={menuAberto} onClick={() => setMenuAberto((x) => !x)}>⚡ Ações do dia ▾</button>
               {menuAberto && (
                 <>
                   <div className="nf2-veu" onClick={() => setMenuAberto(false)} />

@@ -1,4 +1,5 @@
 [
+  {"fase": 437, "itens": ["Configuração da NFC-e saiu da Programação diária e agora está em Outros ▸ Configuração Fiscal (tela própria, sem janela)."]},
   {"fase": 436, "itens": ["NFC-e: janela redesenhada (cartões, painel da nota autorizada com Imprimir/PDF/Cancelar sempre visíveis, histórico recolhível) e sem rolagem horizontal em qualquer largura."]},
   {"fase": 435, "itens": ["Programação com NFC-e emitida fica BLOQUEADA por inteiro (nem incluir item) e aparece o aviso 🔒 na lista e no topo.", "Novo: ✖ Cancelar NFC-e (justificativa de 15 a 255 caracteres) na janela da NFC-e — cancelando, a programação é liberada."]},
   {"fase": 434, "itens": ["Programação diária: quem já tem NFC-e emitida aparece com 🧾🔒 na lista, ganha uma faixa de aviso (com atalho para imprimir o cupom) e os itens da nota ficam travados com 🔒 — não dá para alterar, cancelar nem excluir."]},
