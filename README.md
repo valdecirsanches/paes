@@ -1020,6 +1020,9 @@ O campo numérico da Diária/Programação fixa (Extra, Preço, Cada, Qtde…) p
 ## Fase 220 — Diária: abas na lateral esquerda, na vertical
 As abas **Programação diária / Programação fixa / Reclamações** saíram da linha acima da grade e ficam na **lateral esquerda, na vertical** (texto de baixo para cima, como no sistema antigo), ganhando uma linha inteira para a edição e a grade.
 
+## Fase 436 — Janela da NFC-e modernizada, sem rolagem horizontal
+Aba Emitir refeita em cartões: painel verde da nota autorizada (Imprimir cupom / PDF A4 / Cancelar, que quebram de linha em vez de sumir), itens em linhas responsivas (código, nome, chip ✔ NFC-e, qtd × unitário, valor), Consumidor e Pagamento lado a lado (empilham em tela estreita) e histórico recolhível. Corpo com overflow-x oculto e min-width:0 em tudo (também na aba Configurar). Só o cliente muda.
+
 ## Fase 435 — NFC-e emitida BLOQUEIA a programação por inteiro; cancelamento da NFC-e libera
 Programação (cliente+dia) com NFC-e AUTORIZADA não aceita nenhuma mudança: incluir item, alterar, cancelar, excluir, reajustar preço (individual e lote pulam), cancelar o dia, ativar fixa (manual recusa; em lote pula) e apagar programação (preserva). Erro 409 NFCE_EMITIDA. Tela: faixa "PROGRAMAÇÃO BLOQUEADA" + 🧾🔒 na lista + grade somente-leitura. Novo cancelamento fiscal: POST /api/nfce/:id/cancelar (justificativa 15–255, API POST /api/nfe/{doc}/cancelar), botão ✖ Cancelar NFC-e na janela da NFC-e; ao cancelar a programação é liberada. tb_nfce ganhou cancelamento_justificativa/protocolo, cancelada_em/por (criadas sozinhas). Reiniciar a API.
 

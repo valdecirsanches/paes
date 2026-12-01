@@ -2435,3 +2435,43 @@ button.lk-versao{background:none!important;border:0!important;box-shadow:none!im
 .nfce-aviso{background:#fdf3d8;border-color:#e0b84f;color:#5a4300}
 .nfce-aviso-b{display:flex;gap:6px;flex-wrap:wrap}
 .nfce-aviso .nfce-cancela{border-color:#c0392b;color:#c0392b}
+
+/* ===== NFC-e (Programação diária): janela moderna, sem rolagem horizontal ===== */
+.nfd{container-type:inline-size}
+.nfd-corpo{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;padding:16px;display:grid;grid-template-columns:minmax(0,1fr);gap:12px;align-content:start;background:linear-gradient(#faf6ee,#f6efe1)}
+.nfd-corpo *{min-width:0}
+.nfd-corpo input:not([type=checkbox]):not([type=radio]),.nfd-corpo select{width:100%;max-width:100%;box-sizing:border-box;border:1px solid #d8ccb4;border-radius:8px;padding:8px 10px;background:#fff;font:inherit}
+.nfd-corpo input:focus,.nfd-corpo select:focus{outline:2px solid #5a3a1a33;border-color:#5a3a1a}
+.nfd-card{background:#fff;border:1px solid #e6dcc8;border-radius:12px;padding:12px 14px;box-shadow:0 1px 2px rgba(60,40,10,.06);display:grid;gap:10px;align-content:start}
+.nfd-card-h{display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.nfd-card-h small{color:#8a7b5f}
+.nfd-todos{display:flex;gap:6px;align-items:center;font-size:12px;color:#5a3a1a;cursor:pointer}
+.nfd-alerta{border:1px solid #e8c36a;background:#fff7df;border-radius:10px;padding:10px 12px;font-size:13px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.nfd-hero{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 14px;align-items:center;background:linear-gradient(135deg,#e9f7e2,#f4fbef);border:1px solid #9ccc8a;border-radius:14px;padding:14px 16px}
+.nfd-hero-i{width:44px;height:44px;border-radius:50%;background:#2f7a1f;color:#fff;display:grid;place-items:center;font-size:24px;font-weight:700;grid-row:span 2}
+.nfd-hero-h{font-weight:700;color:#24531a;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.nfd-hero-n{font-size:18px}
+.nfd-chave{font:11px/1.35 ui-monospace,Menlo,Consolas,monospace;color:#4a6b3a;overflow-wrap:anywhere}
+.nfd-hero-a{grid-column:1/-1;display:flex;gap:8px;flex-wrap:wrap}
+.nfd-btn{border:1px solid #cdbf9f;background:#fff;color:#3a2a14;border-radius:9px;padding:8px 14px;font:inherit;font-weight:600;cursor:pointer;white-space:nowrap}
+.nfd-btn:hover:not(:disabled){background:#f6efe1}.nfd-btn:disabled{opacity:.5;cursor:not-allowed}
+.nfd-btn.pri{background:#2f7a1f;border-color:#2f7a1f;color:#fff;padding:10px 18px}.nfd-btn.pri:hover:not(:disabled){background:#276a19}
+.nfd-btn.perigo{color:#b03225;border-color:#e0a49d}.nfd-btn.perigo:hover:not(:disabled){background:#fdecea}
+.nfd-chip{display:inline-block;font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;font-style:normal;white-space:nowrap}
+.nfd-chip.ok{background:#dcf0d3;color:#24531a}.nfd-chip.ruim{background:#fdd9d5;color:#a1291d}.nfd-chip.cinza{background:#e6e1d6;color:#5b5240}
+.nfd-itens{display:grid;border:1px solid #efe6d3;border-radius:10px;overflow:hidden;max-height:min(34vh,320px);overflow-y:auto}
+.nfd-item{display:grid;grid-template-columns:auto 48px minmax(0,1fr) auto;gap:10px;align-items:center;padding:9px 12px;border-bottom:1px solid #f1e9d8;cursor:pointer;background:#fff}
+.nfd-item:last-child{border-bottom:0}.nfd-item:hover{background:#fbf7ee}.nfd-item.marc{background:#f3faef}
+.nfd-item.feito{opacity:.7;cursor:default;background:#f7f5ef}
+.nfd-hora{font-variant-numeric:tabular-nums;color:#7a6a4a;font-size:13px}
+.nfd-prod{display:flex;flex-wrap:wrap;gap:2px 8px;align-items:center;overflow-wrap:anywhere;font-size:14px}.nfd-prod small{flex-basis:100%;color:#8a7b5f;font-size:12px}.nfd-nome b{color:#7a6a4a;font-weight:600;margin-right:2px}
+.nfd-val{font-variant-numeric:tabular-nums;white-space:nowrap}
+.nfd-vazio{margin:0;padding:14px;text-align:center;color:#8a7b5f}
+.nfd-duas{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px;align-items:start}
+.nfd-pag{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,130px),1fr));gap:8px;align-items:end;padding-bottom:8px;border-bottom:1px dashed #e6dcc8}
+.nfd-hist summary{cursor:pointer;font-weight:700;color:#5a3a1a}
+.nfd-hrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:7px 0;border-top:1px solid #f1e9d8;font-size:12.5px}
+.nfd-hmsg{flex:1 1 220px;overflow-wrap:anywhere;color:#5b5240}
+.nfd-hbt{display:flex;gap:6px}
+.nfd-hbt .nfd-btn{padding:4px 10px}
+@container (max-width:560px){.nfd-item{grid-template-columns:auto minmax(0,1fr) auto}.nfd-hora{display:none}}

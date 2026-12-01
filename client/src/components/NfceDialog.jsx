@@ -101,7 +101,7 @@ export default function NfceDialog({ status, onFechar, onAviso, abrirConfig = fa
   const hom = (cfg?.ambiente ?? 'homologacao') !== 'producao';
   return (
     <div onClick={onFechar} style={{ position: 'fixed', inset: 0, zIndex: 80, background: 'rgba(0,0,0,.4)', display: 'grid', placeItems: 'center' }}>
-      <div role="dialog" aria-label="NFC-e" onClick={(e) => e.stopPropagation()} style={{ background: '#faf6ee', color: '#222', width: 'min(900px, 97vw)', height: 'min(92vh, 860px)', borderRadius: 10, boxShadow: '0 8px 30px rgba(0,0,0,.4)', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+      <div role="dialog" aria-label="NFC-e" className="nfd" onClick={(e) => e.stopPropagation()} style={{ background: '#faf6ee', color: '#222', width: 'min(900px, 97vw)', height: 'min(92vh, 860px)', borderRadius: 10, boxShadow: '0 8px 30px rgba(0,0,0,.4)', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
         <header style={{ flex: 'none', display: 'flex', alignItems: 'center', gap: 10, padding: '10px 14px', background: '#5a3a1a', color: '#fff' }}>
           <b style={{ fontSize: 16 }}>🧾 NFC-e</b>
           <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', opacity: .9 }}>{status?.id ? (status.unidade_nome ?? status.nome ?? `programação ${status.id}`) : 'Configuração'}</span>
@@ -114,50 +114,61 @@ export default function NfceDialog({ status, onFechar, onAviso, abrirConfig = fa
               style={{ padding: '8px 16px', border: 0, borderBottom: aba === k ? '3px solid #5a3a1a' : '3px solid transparent', background: aba === k ? '#faf6ee' : 'transparent', fontWeight: aba === k ? 700 : 500, cursor: off ? 'not-allowed' : 'pointer', borderRadius: '6px 6px 0 0', marginBottom: -2, opacity: off ? .5 : 1 }}>{rot}</button>
           ))}
         </nav>
-        <div style={{ flex: 1, minHeight: 0, overflow: 'auto', padding: 14, display: 'grid', gap: 10, alignContent: 'start' }}>
+        <div className="nfd-corpo">
 
           {aba === 'emitir' && (
             <>
-              {cfg && !cfg.ativo && <div style={{ border: '1px solid #e8c36a', background: '#fff7df', borderRadius: 8, padding: 10, fontSize: 13 }}>A emissão de NFC-e está desativada — ative em ⚙ Configurar.</div>}
-              {cfg?.ativo && pend.length > 0 && <div style={{ border: '1px solid #e8c36a', background: '#fff7df', borderRadius: 8, padding: 10, fontSize: 13 }}><b>Falta configurar:</b> {pend.join(' · ')} <button type="button" className="trb2-btn" style={{ marginLeft: 8 }} onClick={() => setAba('cfg')}>Abrir configuração</button></div>}
-              {autorizadas.length > 0 && (
-                <div style={{ border: '1px solid #9ccc8a', background: '#eef8e9', borderRadius: 8, padding: 12, display: 'grid', gap: 8 }}>
-                  <b>✔ {tudoEmitido ? 'NFC-e já autorizada para todos os itens deste dia — só imprimir' : 'NFC-e autorizada(s) deste dia'}</b>
-                  {autorizadas.map((n) => (
-                    <div key={n.id} style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
-                      <div style={{ flex: '1 1 260px', minWidth: 0 }}><b>NFC-e {n.serie}/{n.numero} — {moeda(n.total)}{n.ambiente === 'homologacao' ? ' (homologação)' : ''}</b><div style={{ fontSize: 11, wordBreak: 'break-all', color: '#4a6b3a' }}>{n.chave}</div></div>
-                      <button type="button" className="trb2-btn" style={{ fontWeight: 700, padding: '8px 16px' }} onClick={() => imprimir(n.id)}>🖨 Imprimir cupom</button>
-                      <button type="button" className="trb2-btn" onClick={() => abrir(n.id)}>PDF (A4)</button>
-                      <button type="button" className="trb2-btn" style={{ color: '#c0392b', borderColor: '#c0392b' }} disabled={ocupado} title="Cancelamento fiscal na SEFAZ (a SEFAZ costuma aceitar até ~30 min após a autorização). Libera a programação." onClick={() => cancelar(n)}>✖ Cancelar NFC-e</button>
-                    </div>
-                  ))}
+              {cfg && !cfg.ativo && <div className="nfd-alerta">A emissão de NFC-e está desativada — ative em ⚙ Configurar.</div>}
+              {cfg?.ativo && pend.length > 0 && <div className="nfd-alerta"><b>Falta configurar:</b> {pend.join(' · ')} <button type="button" className="nfd-btn" onClick={() => setAba('cfg')}>Abrir configuração</button></div>}
+
+              {autorizadas.map((n) => (
+                <section key={n.id} className="nfd-hero">
+                  <div className="nfd-hero-i" aria-hidden="true">✔</div>
+                  <div className="nfd-hero-t">
+                    <div className="nfd-hero-h">{tudoEmitido ? 'NFC-e autorizada' : 'NFC-e autorizada (parte dos itens)'}<span className="nfd-chip ok">{n.ambiente === 'homologacao' ? 'homologação' : 'produção'}</span></div>
+                    <div className="nfd-hero-n">NFC-e {n.serie}/{n.numero} · <b>{moeda(n.total)}</b></div>
+                    <div className="nfd-chave">{n.chave}</div>
+                  </div>
+                  <div className="nfd-hero-a">
+                    <button type="button" className="nfd-btn pri" onClick={() => imprimir(n.id)}>🖨 Imprimir cupom</button>
+                    <button type="button" className="nfd-btn" onClick={() => abrir(n.id)}>PDF (A4)</button>
+                    <button type="button" className="nfd-btn perigo" disabled={ocupado} title="Cancelamento fiscal na SEFAZ (a SEFAZ costuma aceitar até ~30 min após a autorização). Libera a programação." onClick={() => cancelar(n)}>✖ Cancelar NFC-e</button>
+                  </div>
+                </section>
+              ))}
+
+              <section className="nfd-card">
+                <div className="nfd-card-h">
+                  <b>Itens da programação</b>
+                  {itens?.some((i) => !i.emitida) && <label className="nfd-todos"><input type="checkbox" checked={marc.size > 0 && marc.size === itens.filter((i) => !i.emitida).length} onChange={(e) => setMarc(e.target.checked ? new Set(itens.filter((i) => !i.emitida).map((i) => i.id)) : new Set())} /> Marcar todos</label>}
                 </div>
-              )}
-              <div className="rolagem" style={{ maxHeight: 'min(34vh, 300px)', border: '1px solid #e2d8c5', borderRadius: 6, background: '#fff' }}>
-                <table className="grade">
-                  <thead><tr><th style={{ width: 28 }}><input type="checkbox" aria-label="Marcar todos" checked={marc.size > 0 && marc.size === itens.filter((i) => !i.emitida).length} onChange={(e) => setMarc(e.target.checked ? new Set((itens ?? []).filter((i) => !i.emitida).map((i) => i.id)) : new Set())} /></th><th>Hora</th><th>Produto</th><th>Qtde</th><th>Preço</th><th>Valor</th></tr></thead>
-                  <tbody>
-                    {(itens ?? []).map((i) => (
-                      <tr key={i.id} className={i.emitida ? undefined : 'clicavel'} style={i.emitida ? { opacity: .6 } : undefined} onClick={() => !i.emitida && alterna(i.id)}>
-                        <td><input type="checkbox" disabled={!!i.emitida} checked={marc.has(i.id)} onChange={() => alterna(i.id)} /></td>
-                        <td>{String(i.hora).slice(0, 5)}</td><td>{i.produto_codigo} — {i.descricao}{i.emitida && <b style={{ marginLeft: 8, color: '#2f7a1f', fontSize: 11 }}>✔ NFC-e {i.emitida.serie}/{i.emitida.numero}</b>}</td><td style={{ textAlign: 'right' }}>{i.qtde}</td>
-                        <td style={{ textAlign: 'right' }}>{(Math.round((i.preco / i.cada) * 1000) / 1000).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 3 })}</td><td style={{ textAlign: 'right' }}>{moeda(i.valor)}</td>
-                      </tr>
-                    ))}
-                    {itens && itens.length === 0 && <tr><td colSpan={6} className="vazio">Nenhum item com quantidade e preço neste dia.</td></tr>}
-                  </tbody>
-                </table>
-              </div>
-            {(cfg?.pedir_cpf ?? true) && (
-              <div style={S.linha}>
-                <label style={S.campo}>CPF/CNPJ na nota (opcional)<input value={doc} onChange={(e) => setDoc(fmtDoc(e.target.value))} placeholder="000.000.000-00" inputMode="numeric" /></label>
-                <label style={S.campo}>Nome do consumidor (opcional)<input value={nome} onChange={(e) => setNome(e.target.value)} maxLength={60} /></label>
-              </div>
-            )}
-            <div style={S.sec}>
-              <b style={S.h}>Pagamento</b>
+                <div className="nfd-itens">
+                  {(itens ?? []).map((i) => (
+                    <label key={i.id} className={`nfd-item${i.emitida ? ' feito' : ''}${marc.has(i.id) ? ' marc' : ''}`}>
+                      <input type="checkbox" disabled={!!i.emitida} checked={marc.has(i.id)} onChange={() => alterna(i.id)} />
+                      <span className="nfd-hora">{String(i.hora).slice(0, 5)}</span>
+                      <span className="nfd-prod"><span className="nfd-nome"><b>{i.produto_codigo}</b> {i.descricao}</span>{i.emitida && <em className="nfd-chip ok">✔ NFC-e {i.emitida.serie}/{i.emitida.numero}</em>}
+                        <small>{i.qtde} × {(Math.round((i.preco / i.cada) * 1000) / 1000).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 3 })}</small></span>
+                      <b className="nfd-val">{moeda(i.valor)}</b>
+                    </label>
+                  ))}
+                  {itens && itens.length === 0 && <p className="nfd-vazio">Nenhum item com quantidade e preço neste dia.</p>}
+                </div>
+              </section>
+
+              {!tudoEmitido && (
+                <div className="nfd-duas">
+                  {(cfg?.pedir_cpf ?? true) && (
+                    <section className="nfd-card">
+                      <div className="nfd-card-h"><b>Consumidor</b><small>opcional</small></div>
+                      <label style={S.campo}>CPF/CNPJ na nota<input value={doc} onChange={(e) => setDoc(fmtDoc(e.target.value))} placeholder="000.000.000-00" inputMode="numeric" /></label>
+                      <label style={S.campo}>Nome do consumidor<input value={nome} onChange={(e) => setNome(e.target.value)} maxLength={60} /></label>
+                    </section>
+                  )}
+                  <section className="nfd-card">
+                    <div className="nfd-card-h"><b>Pagamento</b><small>total {moeda(total)}</small></div>
               {pags.map((p, i) => (
-                <div key={i} style={{ display: 'grid', gridTemplateColumns: 'minmax(120px,1fr) 110px minmax(120px,1fr) minmax(100px,.8fr) minmax(90px,.8fr) auto', gap: 6, alignItems: 'end' }}>
+                <div key={i} className="nfd-pag">
                   <label style={S.campo}>Forma<select value={p.meio} onChange={(e) => setPag(i, 'meio', e.target.value)}>{Object.entries(formas).map(([k, r]) => <option key={k} value={k}>{r}</option>)}</select></label>
                   <label style={S.campo}>Valor<input value={p.valor} placeholder={pags.length === 1 ? total.toFixed(2).replace('.', ',') : ''} onChange={(e) => setPag(i, 'valor', e.target.value)} inputMode="decimal" /></label>
                   {ELETRONICOS.includes(p.meio) ? (
@@ -166,19 +177,28 @@ export default function NfceDialog({ status, onFechar, onAviso, abrirConfig = fa
                       <label style={S.campo}>Bandeira<select value={p.bandeira ?? ''} onChange={(e) => setPag(i, 'bandeira', e.target.value)}>{Object.entries(BANDEIRAS).map(([k, r]) => <option key={k} value={k}>{r}</option>)}</select></label>
                       <label style={S.campo}>Autorização<input value={p.autorizacao ?? ''} onChange={(e) => setPag(i, 'autorizacao', e.target.value)} /></label>
                     </>
-                  ) : <><span /><span /><span /></>}
-                  {pags.length > 1 ? <button type="button" className="trb2-btn" aria-label="Remover pagamento" onClick={() => setPags((l) => l.filter((_, n) => n !== i))}>🗑</button> : <span />}
+                  ) : null}
+                  {pags.length > 1 ? <button type="button" className="nfd-btn" aria-label="Remover pagamento" onClick={() => setPags((l) => l.filter((_, n) => n !== i))}>🗑</button> : null}
                 </div>
               ))}
-              <button type="button" className="trb2-btn" style={{ justifySelf: 'start' }} onClick={() => setPags((l) => [...l, { meio: '01', valor: '' }])}>＋ Outra forma de pagamento</button>
-            </div>
-            {notas.length > 0 && (
-              <div style={{ background: '#fff', borderRadius: 6 }}>
-                <small><b>Tentativas e notas deste dia</b></small>
-                <table className="grade"><thead><tr><th>Nº</th><th>Série</th><th>Situação</th><th>Total</th><th>Chave / motivo</th><th /></tr></thead>
-                  <tbody>{notas.map((n) => <tr key={n.id}><td>{n.numero}</td><td>{n.serie}</td><td>{n.status}{n.ambiente === 'homologacao' ? ' (homol.)' : ''}</td><td style={{ textAlign: 'right' }}>{moeda(n.total)}</td><td style={{ fontSize: 11, wordBreak: 'break-all' }}>{n.chave || n.erro || ''}</td><td style={{ whiteSpace: 'nowrap' }}>{n.status === 'AUTORIZADA' && n.tem_pdf ? <><button type="button" className="trb2-btn" onClick={() => imprimir(n.id)}>🖨 Imprimir</button> <button type="button" className="trb2-btn" onClick={() => abrir(n.id)}>PDF A4</button></> : null}</td></tr>)}</tbody></table>
-              </div>
-            )}
+                    <button type="button" className="nfd-btn" style={{ justifySelf: 'start' }} onClick={() => setPags((l) => [...l, { meio: '01', valor: '' }])}>＋ Outra forma de pagamento</button>
+                  </section>
+                </div>
+              )}
+
+              {notas.length > 0 && (
+                <details className="nfd-card nfd-hist">
+                  <summary>Histórico de tentativas deste dia ({notas.length})</summary>
+                  {notas.map((n) => (
+                    <div key={n.id} className="nfd-hrow">
+                      <span className={`nfd-chip ${n.status === 'AUTORIZADA' ? 'ok' : n.status === 'CANCELADA' ? 'cinza' : 'ruim'}`}>{n.status}</span>
+                      <b>{n.serie}/{n.numero}</b><span>{moeda(n.total)}{n.ambiente === 'homologacao' ? ' · homol.' : ''}</span>
+                      <span className="nfd-hmsg">{n.chave || n.erro || ''}</span>
+                      {n.status === 'AUTORIZADA' && n.tem_pdf ? <span className="nfd-hbt"><button type="button" className="nfd-btn" onClick={() => imprimir(n.id)}>🖨</button><button type="button" className="nfd-btn" onClick={() => abrir(n.id)}>PDF</button></span> : null}
+                    </div>
+                  ))}
+                </details>
+              )}
             </>
           )}
 
