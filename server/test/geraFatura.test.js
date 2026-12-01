@@ -228,23 +228,42 @@ test('nfce: dados do cupom lidos do XML autorizado', async () => {
   assert.match(d.qrCode, /^https:\/\/www\.homologacao/); assert.equal(d.protocolo, '135260000000001'); assert.equal(d.informacoes, 'Volte sempre');
 });
 
-test('nfce: TRAVA — item de programação com NFC-e autorizada não muda; erro de leitura não bloqueia', async () => {
+test('nfce: TRAVA TOTAL — programação com NFC-e autorizada bloqueia tudo; erro de leitura não bloqueia', async () => {
   const { pool } = await import('../src/db.js');
-  const { exigeSemNfce, idsComNfce, nfcePorStatus } = await import('../src/services/nfceTrava.js');
+  const { exigeProgramacaoLivre, statusComNfce, nfcePorStatus } = await import('../src/services/nfceTrava.js');
   const orig = pool.query; let falha = false;
-  pool.query = async (sql) => {
+  pool.query = async (sql, p) => {
     const q = String(sql);
-    if (q.startsWith('show columns')) return [[]];
-    if (q.includes("from tb_nfce where id_status = ? and status = 'AUTORIZADA'")) { if (falha) throw new Error('tabela inexistente'); return [[{ id: 9, numero: 5, serie: 1, itens: '[11,12]' }]]; }
-    if (q.includes("select itens from tb_nfce where status = 'AUTORIZADA'")) return [[{ itens: '[11,12]' }, { itens: '[20]' }]];
+    if (q.includes("select id, serie, numero from tb_nfce where id_status = ? and status = 'AUTORIZADA'")) { if (falha) throw new Error('tabela inexistente'); return [p[0] === 3 ? [{ id: 9, numero: 5, serie: 1 }] : []]; }
+    if (q.includes('select distinct id_status from tb_nfce')) return [[{ id_status: 3 }, { id_status: 8 }]];
     if (q.includes("select id_status, serie, numero from tb_nfce")) return [[{ id_status: 3, serie: 1, numero: 5 }, { id_status: 3, serie: 1, numero: 6 }]];
     return [[]];
   };
   try {
-    await assert.rejects(exigeSemNfce(pool, { id: 11, id_status: 3 }, 'excluído'), (e) => e.status === 409 && e.extra?.code === 'NFCE_EMITIDA' || e.code === 'NFCE_EMITIDA' || /NFC-e 1\/5/.test(e.message));
-    await exigeSemNfce(pool, { id: 99, id_status: 3 }, 'alterado'); // outro item: livre
-    falha = true; await exigeSemNfce(pool, { id: 11, id_status: 3 }, 'alterado'); // sem como confirmar: não bloqueia
-    assert.deepEqual([...await idsComNfce({ data: '2026-12-01' })].sort(), [11, 12, 20]);
+    await assert.rejects(exigeProgramacaoLivre(pool, 3, 'alterada'), (e) => e.status === 409 && /BLOQUEADA/.test(e.message) && /1\/5/.test(e.message));
+    await exigeProgramacaoLivre(pool, 4, 'alterada'); // outra programação: livre
+    falha = true; await exigeProgramacaoLivre(pool, 3, 'alterada'); // sem como confirmar: não bloqueia
+    assert.deepEqual([...await statusComNfce({ data: '2026-12-01' })].sort(), [3, 8]);
     assert.deepEqual((await nfcePorStatus('2026-12-01')).get(3), ['1/5', '1/6']);
   } finally { pool.query = orig; }
+});
+
+test('nfce: cancelamento — só autorizada, justificativa 15–255, grava CANCELADA e libera a programação', async () => {
+  const { pool } = await import('../src/db.js');
+  const m = await import('../src/services/nfce.js');
+  const orig = pool.query; const orig2 = globalThis.fetch; let linha = { id: 9, status: 'AUTORIZADA', documento_id: 'doc-1', serie: 1, numero: 5 }; const upd = []; let corpo = { homologado: true, protocoloEvento: '135260000000099' };
+  process.env.NFE_API_URL ??= 'http://api.local'; process.env.NFE_API_TOKEN ??= 'x';
+  pool.query = async (sql, p) => { const q = String(sql); if (q.startsWith('show columns')) return [[]]; if (q.includes('from tb_nfce where id = ?')) return [[linha]]; if (q.startsWith('update tb_nfce')) { upd.push([q, p]); return [{}]; } return [[]]; };
+  let visto = '';
+  globalThis.fetch = async (u, o) => { visto = `${o?.method} ${u} ${o?.body}`; return new Response(JSON.stringify(corpo), { status: 200, headers: { 'content-type': 'application/json' } }); };
+  try {
+    await assert.rejects(m.cancelarNfce(9, 'curta', 'ANA'), /15 a 255/);
+    linha = { ...linha, status: 'ERRO' }; await assert.rejects(m.cancelarNfce(9, 'justificativa com mais de quinze', 'ANA'), /AUTORIZADA/);
+    linha = { ...linha, status: 'AUTORIZADA' };
+    const r = await m.cancelarNfce(9, 'Erro de digitação na quantidade', 'ANA');
+    assert.equal(r.status, 'CANCELADA'); assert.match(visto, /POST .*\/api\/nfe\/doc-1\/cancelar/); assert.match(visto, /Erro de digitação/);
+    assert.ok(upd.some(([q, p]) => /status = 'CANCELADA'/.test(q) && p.includes('Erro de digitação na quantidade')));
+    corpo = { homologado: false, motivoRetorno: 'Rejeição 501: Pedido de Cancelamento intempestivo' };
+    await assert.rejects(m.cancelarNfce(9, 'Erro de digitação na quantidade', 'ANA'), (e) => e.status === 422 && /intempestivo/.test(e.message));
+  } finally { pool.query = orig; globalThis.fetch = orig2; }
 });

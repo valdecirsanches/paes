@@ -130,10 +130,12 @@ export default function DiariaTab({ status, data, filtro, roteiros, onChanged, n
   const item = itens.find((i) => i.id === selId) || null;
   const novo = !!draft && !draft.id;
   const consulta = ehFabrica(); // Fábrica: só consulta (sem botões, sem tela de edição, sem gravar)
+  const travada = !!status?.nfce_emitidas?.length; // NFC-e autorizada: programação BLOQUEADA (só cancelando a NFC-e libera)
+  const somenteLeitura = consulta || travada;
   const editando = !!draft;
   useEffect(() => { onEditando?.(editando); return () => onEditando?.(false); }, [editando]); // eslint-disable-line react-hooks/exhaustive-deps
   const v = draft ?? (item ? hidratar(item) : null);
-  const mostrarPainel = !consulta && painel && (!!v);
+  const mostrarPainel = !somenteLeitura && painel && (!!v);
   const mercadoria = v && !bool(v.produto_producao);
   // Mercadoria (999.999): o que foi digitado em "Descrição da comanda / nota fiscal" vai, no Enter, para "Descrição para expedição" (junto das opções marcadas)
   const transportaMercadoria = (texto) => {
@@ -229,7 +231,7 @@ export default function DiariaTab({ status, data, filtro, roteiros, onChanged, n
 
   /* ----- ações da barra ----- */
   const incluir = async () => {
-    if (consulta) return;
+    if (somenteLeitura) return;
     if (ocupado) return;
     if (!status) { notify.erro('Selecione um cliente/unidade na lista "Clientes do dia" para incluir um item.'); return; }
     if (novo) { setPainel(true); foca('hora'); return; } // já está incluindo: só devolve o foco
@@ -238,14 +240,14 @@ export default function DiariaTab({ status, data, filtro, roteiros, onChanged, n
     foca('hora');
   };
   const alterar = () => {
-    if (editando || consulta) return;
+    if (editando || somenteLeitura) return;
     if (!itens.length) { notify.erro('Não há itens para o procedimento.'); return; }
     setPainel((p) => !p);
     if (!painel) foca('extra'); // item já incluído: o foco vai direto para a quantidade Extra
   };
   // alvo = item da linha (ícone 🗑) ou, sem argumento, o item selecionado (F4)
   const excluir = async (alvo = item) => {
-    if (editando || consulta) return;
+    if (editando || somenteLeitura) return;
     if (!itens.length || !alvo) { notify.erro('Não há itens para o procedimento.'); return; }
     if (bool(alvo.programacao_fixa)) { // item fixo não se elimina: oferece cancelar (o cancelamento pode ser desfeito)
       if (bool(alvo.cancelado)) { notify.erro('Este item fixo já está cancelado.'); return; }
@@ -366,7 +368,7 @@ export default function DiariaTab({ status, data, filtro, roteiros, onChanged, n
   /* ----- teclado: F2/F3/F4 e Alt+F2, Alt+Shift+F2, Ctrl+Shift+F2 (FormKeyDown) ----- */
   useEffect(() => {
     const tecla = (e) => {
-      if (modal || consulta) return;
+      if (modal || somenteLeitura) return;
       // Extra/Cada só aceitam número: ao digitar uma letra/texto ali, a digitação vai para a pesquisa na lista de clientes (type-ahead)
       if (e.key.length === 1 && /[^\d.,\-+\s]/.test(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey && !e._redirecionada
         && (e.target === refs.current.extra || e.target === refs.current.cada)) {
@@ -445,7 +447,7 @@ export default function DiariaTab({ status, data, filtro, roteiros, onChanged, n
   return (
     <section className="diaria">
       {/* ---------- barra de botões (cxTabControl1) ---------- */}
-      {!consulta && <div className="tb">
+      {!somenteLeitura && <div className="tb">
         <button className="bt ic" title="Log de operações da programação diária" onClick={verLogDia} disabled={!status}><IcoUsuario /></button>
         <button className="bt ic" title="Imprime lista para conferencia" onClick={imprimirConferencia} disabled={!status}><IcoImpressora /></button>
         <button className="bt ic" title="Atalho para tela de recados" onClick={() => setModal({ tipo: 'recados' })}><IcoPessoa /></button>
@@ -513,7 +515,7 @@ export default function DiariaTab({ status, data, filtro, roteiros, onChanged, n
       )}
 
       {/* ---------- grade (GridPrd) ---------- */}
-      <div className="rolagem diaria-grade" onContextMenu={(e) => { if (!item || consulta) return; e.preventDefault(); setMenu({ x: e.clientX, y: e.clientY }); }}>
+      <div className="rolagem diaria-grade" onContextMenu={(e) => { if (!item || somenteLeitura) return; e.preventDefault(); setMenu({ x: e.clientX, y: e.clientY }); }}>
         <table className="grade">
           <thead>
             <tr><th className="ind" /><th className="c" title="Registro alterado">A</th><th className="c" title="Programação fixa">Fx</th>
@@ -523,7 +525,7 @@ export default function DiariaTab({ status, data, filtro, roteiros, onChanged, n
           </thead>
           <tbody>
             {status && novo && ( // a linha amarela de "novo item" só aparece enquanto se inclui um item (F2)
-              <tr className={`l-novo${novo ? ' sel edit' : ''}`} onClick={() => !editando && status && incluir()} title="Clique para incluir um item (F2)">
+              <tr className={`l-novo${novo ? ' sel edit' : ''}`} onClick={() => !editando && !somenteLeitura && status && incluir()} title="Clique para incluir um item (F2)">
                 <td className="ind">*</td><td className="c"><input type="checkbox" readOnly disabled /></td><td className="c"><input type="checkbox" readOnly disabled /></td>
                 <td className="num">{linhaNova.hora}</td>
                 <td className="qtd">{novo && <><span>{fmtQtde(linhaNova.qtde_original)}</span> + <span>{fmtQtde(linhaNova.qtde_alterada)}</span> = <span>{fmtQtde((Number(linhaNova.qtde_original) || 0) + (Number(linhaNova.qtde_alterada) || 0))}</span></>}</td>
@@ -535,7 +537,7 @@ export default function DiariaTab({ status, data, filtro, roteiros, onChanged, n
               return (
                 <tr key={i.id} className={`clicavel ${classeLinha(i)}${i.id === selId ? ' sel' : ''}${(painel && i.id === selId) ? ' edit' : ''}`}
                   onClick={() => escolher(i.id)} onDoubleClick={alterar}
-                  onContextMenu={(e) => { e.preventDefault(); e.stopPropagation(); escolher(i.id); if (!consulta) setMenu({ x: e.clientX, y: e.clientY }); }}>
+                  onContextMenu={(e) => { e.preventDefault(); e.stopPropagation(); escolher(i.id); if (!somenteLeitura) setMenu({ x: e.clientX, y: e.clientY }); }}>
                   <td className="ind">{(painel && i.id === selId) ? '✎' : i.id === selId ? '▶' : ''}</td>
                   <td className="c"><input type="checkbox" readOnly checked={!!Number(i.registro_alterado)} tabIndex={-1} /></td>
                   <td className="c"><input type="checkbox" readOnly checked={bool(i.programacao_fixa)} tabIndex={-1} /></td>
@@ -548,7 +550,7 @@ export default function DiariaTab({ status, data, filtro, roteiros, onChanged, n
                   <td>{ed.obs}</td>
                   <td className="num">{i.producao_esquema}</td>
                   <td className="num">{i.comandas}</td>
-                  <td className="c dx-lixo">{!consulta && <button type="button" className="dx-del" title={i.nfce_emitida ? `🔒 NFC-e ${i.nfce_emitida} já emitida: item travado` : bool(i.programacao_fixa) ? 'Item fixo: oferece cancelar' : 'Excluir este lançamento'} aria-label="Excluir lançamento" disabled={editando || !!i.nfce_emitida} onClick={(e) => { e.stopPropagation(); escolher(i.id); excluir(i); }}>🗑</button>}</td>
+                  <td className="c dx-lixo">{!somenteLeitura && <button type="button" className="dx-del" title={i.nfce_emitida ? `🔒 NFC-e ${i.nfce_emitida} já emitida: item travado` : bool(i.programacao_fixa) ? 'Item fixo: oferece cancelar' : 'Excluir este lançamento'} aria-label="Excluir lançamento" disabled={editando || !!i.nfce_emitida} onClick={(e) => { e.stopPropagation(); escolher(i.id); excluir(i); }}>🗑</button>}</td>
                 </tr>
               );
             })}

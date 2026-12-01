@@ -34,7 +34,8 @@ const garante = () => (pronta ??= (async () => {
     status varchar(20) null, chave varchar(60) null, protocolo varchar(40) null, documento_id varchar(60) null, cpf varchar(14) null,
     total decimal(12,2) null, itens text null, pagamentos text null, resposta text null, erro text null, usuario varchar(60) null, criado_em datetime null, key (id_status)) engine=InnoDB`);
   // Tabela criada por fase anterior pode não ter todas as colunas: completa as que faltam.
-  const COLS = { id_status: 'int null', id_unidade: 'int null', data: 'date null', numero: 'int null', serie: 'int null', ambiente: 'varchar(12) null', status: 'varchar(20) null', chave: 'varchar(60) null', protocolo: 'varchar(40) null', documento_id: 'varchar(60) null', cpf: 'varchar(14) null', total: 'decimal(12,2) null', itens: 'text null', pagamentos: 'text null', resposta: 'text null', erro: 'text null', usuario: 'varchar(60) null', criado_em: 'datetime null' };
+  const COLS = { id_status: 'int null', id_unidade: 'int null', data: 'date null', numero: 'int null', serie: 'int null', ambiente: 'varchar(12) null', status: 'varchar(20) null', chave: 'varchar(60) null', protocolo: 'varchar(40) null', documento_id: 'varchar(60) null', cpf: 'varchar(14) null', total: 'decimal(12,2) null', itens: 'text null', pagamentos: 'text null', resposta: 'text null', erro: 'text null', usuario: 'varchar(60) null', criado_em: 'datetime null',
+    cancelamento_justificativa: 'varchar(255) null', cancelamento_protocolo: 'varchar(40) null', cancelada_em: 'datetime null', cancelada_por: 'varchar(60) null' };
   const [ex] = await pool.query('show columns from tb_nfce');
   const tem = new Set(ex.map((c) => String(c.Field).toLowerCase()));
   for (const [c, t] of Object.entries(COLS)) if (!tem.has(c)) await pool.query(`alter table tb_nfce add column ${c} ${t}`);
@@ -271,7 +272,7 @@ export function emitirNfce({ idStatus, ids, cpf, nome, pagamentos, usuario }) {
 
 export async function listaNfce(idStatus) {
   await garante();
-  const [rows] = await pool.query('select id, numero, serie, ambiente, status, chave, total, erro, criado_em, if(documento_id is null or documento_id = \'\', 0, 1) as tem_pdf from tb_nfce where id_status = ? order by id desc limit 50', [idStatus]);
+  const [rows] = await pool.query('select id, numero, serie, ambiente, status, chave, total, erro, criado_em, cancelamento_justificativa, if(documento_id is null or documento_id = \'\', 0, 1) as tem_pdf from tb_nfce where id_status = ? order by id desc limit 50', [idStatus]);
   return rows;
 }
 
@@ -318,4 +319,22 @@ export async function cupomDados(id) {
   const d = cupomDoXml(r.buffer.toString('utf8'));
   if (!d.chave || !d.itens.length) throw new AppError(502, 'O XML devolvido pela API não parece uma NFC-e autorizada.');
   return d;
+}
+
+/** Cancela a NFC-e AUTORIZADA na SEFAZ (evento 110111, via API). Cancelada, a programação volta a ser editável e os itens podem sair em nova NFC-e. */
+export async function cancelarNfce(id, justificativa, usuario) {
+  await garante();
+  const just = String(justificativa ?? '').trim();
+  if (just.length < 15 || just.length > 255) throw invalid('A justificativa do cancelamento precisa ter de 15 a 255 caracteres.');
+  const [[n]] = await pool.query('select id, status, documento_id, serie, numero from tb_nfce where id = ?', [id]);
+  if (!n) throw new AppError(404, 'NFC-e não encontrada.');
+  if (n.status !== 'AUTORIZADA') throw invalid('Só é possível cancelar NFC-e AUTORIZADA.');
+  if (!n.documento_id) throw invalid('Esta NFC-e não tem o documento da API de emissão registrado; cancele pelo painel da API.');
+  const r = await api.cancelar(n.documento_id, just);
+  const b = r.body ?? {};
+  if (r.status !== 200 || b.homologado === false) {
+    throw new AppError(422, `Cancelamento NÃO registrado: ${b.codigoStatus ?? ''} ${motivoDe(b)}`.trim() + '\nA SEFAZ costuma aceitar o cancelamento da NFC-e só até cerca de 30 minutos depois da autorização; depois disso é preciso outro procedimento (ex.: cancelamento extemporâneo no portal da SEFAZ).', { retorno: b });
+  }
+  await pool.query("update tb_nfce set status = 'CANCELADA', cancelamento_justificativa = ?, cancelamento_protocolo = ?, cancelada_em = now(), cancelada_por = ? where id = ?", [just, String(b.protocoloEvento ?? '').slice(0, 40), String(usuario ?? '').slice(0, 60), id]);
+  return { id, serie: n.serie, numero: n.numero, status: 'CANCELADA', protocolo: b.protocoloEvento ?? null };
 }

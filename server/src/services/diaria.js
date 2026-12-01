@@ -2,6 +2,7 @@ import {
   EXTRAS_COLS, acomodacaoPadrao, addDays, bool, brDate, dbBool, money, semanaDia, unitario,
 } from '../rules.js';
 import { logDiaria } from './log.js';
+import { exigeProgramacaoLivre, statusComNfce } from './nfceTrava.js';
 
 /** Campos de tb_diaria copiados (snapshot) de uma linha da programação fixa. */
 function snapshotDaFixa(f, data) {
@@ -42,6 +43,10 @@ function snapshotDaFixa(f, data) {
  * sem `manual` = ativação em lote para todas as empresas (não mexe nos itens existentes).
  */
 export async function ativarFixaDaUnidade(c, st, { userId, manual }) {
+  if ((await statusComNfce({ idStatus: st.id }, c)).size) { // programação com NFC-e autorizada está bloqueada
+    if (manual) await exigeProgramacaoLivre(c, st.id, 'alterada');
+    return { criados: 0, atualizados: 0, totalFixa: 0, bloqueada: true };
+  }
   const [fixas] = await c.query(
     `select f.*, pr.codigo as pr_codigo, pr.descricao as pr_descricao, pr.descricao_reduzida,
             pr.preco, pr.divisor_basico, pr.produto_producao,

@@ -31,4 +31,9 @@ router.get('/:id/cupom.pdf', async (req, res) => {
   res.setHeader('Content-Type', 'application/pdf'); res.setHeader('Content-Disposition', `inline; filename="nfce-${Number(req.params.id)}.pdf"`);
   res.send(pdf);
 });
+router.post('/:id/cancelar', async (req, res) => {
+  const r = await n.cancelarNfce(Number(req.params.id), req.body?.justificativa, req.user?.usuario);
+  audita(res, { efeito: `NFC-e ${r.serie}/${r.numero} CANCELADA (${String(req.body?.justificativa ?? '').slice(0, 80)})` });
+  res.json({ ok: true, ...r, mensagem: `NFC-e ${r.serie}/${r.numero} cancelada com sucesso.` });
+});
 export default router;

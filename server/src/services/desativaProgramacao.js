@@ -2,7 +2,7 @@
 // (tenha ou não programação) e as linhas do dia em tb_status. Item que já tem comanda/cobrança é preservado (histórico fiscal) e o dia dele fica.
 // A programação FIXA (tb_fixa) não é tocada: se a unidade voltar a ser ativada, ela continua valendo.
 import { logDiaria } from './log.js';
-import { idsComNfce } from './nfceTrava.js';
+import { statusComNfce } from './nfceTrava.js';
 
 const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
@@ -12,8 +12,8 @@ export async function limpaProgramacaoFutura(c, idsUnidade, userId, hoje = new D
   if (!ids.length) return { itens: 0, dias: 0, preservados: 0, lista: [], preservadosIds: [] };
   const dia = typeof hoje === 'string' ? hoje.slice(0, 10) : iso(hoje); // data ISO ou Date: apaga desta data em diante
   const [itens] = await c.query('select * from tb_diaria where id_unidade in (?) and data >= ? for update', [ids, dia]);
-  const comNfce = await idsComNfce({ idUnidades: ids, desde: dia }, c); // NFC-e autorizada também preserva o item (histórico fiscal)
-  const cobrado = (i) => Number(i.qtde_cobrado) > 0 || String(i.comandas ?? '').trim() !== '' || comNfce.has(Number(i.id));
+  const comNfce = await statusComNfce({ idUnidades: ids, desde: dia }, c); // programação com NFC-e autorizada é preservada inteira (histórico fiscal)
+  const cobrado = (i) => Number(i.qtde_cobrado) > 0 || String(i.comandas ?? '').trim() !== '' || comNfce.has(Number(i.id_status));
   const apagar = itens.filter((i) => !cobrado(i));
   const preservados = itens.length - apagar.length;
   if (apagar.length) {

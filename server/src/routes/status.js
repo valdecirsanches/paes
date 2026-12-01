@@ -5,7 +5,7 @@ import { STATUS, isIsoDate } from '../rules.js';
 import { atualizaStatus, getStatus } from '../services/status.js';
 import { ativarFixaDaUnidade } from '../services/diaria.js';
 import { logDiaria } from '../services/log.js';
-import { idsComNfce, nfcePorStatus } from '../services/nfceTrava.js';
+import { exigeProgramacaoLivre, nfcePorStatus } from '../services/nfceTrava.js';
 
 const router = Router();
 
@@ -156,7 +156,7 @@ router.patch('/:id', async (req, res) => {
   await tx(async (c) => {
     const st = await getStatus(c, req.params.id);
     const eraCancelada = Number(st.status) === 3;
-    if (status === 3 && (await idsComNfce({ idStatus: st.id }, c)).size) throw new AppError(409, '🔒 Esta programação já tem NFC-e AUTORIZADA e não pode ser cancelada: a nota fiscal já foi emitida.', { code: 'NFCE_EMITIDA' });
+    if (status === 3) await exigeProgramacaoLivre(c, st.id, 'cancelada');
     if (status === 3) { // CANCELADA: cancela todos os itens do dia desta unidade (as cores da grade passam a cinza)
       await c.query("update tb_diaria set cancelado = 'True', registro_alterado = 1 where id_status = ?", [st.id]);
       await c.query('update tb_status set status = 3 where id = ?', [st.id]);

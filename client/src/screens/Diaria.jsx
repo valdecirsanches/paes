@@ -192,7 +192,7 @@ export default function Diaria({ onFechar, ativa = true }) {
     <div className="tela dr2" ref={raiz}>
 
       <Toast aviso={aviso} />
-      {nfce && sel && <NfceDialog status={sel} abrirConfig={nfce === 'cfg'} onFechar={() => { setNfce(null); carregarLista(); }} onAviso={(m) => notify.ok(m)} />}
+      {nfce && sel && <NfceDialog status={sel} abrirConfig={nfce === 'cfg'} onFechar={() => { setNfce(null); carregarLista(); }} onAviso={(m) => { notify.ok(m); carregarLista(); }} />}
       {nfce === 'cfg' && !sel && <NfceDialog status={{ id: 0 }} abrirConfig onFechar={() => setNfce(null)} onAviso={(m) => notify.ok(m)} />}
       {ausentes && (
         <Modal titulo={`Empresas que não aparecem em ${diaExtenso(data)}`} onFechar={() => setAusentes(null)} largo>
@@ -239,7 +239,7 @@ export default function Diaria({ onFechar, ativa = true }) {
               {busca.visiveis.map((r) => (
                 <li key={r.id}>
                   <button type="button" className={`dr2-cli s${r.status}${r.id === selId ? ' atual' : ''}`} onClick={() => trocaClienteClique(r.id)} onContextMenu={(e) => abreMenuEmp(e, r)} title={`${STATUS[r.status]} — botão direito: opções`}>
-                    <i className="dr2-dot" />{r.unidade_nome}{r.nfce_emitidas?.length > 0 && <span className="dr2-nfce" title={`NFC-e já emitida: ${r.nfce_emitidas.join(', ')} — itens travados`}>🧾🔒</span>}
+                    <i className="dr2-dot" />{r.unidade_nome}{r.nfce_emitidas?.length > 0 && <span className="dr2-nfce" title={`NFC-e já emitida: ${r.nfce_emitidas.join(', ')} — programação BLOQUEADA`}>🧾🔒</span>}
                   </button>
                 </li>
               ))}
@@ -307,8 +307,11 @@ export default function Diaria({ onFechar, ativa = true }) {
             )}
             {sel?.nfce_emitidas?.length > 0 && !ehFabrica() && (
               <div className="nfce-aviso" role="status">
-                <span>🧾 <b>NFC-e já emitida</b> para esta programação ({sel.nfce_emitidas.join(', ')}). 🔒 Os itens que entraram nela não podem ser alterados, cancelados nem excluídos.</span>
-                <button type="button" className="dr2-b" onClick={() => setNfce('emitir')}>🖨 Ver / imprimir cupom</button>
+                <span>🔒 <b>PROGRAMAÇÃO BLOQUEADA — NFC-e já emitida</b> ({sel.nfce_emitidas.join(', ')}). Nenhuma alteração é permitida (incluir, alterar, cancelar ou excluir itens). Para mexer, cancele a NFC-e.</span>
+                <span className="nfce-aviso-b">
+                  <button type="button" className="dr2-b" onClick={() => setNfce('emitir')}>🖨 Imprimir cupom</button>
+                  <button type="button" className="dr2-b nfce-cancela" onClick={() => setNfce('emitir')} title="Abre a NFC-e do dia: botão ✖ Cancelar NFC-e">✖ Cancelar NFC-e…</button>
+                </span>
               </div>
             )}
             {aba === 'diaria'

@@ -2431,3 +2431,7 @@ button.lk-versao{background:none!important;border:0!important;box-shadow:none!im
 .nfce-aviso{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin:0 0 6px;padding:7px 10px;border:1px solid #9ccc8a;background:#eef8e9;color:#2b4a1f;border-radius:8px;font-size:13px}
 .dr2-nfce{margin-left:6px;font-size:11px;white-space:nowrap}
 .nfce-lock{color:#2f7a1f}
+
+.nfce-aviso{background:#fdf3d8;border-color:#e0b84f;color:#5a4300}
+.nfce-aviso-b{display:flex;gap:6px;flex-wrap:wrap}
+.nfce-aviso .nfce-cancela{border-color:#c0392b;color:#c0392b}

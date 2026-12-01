@@ -37,6 +37,19 @@ export default function NfceDialog({ status, onFechar, onAviso, abrirConfig = fa
   const [ocupado, setOcupado] = useState(false);
   const [rasc, setRasc] = useState({});
   const [cscs, setCscs] = useState({ h: '', p: '' });
+  const cancelar = async (n) => {
+    const just = await entrada(`CANCELAR a NFC-e ${n.serie}/${n.numero}?\nInforme a justificativa (15 a 255 caracteres):`);
+    if (just === null) return;
+    if (String(just).trim().length < 15) { mensagem('aviso', 'A justificativa precisa ter pelo menos 15 caracteres. Nada foi cancelado.'); return; }
+    if (!(await confirmar(`Confirma o cancelamento fiscal da NFC-e ${n.serie}/${n.numero}? Não pode ser desfeito.`))) return;
+    setOcupado(true);
+    try {
+      const r = await api.post(`/nfce/${n.id}/cancelar`, { justificativa: String(just).trim() });
+      mensagem('ok', r.mensagem ?? 'NFC-e cancelada.');
+      onAviso?.(r.mensagem ?? 'NFC-e cancelada.');
+      await carregaItens();
+    } catch (e) { mensagem('erro', e.message); } finally { setOcupado(false); }
+  };
   const imprimir = async (id) => { setErro(''); try { await imprimeCupom(id); } catch (e) { setErro(e.message); } };
   const abrir = async (id) => { setErro(''); try { await abreCupom(id); } catch (e) { setErro(e.message); } };
 
@@ -115,6 +128,7 @@ export default function NfceDialog({ status, onFechar, onAviso, abrirConfig = fa
                       <div style={{ flex: '1 1 260px', minWidth: 0 }}><b>NFC-e {n.serie}/{n.numero} — {moeda(n.total)}{n.ambiente === 'homologacao' ? ' (homologação)' : ''}</b><div style={{ fontSize: 11, wordBreak: 'break-all', color: '#4a6b3a' }}>{n.chave}</div></div>
                       <button type="button" className="trb2-btn" style={{ fontWeight: 700, padding: '8px 16px' }} onClick={() => imprimir(n.id)}>🖨 Imprimir cupom</button>
                       <button type="button" className="trb2-btn" onClick={() => abrir(n.id)}>PDF (A4)</button>
+                      <button type="button" className="trb2-btn" style={{ color: '#c0392b', borderColor: '#c0392b' }} disabled={ocupado} title="Cancelamento fiscal na SEFAZ (a SEFAZ costuma aceitar até ~30 min após a autorização). Libera a programação." onClick={() => cancelar(n)}>✖ Cancelar NFC-e</button>
                     </div>
                   ))}
                 </div>
