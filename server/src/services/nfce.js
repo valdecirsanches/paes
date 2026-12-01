@@ -1,24 +1,35 @@
 import { pool } from '../db.js';
 import { AppError, invalid } from '../errors.js';
+import { montaJsonNfe, ieLimpa } from './nfeJson.js';
 import { ncmDoTributo } from './ncm.js';
 import * as api from './nfeApi.js';
 
 /**
- * NFC-e (modelo 65) a partir da Programação diária.
- * ATENÇÃO: a montagem do JSON e o caminho da API são PROVISÓRIOS até a documentação da API autorizadora de NFC-e ser conferida.
- * O caminho pode ser ajustado em NFCE_API_PATH (use {empresaId}); o corpo está isolado em montaJsonNfce().
+ * NFC-e (modelo 65) da Programação diária, modelada no app Facil (loja física): sai pela MESMA API de emissão da NF-e
+ * (POST /api/empresas/{id}/nfe com modelo 65), mesmo certificado e emitente. A série e a numeração são próprias, por ambiente.
  */
 const CHAVE = 'nfce_config';
-export const PADRAO = { ativo: false, ambiente: 2, serie: 1, proximo_numero: 1, id_token: '', csc: '', cfop: '5102', forma_pagamento: '01', pedir_cpf: true, imprimir: true, observacao: '' };
-export const FORMAS = { '01': 'Dinheiro', '02': 'Cheque', '03': 'Cartão de crédito', '04': 'Cartão de débito', '05': 'Crédito loja', '15': 'Boleto', '17': 'PIX', '99': 'Outros' };
+export const PADRAO = {
+  ativo: false, ambiente: 'homologacao', serie: 1, proximo_homologacao: 1, proximo_producao: 1,
+  csc_homologacao: '', id_csc_homologacao: '', csc_producao: '', id_csc_producao: '',
+  natureza: 'VENDA AO CONSUMIDOR', cfop: '5102',
+  valor_exige_documento: 10000, exigir_dados_cartao: false, maquininhas: [],
+  pedir_cpf: true, imprimir_automatico: false, mensagem_cupom: '',
+};
+export const FORMAS = { '01': 'Dinheiro', '03': 'Cartão de crédito', '04': 'Cartão de débito', '17': 'PIX', '05': 'Crédito loja', '15': 'Boleto', '99': 'Outros' };
+const ELETRONICOS = ['03', '04', '17', '10', '11'];
+const HOMOLOG_DESCRICAO = 'NOTA FISCAL EMITIDA EM AMBIENTE DE HOMOLOGACAO - SEM VALOR FISCAL';
+const HOMOLOG_NOME = 'NF-E EMITIDA EM AMBIENTE DE HOMOLOGACAO - SEM VALOR FISCAL';
+const dig = (v) => String(v ?? '').replace(/\D/g, '');
+const r2 = (n) => Math.round((Number(n) + Number.EPSILON) * 100) / 100;
 
 let pronta = null;
 const garante = () => (pronta ??= (async () => {
   await pool.query('create table if not exists tb_config_app (chave varchar(60) primary key, valor text null, atualizado_em datetime null)');
   await pool.query(`create table if not exists tb_nfce (
-    id int auto_increment primary key, id_status int null, id_unidade int null, data date null, numero int null, serie int null, ambiente tinyint null,
-    status varchar(20) null, chave varchar(60) null, protocolo varchar(40) null, cpf varchar(14) null, forma_pagamento varchar(3) null,
-    total decimal(12,2) null, itens text null, resposta text null, erro text null, usuario varchar(60) null, criado_em datetime null, key (id_status)) engine=InnoDB`);
+    id int auto_increment primary key, id_status int null, id_unidade int null, data date null, numero int null, serie int null, ambiente varchar(12) null,
+    status varchar(20) null, chave varchar(60) null, protocolo varchar(40) null, documento_id varchar(60) null, cpf varchar(14) null,
+    total decimal(12,2) null, itens text null, pagamentos text null, resposta text null, erro text null, usuario varchar(60) null, criado_em datetime null, key (id_status)) engine=InnoDB`);
 })().catch((e) => { pronta = null; throw e; }));
 
 export async function getConfig() {
@@ -27,36 +38,63 @@ export async function getConfig() {
   let v = {}; try { v = r?.valor ? JSON.parse(r.valor) : {}; } catch { v = {}; }
   return { ...PADRAO, ...v };
 }
-/** O CSC é um segredo: a tela só recebe se ele existe, nunca o valor. */
-export const publica = ({ csc, ...resto }) => ({ ...resto, tem_csc: Boolean(csc) });
+const cscDe = (cfg) => (cfg.ambiente === 'producao'
+  ? { csc: String(cfg.csc_producao).trim(), idCsc: dig(cfg.id_csc_producao) } : { csc: String(cfg.csc_homologacao).trim(), idCsc: dig(cfg.id_csc_homologacao) });
+
+/** O que falta configurar (lista vazia = pronto), como na tela do Facil. */
+export async function pendencias(cfg) {
+  const f = []; const amb = cfg.ambiente === 'producao' ? 'produção' : 'homologação';
+  const { csc, idCsc } = cscDe(cfg);
+  if (!csc) f.push(`CSC de ${amb}`);
+  if (!idCsc) f.push(`ID do CSC de ${amb}`);
+  if (!api.nfeApiConfigurada()) f.push('API de emissão não configurada (NFE_API_TOKEN no server/.env)');
+  try {
+    const [[e]] = await pool.query('select cnpj, ie, uf from tb_nfe_config limit 1');
+    if (!ieLimpa(e?.ie)) f.push('Inscrição Estadual do emitente (NFe › Configurações)');
+    if (dig(e?.cnpj).length !== 14) f.push('CNPJ do emitente (NFe › Configurações)');
+  } catch { f.push('Dados do emitente (NFe › Configurações)'); }
+  return f;
+}
+/** Os CSC são segredos: a tela só recebe se existem, nunca o valor. */
+export const publica = ({ csc_homologacao: ch, csc_producao: cp, ...resto }) => ({ ...resto, tem_csc_homologacao: Boolean(ch), tem_csc_producao: Boolean(cp) });
 
 export async function salvaConfig(b) {
-  const atual = await getConfig();
-  const n = { ...atual };
-  if (b.ativo !== undefined) n.ativo = Boolean(b.ativo);
-  if (b.ambiente !== undefined) { n.ambiente = Number(b.ambiente) === 1 ? 1 : 2; }
-  if (b.serie !== undefined) { n.serie = Number(b.serie); if (!Number.isInteger(n.serie) || n.serie < 1 || n.serie > 999) throw invalid('Série inválida (1 a 999).'); }
-  if (b.proximo_numero !== undefined) { n.proximo_numero = Number(b.proximo_numero); if (!Number.isInteger(n.proximo_numero) || n.proximo_numero < 1) throw invalid('Próximo número inválido.'); }
-  if (b.id_token !== undefined) n.id_token = String(b.id_token).replace(/\D/g, '').slice(0, 6);
-  if (b.csc !== undefined && String(b.csc).trim() !== '') n.csc = String(b.csc).trim();
-  if (b.cfop !== undefined) { n.cfop = String(b.cfop).replace(/\D/g, '').slice(0, 4); if (n.cfop.length !== 4) throw invalid('CFOP inválido (4 dígitos).'); }
-  if (b.forma_pagamento !== undefined) { if (!FORMAS[b.forma_pagamento]) throw invalid('Forma de pagamento inválida.'); n.forma_pagamento = b.forma_pagamento; }
-  if (b.pedir_cpf !== undefined) n.pedir_cpf = Boolean(b.pedir_cpf);
-  if (b.imprimir !== undefined) n.imprimir = Boolean(b.imprimir);
-  if (b.observacao !== undefined) n.observacao = String(b.observacao).slice(0, 200);
+  const n = { ...(await getConfig()) };
+  const bool = (k) => { if (b[k] !== undefined) n[k] = Boolean(b[k]); };
+  ['ativo', 'exigir_dados_cartao', 'pedir_cpf', 'imprimir_automatico'].forEach(bool);
+  if (b.ambiente !== undefined) { if (!['homologacao', 'producao'].includes(b.ambiente)) throw invalid('Ambiente inválido.'); n.ambiente = b.ambiente; }
+  if (b.serie !== undefined) { n.serie = Number(b.serie); if (!Number.isInteger(n.serie) || n.serie < 1 || n.serie > 889) throw invalid('Série inválida (1 a 889 — 890 a 999 é de uso do Fisco).'); }
+  for (const k of ['proximo_homologacao', 'proximo_producao']) if (b[k] !== undefined) { n[k] = Number(b[k]); if (!Number.isInteger(n[k]) || n[k] < 1) throw invalid('Próximo número inválido.'); }
+  for (const k of ['id_csc_homologacao', 'id_csc_producao']) if (b[k] !== undefined) n[k] = dig(b[k]).slice(0, 6);
+  for (const k of ['csc_homologacao', 'csc_producao']) if (b[k] !== undefined && String(b[k]).trim() !== '') n[k] = String(b[k]).trim().slice(0, 64);
+  if (b.natureza !== undefined) n.natureza = String(b.natureza).trim().slice(0, 60) || 'VENDA AO CONSUMIDOR';
+  if (b.cfop !== undefined) { n.cfop = dig(b.cfop).slice(0, 4); if (!/^5\d{3}$/.test(n.cfop)) throw invalid('CFOP da NFC-e deve ser 5xxx (operação interna).'); }
+  if (b.valor_exige_documento !== undefined) { n.valor_exige_documento = Math.max(0, Number(b.valor_exige_documento) || 0); }
+  if (b.mensagem_cupom !== undefined) n.mensagem_cupom = String(b.mensagem_cupom).slice(0, 255);
+  if (b.maquininhas !== undefined) {
+    n.maquininhas = (Array.isArray(b.maquininhas) ? b.maquininhas : []).slice(0, 20).map((m, i) => ({ id: String(m.id || `m${i + 1}`), nome: String(m.nome ?? '').slice(0, 60), cnpj: dig(m.cnpj).slice(0, 14) })).filter((m) => m.nome || m.cnpj);
+    if (n.maquininhas.some((m) => m.cnpj && m.cnpj.length !== 14)) throw invalid('O CNPJ da credenciadora deve ter 14 dígitos.');
+  }
   await pool.query('insert into tb_config_app (chave, valor, atualizado_em) values (?, ?, now()) on duplicate key update valor = values(valor), atualizado_em = now()', [CHAVE, JSON.stringify(n)]);
   return n;
 }
 
-export const cpfValido = (v) => {
-  const d = String(v ?? '').replace(/\D/g, '');
+export const cpfCnpjValido = (v) => {
+  const d = dig(v);
   if (!d) return true; // consumidor não identificado
-  if (d.length !== 11 || /^(\d)\1+$/.test(d)) return false;
-  const dv = (n) => { let s = 0; for (let i = 0; i < n; i++) s += Number(d[i]) * (n + 1 - i); const r = (s * 10) % 11; return r === 10 ? 0 : r; };
-  return dv(9) === Number(d[9]) && dv(10) === Number(d[10]);
+  if (d.length === 11) {
+    if (/^(\d)\1+$/.test(d)) return false;
+    const dv = (k) => { let s = 0; for (let i = 0; i < k; i++) s += Number(d[i]) * (k + 1 - i); const r = (s * 10) % 11; return r === 10 ? 0 : r; };
+    return dv(9) === Number(d[9]) && dv(10) === Number(d[10]);
+  }
+  if (d.length === 14) {
+    if (/^(\d)\1+$/.test(d)) return false;
+    const dv = (k) => { let s = 0; let p = k - 7; for (let i = 0; i < k; i++) { s += Number(d[i]) * p--; if (p < 2) p = 9; } const r = s % 11; return r < 2 ? 0 : 11 - r; };
+    return dv(12) === Number(d[12]) && dv(13) === Number(d[13]);
+  }
+  return false;
 };
 
-const r2 = (n) => Math.round((Number(n) + Number.EPSILON) * 100) / 100;
 /** Itens vendáveis da diária do cliente/dia: não cancelados, com quantidade e preço. */
 export async function itensDaDiaria(idStatus, c = pool) {
   const [rows] = await c.query(
@@ -68,59 +106,106 @@ export async function itensDaDiaria(idStatus, c = pool) {
   return rows.map((x) => ({ ...x, qtde: Number(x.qtde), preco: Number(x.preco), valor: r2(x.qtde * (x.preco / x.cada)) })).filter((x) => x.qtde > 0 && x.preco > 0);
 }
 
-/** Corpo enviado à API (provisório — ver aviso no topo). */
-export function montaJsonNfce({ cfg, numero, itens, cpf, forma, agora = new Date() }) {
-  const total = r2(itens.reduce((s, i) => s + i.valor, 0));
-  return {
-    modelo: 65, serie: cfg.serie, numero, ambiente: cfg.ambiente, dataEmissao: agora.toISOString(), finalidade: 1, presenca: 1, naturezaOperacao: 'VENDA',
-    csc: { id: cfg.id_token, codigo: cfg.csc },
-    consumidor: cpf ? { cpf: String(cpf).replace(/\D/g, '') } : null,
-    itens: itens.map((i, n) => ({ numero: n + 1, codigo: String(i.produto_codigo), descricao: i.descricao, ncm: i.ncm_final, cfop: cfg.cfop, unidade: 'UN', quantidade: i.qtde, valorUnitario: r2(i.preco / i.cada), valorTotal: i.valor })),
-    pagamentos: [{ forma: forma || cfg.forma_pagamento, valor: total }],
-    totais: { valorProdutos: total, valorNota: total },
-    informacoesAdicionais: cfg.observacao || undefined,
-  };
+/** Pagamentos como o Facil envia: valores líquidos que fecham o total; cartão/PIX levam credenciadora, bandeira e autorização. */
+export function normalizaPagamentos(lista, total, cfg) {
+  const base = (Array.isArray(lista) && lista.length ? lista : [{ meio: '01', valor: total }]).map((p) => ({ ...p, meio: String(p.meio || '01').padStart(2, '0'), valor: r2(p.valor) }));
+  if (base.some((p) => !FORMAS[p.meio] || !(p.valor > 0))) throw invalid('Forma de pagamento ou valor inválido.');
+  const soma = r2(base.reduce((s, p) => s + p.valor, 0));
+  if (Math.abs(soma - total) > 0.05 && soma < total) throw invalid(`Os pagamentos (R$ ${soma.toFixed(2)}) não fecham o total (R$ ${total.toFixed(2)}).`);
+  base[base.length - 1].valor = r2(base[base.length - 1].valor + (total - soma)); // diferença de centavo/troco no último
+  return base.map((p) => {
+    const maq = (cfg.maquininhas ?? []).find((m) => m.id === p.maquininha_id);
+    const eletronico = ELETRONICOS.includes(p.meio);
+    if (eletronico && cfg.exigir_dados_cartao && (!maq?.cnpj || !p.bandeira || !p.autorizacao)) throw invalid('Cartão/PIX: informe maquininha, bandeira e autorização (exigido na configuração).');
+    const cartao = eletronico ? { tipoIntegracao: 2, cnpjCredenciadora: maq?.cnpj || undefined, bandeira: p.bandeira || undefined, autorizacao: p.autorizacao || undefined } : null;
+    return { meio: p.meio, valor: p.valor, ...(cartao ? { ...cartao, cartao } : {}), ...(p.meio === '99' ? { descricao: 'Outros' } : {}) };
+  });
+}
+
+/** Corpo para a API: o mesmo da NF-e (montaJsonNfe) com os ajustes de NFC-e do Facil. */
+export function montaJsonNfce({ emi, cfg, numero, itens, cpf, nome, pagamentos, usuario, data, agora = new Date() }) {
+  const homolog = cfg.ambiente !== 'producao';
+  const amb = homolog ? 2 : 1;
+  const nfe = { nfe_serie: cfg.serie, nfe_modelo: 65, cliente_cnpj: dig(cpf), cliente_razao_social: nome || '', cliente_uf: emi.uf, cfop_codigo: cfg.cfop, cfop_descricao: cfg.natureza,
+    frete_tipo: '9', forma_pagamento: pagamentos[0]?.meio ?? '01', movimento_es: '1', texto_corpo: '' };
+  const its = itens.map((i) => ({ produto_codigo: i.produto_codigo, produto_descricao: i.descricao, produto_ncm: i.ncm_final, un: 'UN', qtde: i.qtde, preco: r2(i.preco / i.cada),
+    preco_total: i.valor, cfop_codigo: cfg.cfop, situacao_tributaria: i.trib?.sit_trib, cfop_cst_icms: i.trib?.sit_trib, cBenef: i.trib?.cBenef,
+    cst: i.trib?.cst, cClassTrib: i.trib?.cClassTrib, pIBS: i.trib?.pIBS, pCBS: i.trib?.pCBS }));
+  const j = montaJsonNfe(nfe, its, { ...emi, nfe_configuracoes_webservice_ambiente: amb }, { numero, agora });
+  j.modelo = 65; j.indicadorPresenca = 1; j.destinoOperacao = 1; j.modalidadeFrete = 9; j.consumidorFinal = true;
+  for (const k of ['valorFrete', 'transportadora', 'veiculo', 'quantidadeVolumes', 'especie', 'marca', 'pesoLiquido', 'pesoBruto', 'duplicatas']) delete j[k];
+  for (const it of j.itens) { if (/^[67]/.test(it.cfop)) it.cfop = `5${it.cfop.slice(1)}`; delete it.valorOutro; }
+  if (homolog && j.itens[0]) j.itens[0].descricao = HOMOLOG_DESCRICAO;
+  const doc = dig(cpf);
+  if (doc) j.destinatario = { documento: doc, nome: homolog ? HOMOLOG_NOME : (String(nome || '').trim() || undefined), indicadorIe: 9 }; else delete j.destinatario;
+  j.pagamentos = pagamentos;
+  const { csc, idCsc } = cscDe(cfg);
+  j.configuracao = { ...j.configuracao, csc, idCsc, cscId: idCsc }; j.csc = csc; j.idCsc = idCsc;
+  j.informacoesComplementares = [`Programação diária ${String(data).slice(0, 10).split('-').reverse().join('/')}`, usuario ? `Operador: ${usuario}` : '', cfg.mensagem_cupom].filter(Boolean).join(' | ');
+  return JSON.parse(JSON.stringify(j));
 }
 
 let fila = Promise.resolve(); // numeração sequencial: uma emissão por vez
 const emFila = (fn) => { const p = fila.then(fn, fn); fila = p.catch(() => {}); return p; };
+const motivoDe = (b) => b?.motivoRetorno || b?.motivo || b?.ultimoErro || b?.erro || b?.mensagem || JSON.stringify(b ?? {}).slice(0, 300);
 
-export function emitirNfce({ idStatus, ids, cpf, forma, usuario }) {
+async function proximoNumero(cfg) {
+  const col = cfg.ambiente === 'producao' ? 'proximo_producao' : 'proximo_homologacao';
+  const [[m]] = await pool.query("select max(numero) as n from tb_nfce where ambiente = ? and serie = ? and status in ('AUTORIZADA','CANCELADA')", [cfg.ambiente, cfg.serie]);
+  return Math.max(Number(cfg[col]) || 1, (Number(m?.n) || 0) + 1);
+}
+
+export function emitirNfce({ idStatus, ids, cpf, nome, pagamentos, usuario }) {
   return emFila(async () => {
     const cfg = await getConfig();
     if (!cfg.ativo) throw new AppError(422, 'A emissão de NFC-e está desativada. Ative em ⚙ Configurar NFC-e.');
-    if (!cfg.id_token || !cfg.csc) throw new AppError(422, 'Informe o ID do token e o CSC em ⚙ Configurar NFC-e.');
-    if (!cpfValido(cpf)) throw invalid('CPF do consumidor inválido.');
+    const falta = await pendencias(cfg);
+    if (falta.length) throw new AppError(422, `Configure antes de emitir NFC-e:\n• ${falta.join('\n• ')}`);
+    if (!cpfCnpjValido(cpf)) throw invalid('CPF/CNPJ do consumidor inválido.');
     const [[st]] = await pool.query('select id, id_unidade, data from tb_status where id = ?', [idStatus]);
     if (!st) throw new AppError(404, 'Programação não encontrada.');
     const todos = await itensDaDiaria(idStatus);
     const lista = ids?.length ? todos.filter((i) => ids.includes(i.id)) : todos;
     if (!lista.length) throw invalid('Não há itens com quantidade e preço para emitir a NFC-e.');
+    const total = r2(lista.reduce((s, i) => s + i.valor, 0));
+    if (cfg.valor_exige_documento > 0 && total >= cfg.valor_exige_documento && !dig(cpf)) throw invalid(`Venda a partir de R$ ${cfg.valor_exige_documento.toFixed(2)} exige CPF/CNPJ do consumidor.`);
     for (const i of lista) {
       const [[t]] = i.id_tributos ? await pool.query('select * from tb_tributos where id = ?', [i.id_tributos]) : [[null]];
-      i.ncm_final = ncmDoTributo(t) || String(i.ncm ?? '').replace(/\D/g, '');
+      i.trib = t ?? null;
+      i.ncm_final = ncmDoTributo(t) || dig(i.ncm);
       if (i.ncm_final.length !== 8) throw invalid(`O produto ${i.produto_codigo} está sem NCM válido (cadastro do produto/tributo).`);
     }
-    const numero = cfg.proximo_numero;
-    const json = montaJsonNfce({ cfg, numero, itens: lista, cpf, forma });
+    const pags = normalizaPagamentos(pagamentos, total, cfg);
+    const [[emi]] = await pool.query('select * from tb_nfe_config limit 1');
+    const empId = await api.empresaId(emi.cnpj);
+    let numero = await proximoNumero(cfg);
     const [cab] = await pool.query(
-      `insert into tb_nfce (id_status, id_unidade, data, numero, serie, ambiente, status, cpf, forma_pagamento, total, itens, usuario, criado_em) values (?,?,?,?,?,?,?,?,?,?,?,?,now())`,
-      [idStatus, st.id_unidade, st.data, numero, cfg.serie, cfg.ambiente, 'ENVIANDO', String(cpf ?? '').replace(/\D/g, '') || null, forma || cfg.forma_pagamento, json.totais.valorNota, JSON.stringify(lista.map((i) => i.id)), usuario ?? null]);
-    try {
-      const [[emit]] = await pool.query('select cnpj from tb_nfe_config limit 1');
-      const empId = await api.empresaId(emit?.cnpj);
-      const caminho = (process.env.NFCE_API_PATH || '/api/empresas/{empresaId}/nfce').replace('{empresaId}', empId);
-      const r = await api.chamar('POST', caminho, { json, idempotencyKey: `nfce-${cfg.serie}-${numero}` });
-      if (r.status === 404) throw new AppError(502, `A API não reconheceu o endereço de NFC-e (${caminho}). Ajuste NFCE_API_PATH no server/.env conforme a documentação da API.`);
-      if (r.status >= 400) throw new AppError(502, `A API recusou a NFC-e (HTTP ${r.status}): ${r.body?.erro ?? r.body?.message ?? r.body?.mensagem ?? JSON.stringify(r.body).slice(0, 300)}`);
-      const b = r.body ?? {};
-      await pool.query('update tb_nfce set status = ?, chave = ?, protocolo = ?, resposta = ? where id = ?', [String(b.status ?? 'AUTORIZADA').toUpperCase().slice(0, 20), b.chave ?? b.chaveAcesso ?? null, b.protocolo ?? null, JSON.stringify(b).slice(0, 60000), cab.insertId]);
-      await salvaConfig({ proximo_numero: numero + 1 });
-      return { id: cab.insertId, numero, serie: cfg.serie, total: json.totais.valorNota, chave: b.chave ?? b.chaveAcesso ?? null, status: String(b.status ?? 'AUTORIZADA').toUpperCase(), resposta: b };
-    } catch (e) {
-      await pool.query('update tb_nfce set status = ?, erro = ? where id = ?', ['ERRO', String(e.message).slice(0, 500), cab.insertId]);
-      throw e;
+      `insert into tb_nfce (id_status, id_unidade, data, numero, serie, ambiente, status, cpf, total, itens, pagamentos, usuario, criado_em) values (?,?,?,?,?,?,?,?,?,?,?,?,now())`,
+      [idStatus, st.id_unidade, st.data, numero, cfg.serie, cfg.ambiente, 'ENVIANDO', dig(cpf) || null, total, JSON.stringify(lista.map((i) => i.id)), JSON.stringify(pags), usuario ?? null]);
+    const id = cab.insertId;
+    let r; let json;
+    for (let t = 0; t < 3; t++) {
+      json = montaJsonNfce({ emi, cfg, numero, itens: lista, cpf, nome, pagamentos: pags, usuario, data: st.data });
+      try { r = await api.emitir(empId, json, `nfce-${cfg.ambiente}-${cfg.serie}-${numero}`); } catch (e) {
+        await pool.query('update tb_nfce set status = ?, erro = ? where id = ?', ['ERRO', String(e.message).slice(0, 500), id]); throw e;
+      }
+      // número já usado na SEFAZ por outra NFC-e (204/539): avança e tenta de novo
+      if (r.status === 422 && ['204', '539'].includes(String(r.body?.codigoStatusRetorno ?? '')) && t < 2) {
+        numero += 1; await pool.query('update tb_nfce set numero = ? where id = ?', [numero, id]); continue;
+      }
+      break;
     }
+    const doc = r.body ?? {};
+    if (r.status === 200 && doc.autorizado !== false && doc.chaveAcesso) {
+      const col = cfg.ambiente === 'producao' ? 'proximo_producao' : 'proximo_homologacao';
+      await pool.query('update tb_nfce set status = ?, chave = ?, protocolo = ?, documento_id = ?, resposta = ?, erro = null where id = ?',
+        ['AUTORIZADA', doc.chaveAcesso, doc.protocolo ?? null, doc.id ?? doc.documentoId ?? null, JSON.stringify({ ...doc, xmlBase64: undefined, danfePdfBase64: undefined }).slice(0, 60000), id]);
+      await salvaConfig({ [col]: numero + 1 });
+      return { id, numero, serie: cfg.serie, total, chave: doc.chaveAcesso, status: 'AUTORIZADA', ambiente: cfg.ambiente };
+    }
+    const msg = r.status === 422 ? `${doc.status === 300 ? 'Denegada' : 'Rejeitada'} pela SEFAZ: ${doc.codigoStatusRetorno ?? ''} ${motivoDe(doc)}`.trim() : `Erro da API de emissão (HTTP ${r.status}): ${motivoDe(doc)}`;
+    await pool.query('update tb_nfce set status = ?, erro = ?, resposta = ? where id = ?', [r.status === 422 ? 'REJEITADA' : 'ERRO', msg.slice(0, 500), JSON.stringify(doc).slice(0, 20000), id]);
+    throw new AppError(502, msg);
   });
 }
 

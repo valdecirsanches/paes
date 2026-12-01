@@ -97,14 +97,19 @@ test('inclusão repetida em até 15 s não grava de novo (anti-duplicidade da di
   assert.equal(e.repetido, false);
 });
 
-test('nfce: cpfValido e montaJsonNfce', async () => {
-  const { cpfValido, montaJsonNfce } = await import('../src/services/nfce.js');
-  assert.equal(cpfValido(''), true);
-  assert.equal(cpfValido('529.982.247-25'), true);
-  assert.equal(cpfValido('111.111.111-11'), false);
-  assert.equal(cpfValido('123'), false);
-  const j = montaJsonNfce({ cfg: { serie: 1, ambiente: 2, id_token: '1', csc: 'x', cfop: '5102', forma_pagamento: '01' }, numero: 7, cpf: '', forma: '17',
-    itens: [{ produto_codigo: '10.04', descricao: 'PAO', ncm_final: '19059090', qtde: 10, preco: 0.76, cada: 1, valor: 7.6 }] });
-  assert.equal(j.modelo, 65); assert.equal(j.numero, 7); assert.equal(j.totais.valorNota, 7.6);
-  assert.equal(j.pagamentos[0].forma, '17'); assert.equal(j.consumidor, null);
+test('nfce: documento, pagamentos e JSON da NFC-e', async () => {
+  const { cpfCnpjValido, normalizaPagamentos, montaJsonNfce } = await import('../src/services/nfce.js');
+  assert.equal(cpfCnpjValido(''), true); assert.equal(cpfCnpjValido('529.982.247-25'), true);
+  assert.equal(cpfCnpjValido('111.111.111-11'), false); assert.equal(cpfCnpjValido('11.222.333/0001-81'), true); assert.equal(cpfCnpjValido('123'), false);
+  const cfg = { ambiente: 'homologacao', serie: 1, cfop: '5102', natureza: 'VENDA AO CONSUMIDOR', csc_homologacao: 'ABC', id_csc_homologacao: '000001', maquininhas: [{ id: 'm1', nome: 'Stone', cnpj: '16501555000157' }], exigir_dados_cartao: false, mensagem_cupom: 'Volte sempre' };
+  const pags = normalizaPagamentos([{ meio: '03', valor: 7.6, maquininha_id: 'm1', bandeira: '02', autorizacao: 'A1' }], 7.6, cfg);
+  assert.equal(pags[0].cnpjCredenciadora, '16501555000157'); assert.equal(pags[0].tipoIntegracao, 2);
+  assert.throws(() => normalizaPagamentos([{ meio: '03', valor: 1 }], 7.6, cfg), /não fecham/);
+  assert.throws(() => normalizaPagamentos([{ meio: '03', valor: 7.6 }], 7.6, { ...cfg, exigir_dados_cartao: true }), /maquininha/);
+  const emi = { cnpj: '11222333000181', razao: 'PADARIA', ie: '123456789', uf: 'SP', cidade: 'SAO PAULO', cep: '01001000', endereco: 'RUA A', bairro: 'CENTRO', nfe_crt: '1', csosn: '102' };
+  const j = montaJsonNfce({ emi, cfg, numero: 7, cpf: '', nome: '', pagamentos: pags, usuario: 'ANA', data: '2026-12-01',
+    itens: [{ produto_codigo: '10.04', descricao: 'PAO', ncm_final: '19059090', qtde: 10, preco: 0.76, cada: 1, valor: 7.6, trib: null }] });
+  assert.equal(j.modelo, 65); assert.equal(j.numero, 7); assert.equal(j.destinatario, undefined); assert.equal(j.modalidadeFrete, 9);
+  assert.equal(j.configuracao.ambiente, 2); assert.equal(j.configuracao.csc, 'ABC'); assert.equal(j.idCsc, '000001');
+  assert.match(j.itens[0].descricao, /HOMOLOGACAO/); assert.match(j.informacoesComplementares, /Volte sempre/);
 });
