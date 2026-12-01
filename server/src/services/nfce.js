@@ -343,12 +343,18 @@ export async function cupomDados(id) {
 export async function consumidorDoStatus(idStatus) {
   const [[r]] = await pool.query(
     `select u.cnpj as u_cnpj, u.razao_social as u_razao, u.nome as u_nome, c.cnpj as c_cnpj, c.razao_social as c_razao
-       from tb_status s left join tb_unidades u on u.id = s.id_unidade left join tb_clientes c on c.id = u.id_cliente where s.id = ?`, [idStatus]);
-  if (!r) return { documento: '', nome: '' };
+       from tb_status s left join tb_unidades u on u.id = s.id_unidade left join tb_clientes c on c.id = coalesce(s.id_cliente, u.id_cliente) where s.id = ?`, [idStatus]);
+  const vazio = { documento: '', nome: '' };
+  if (!r) return { ...vazio, aviso: 'Programação não encontrada para buscar o cliente.' };
   const dig = (v) => String(v ?? '').replace(/\D/g, '');
-  const cands = [[r.u_cnpj, r.u_razao || r.u_nome], [r.c_cnpj, r.c_razao]];
-  for (const [doc, nome] of cands) { const d = dig(doc); if ([11, 14].includes(d.length) && cpfCnpjValido(d)) return { documento: d, nome: String(nome ?? '').trim().slice(0, 60) }; }
-  return { documento: '', nome: '' };
+  const cands = [['unidade', r.u_cnpj, r.u_razao || r.u_nome], ['cliente', r.c_cnpj, r.c_razao]];
+  const achados = [];
+  for (const [onde, doc, nome] of cands) {
+    const d = dig(doc); if (!d) continue;
+    if ([11, 14].includes(d.length) && cpfCnpjValido(d)) return { documento: d, nome: String(nome ?? '').trim().slice(0, 60), origem: onde };
+    achados.push(`${onde}: ${String(doc).trim()}`);
+  }
+  return { ...vazio, aviso: achados.length ? `O CPF/CNPJ cadastrado é inválido (${achados.join('; ')}). Corrija no cadastro do cliente/unidade.` : 'O cliente/unidade não tem CPF/CNPJ cadastrado; digite o documento se quiser identificar o consumidor.' };
 }
 
 /** Cancela a NFC-e AUTORIZADA na SEFAZ (evento 110111, via API). Cancelada, a programação volta a ser editável e os itens podem sair em nova NFC-e. */

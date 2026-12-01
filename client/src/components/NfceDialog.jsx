@@ -52,6 +52,7 @@ export default function NfceDialog({ status, onFechar, onAviso, abrirConfig = fa
   const [marc, setMarc] = useState(new Set());
   const [doc, setDoc] = useState('');
   const [nome, setNome] = useState('');
+  const avisouCons = useRef(false);
   const docTocado = useRef(false); // se o usuário mexeu no documento/nome, a recarga da lista não sobrescreve
   const [pags, setPags] = useState([{ meio: '01', valor: '' }]);
   const setErro = (m) => { if (m) mensagem('erro', m); };
@@ -75,7 +76,7 @@ export default function NfceDialog({ status, onFechar, onAviso, abrirConfig = fa
   const zap = async (id) => { setErro(''); try { await enviaCupomWhatsapp(id); } catch (e) { setErro(e.message); } };
   const abrir = async (id) => { setErro(''); try { await abreCupom(id); } catch (e) { setErro(e.message); } };
 
-  const carregaItens = () => (status.id ? api.get(`/nfce/status/${status.id}/itens`).then((r) => { setItens(r.itens); setNotas(r.notas); if (r.consumidor?.documento && !docTocado.current) { setDoc(fmtDoc(r.consumidor.documento)); setNome(r.consumidor.nome ?? ''); } setMarc(new Set(r.itens.filter((i) => !i.emitida).map((i) => i.id))); }) : Promise.resolve()).catch((e) => setErro(e.message));
+  const carregaItens = () => (status.id ? api.get(`/nfce/status/${status.id}/itens`).then((r) => { setItens(r.itens); setNotas(r.notas); if (r.consumidor?.documento && !docTocado.current) { setDoc(fmtDoc(r.consumidor.documento)); setNome(r.consumidor.nome ?? ''); } else if (r.consumidor?.aviso && !avisouCons.current) { avisouCons.current = true; mensagem('info', r.consumidor.aviso); } setMarc(new Set(r.itens.filter((i) => !i.emitida).map((i) => i.id))); }) : Promise.resolve()).catch((e) => setErro(e.message));
   useEffect(() => { api.get('/nfce/config').then((r) => { setCfg(r.config); setFormas(r.formas); setPend(r.pendencias); }).catch((e) => setErro(e.message)); carregaItens(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { const f = (e) => { if (e.key === 'Escape') onFechar(); }; window.addEventListener('keydown', f); return () => window.removeEventListener('keydown', f); }, [onFechar]);
 

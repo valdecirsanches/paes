@@ -124,10 +124,11 @@ test('NFC-e da programação: documento e nome vêm da unidade (ou do cliente) e
   pool.query = async (s) => (/from tb_status s left join tb_unidades/.test(String(s)) ? [[linha]] : [[]]);
   try {
     linha = { u_cnpj: '11.222.333/0001-81', u_razao: 'ESCOLA A LTDA', u_nome: 'Escola A', c_cnpj: '', c_razao: '' };
-    assert.deepEqual(await consumidorDoStatus(1), { documento: '11222333000181', nome: 'ESCOLA A LTDA' });
+    assert.deepEqual(await consumidorDoStatus(1), { documento: '11222333000181', nome: 'ESCOLA A LTDA', origem: 'unidade' });
     linha = { u_cnpj: '123', u_razao: 'X', u_nome: 'X', c_cnpj: '52998224725', c_razao: 'CLIENTE B' };
-    assert.deepEqual(await consumidorDoStatus(1), { documento: '52998224725', nome: 'CLIENTE B' });
+    assert.deepEqual(await consumidorDoStatus(1), { documento: '52998224725', nome: 'CLIENTE B', origem: 'cliente' });
     linha = { u_cnpj: '', u_razao: '', u_nome: 'Y', c_cnpj: '99999999999999', c_razao: 'Z' };
-    assert.deepEqual(await consumidorDoStatus(1), { documento: '', nome: '' });
+    const x = await consumidorDoStatus(1); assert.equal(x.documento, ''); assert.match(x.aviso, /inválido/);
+    linha = { u_cnpj: '', u_razao: '', u_nome: 'Y', c_cnpj: '', c_razao: 'Z' }; assert.match((await consumidorDoStatus(1)).aviso, /não tem CPF\/CNPJ/);
   } finally { pool.query = orig; }
 });
