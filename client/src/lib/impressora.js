@@ -18,6 +18,8 @@ export const DOCS = {
   'comanda': { rotulo: 'Comanda e demonstrativo (faturamento)', cupom: true },
   'danfe': { rotulo: 'DANFE (NF-e) — impressão direta (2 vias)', pagina: true, mm: [210, 297], copias: 2 },
   'cupom-expedicao': { rotulo: 'Cupom da expedição (alterações)', cupom: true },
+  // NFC-e é cupom de bobina: desenhado em HTML (com QR Code) e enviado como imagem; a altura vem do conteúdo
+  'nfce': { rotulo: 'Cupom da NFC-e (impressora térmica de cupom)', cupomHtml: true, copias: 1 },
 };
 
 const ler = () => { try { return JSON.parse(localStorage.getItem(CHAVE) ?? '{}') || {}; } catch { return {}; } };
@@ -71,6 +73,16 @@ async function imagensEmbutidas(html) {
     } catch { /* imagem indisponível: segue sem ela */ }
   }
   return saida;
+}
+
+/** Altura (mm) que o HTML ocupa numa largura de `lmm` mm — para cupom de tamanho variável. */
+export function alturaHtmlMm(corpo, css, lmm) {
+  const host = document.createElement('div');
+  host.style.cssText = `position:fixed;left:-9999px;top:0;width:${lmm}mm;background:#fff;font-family:Arial`;
+  host.innerHTML = `<style>*{box-sizing:border-box}${String(css).replace(/@page\s*\{[^}]*\}/g, '')}</style>${corpo}`;
+  document.body.appendChild(host);
+  const h = host.getBoundingClientRect().height; host.remove();
+  return Math.ceil((h * MM) / 96) + 3;
 }
 
 /** Desenha cada etiqueta (filho direto do corpo) em um canvas de larguraMm × alturaMm a `dpi`. */
@@ -140,6 +152,7 @@ export async function imprimirDocumento(tipo, doc0, aviso = () => {}) {
       // Um único trabalho com várias etiquetas (antes: um trabalho por etiqueta, e cada trabalho puxava papel/corte
       // próprio da impressora — daí o espaço enorme entre as etiquetas). Etiquetas continuam separadas (uma página cada).
       let lm = lmm; let am = amm; let corpoImg = doc.corpo; let cssImg = doc.css;
+      if (def.cupomHtml) { lm = d.largura_mm ?? 80; am = alturaHtmlMm(doc.corpo, doc.css, lm); }
       if (cupomImagem) { lm = d.largura_mm ?? 80; const im = cupomComoImagem(doc.linhas, lm); corpoImg = im.corpo; cssImg = im.css; am = im.altura; }
       const cs = (await htmlParaCanvas(corpoImg, cssImg, lm, am, dpi)).flatMap((c) => Array(copias).fill(c));
       if (d.linguagem === 'imagem-driver') {

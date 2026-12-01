@@ -1,4 +1,5 @@
 [
+  {"fase": 430, "itens": ["NFC-e: o cupom agora sai em formato de bobina (80 mm) com QR Code, na impressora térmica escolhida em Ferramentas › Configurar impressoras › 'Cupom da NFC-e' (antes saía o DANFE A4).", "O PDF da API continua disponível no botão 'PDF (A4)'."]},
   {"fase": 429, "itens": ["NFC-e: se a nota já está AUTORIZADA, o sistema não deixa emitir de novo — mostra ✔ no item e só oferece 🖨 Imprimir cupom.", "Mensagens e perguntas do sistema agora sempre em toastr (nenhum alert/confirm do navegador sobrou)."]},
   {"fase": 428, "itens": ["NFC-e: tela reorganizada (botões Emitir/Salvar sempre visíveis no rodapé, abas e cabeçalho fixos).", "NFC-e: depois de autorizada, 🖨 Imprimir cupom (e Abrir PDF); a opção 'Imprimir automaticamente' da configuração agora funciona."]},
   {"fase": 427, "itens": ["NFC-e: corrigida a rejeição 1033 (grupo de redução de alíquota do IBS/CBS), igual à NF-e."]},

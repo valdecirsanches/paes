@@ -205,3 +205,20 @@ test('nfce: itens já em NFC-e autorizada não são emitidos de novo (409)', asy
     await assert.rejects(m.emitirNfce({ idStatus: 1, ids: [11], pagamentos: [{ meio: '01', valor: 10 }] }), (err) => err.status === 409 && /AUTORIZADA/.test(err.message));
   } finally { pool.query = orig; }
 });
+
+test('nfce: dados do cupom lidos do XML autorizado', async () => {
+  const { cupomDoXml } = await import('../src/services/nfce.js');
+  const xml = `<?xml version="1.0"?><nfeProc><NFe><infNFe Id="NFe35261103707154000106650010000000011140569245" versao="4.00"><ide><serie>1</serie><nNF>1</nNF><dhEmi>2026-11-30T22:10:00-03:00</dhEmi><tpAmb>2</tpAmb></ide>
+<emit><CNPJ>03707154000106</CNPJ><xNome>LEVPAO &amp; CIA</xNome><enderEmit><xLgr>AV CRUZEIRO</xLgr><nro>219</nro><xBairro>JD ROCHDALE</xBairro><xMun>OSASCO</xMun><UF>SP</UF></enderEmit><IE>123</IE></emit>
+<dest><CPF>52998224725</CPF><xNome>NEIDE</xNome></dest>
+<det nItem="1"><prod><cProd>10.04</cProd><xProd>PAO FRANCES</xProd><uCom>UN</uCom><qCom>235.0000</qCom><vUnCom>0.7225110000</vUnCom><vProd>169.79</vProd></prod></det>
+<total><ICMSTot><vNF>169.79</vNF></ICMSTot></total><pag><detPag><tPag>01</tPag><vPag>169.79</vPag></detPag></pag><infAdic><infCpl>Volte sempre</infCpl></infAdic></infNFe>
+<infNFeSupl><qrCode><![CDATA[https://www.homologacao.nfce.fazenda.sp.gov.br/qrcode?p=3526|2|2|1|ABC]]></qrCode><urlChave>https://www.nfce.fazenda.sp.gov.br/consulta</urlChave></infNFeSupl></NFe>
+<protNFe><infProt><nProt>135260000000001</nProt><dhRecbto>2026-11-30T22:10:05-03:00</dhRecbto></infProt></protNFe></nfeProc>`;
+  const d = cupomDoXml(xml);
+  assert.equal(d.chave, '35261103707154000106650010000000011140569245'); assert.equal(d.emitente.nome, 'LEVPAO & CIA');
+  assert.equal(d.emitente.endereco, 'AV CRUZEIRO, 219, JD ROCHDALE, OSASCO/SP'); assert.equal(d.numero, '1'); assert.equal(d.ambiente, 'homologacao');
+  assert.deepEqual(d.itens[0], { codigo: '10.04', descricao: 'PAO FRANCES', qtde: 235, un: 'UN', unitario: 0.722511, total: 169.79 });
+  assert.equal(d.total, 169.79); assert.equal(d.pagamentos[0].rotulo, 'Dinheiro'); assert.equal(d.consumidor.documento, '52998224725');
+  assert.match(d.qrCode, /^https:\/\/www\.homologacao/); assert.equal(d.protocolo, '135260000000001'); assert.equal(d.informacoes, 'Volte sempre');
+});

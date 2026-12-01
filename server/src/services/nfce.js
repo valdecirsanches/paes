@@ -274,3 +274,38 @@ export async function cupomPdf(id) {
   if (r.status !== 200 || !r.buffer?.length) throw new AppError(502, `A API de emissão não entregou o PDF do cupom (HTTP ${r.status}).`);
   return r.buffer;
 }
+
+const xdec = (v) => String(v ?? '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, '&');
+const tag = (x, t) => { const m = new RegExp(`<${t}(?:\\s[^>]*)?>([\\s\\S]*?)</${t}>`).exec(x ?? ''); return m ? xdec(m[1].replace(/^<!\[CDATA\[|\]\]>$/g, '').trim()) : ''; };
+const blocos = (x, t) => [...String(x ?? '').matchAll(new RegExp(`<${t}(?:\\s[^>]*)?>[\\s\\S]*?</${t}>`, 'g'))].map((m) => m[0]);
+const num = (v) => Number(String(v ?? '').replace(',', '.')) || 0;
+
+/** Dados do cupom da NFC-e lidos do XML AUTORIZADO (emitente, itens, pagamentos, protocolo e o QR Code/URL que a própria SEFAZ definiu). */
+export function cupomDoXml(xml) {
+  const emit = (blocos(xml, 'emit')[0]) ?? ''; const ide = (blocos(xml, 'ide')[0]) ?? ''; const dest = (blocos(xml, 'dest')[0]) ?? '';
+  const ender = (blocos(emit, 'enderEmit')[0]) ?? ''; const tot = (blocos(xml, 'ICMSTot')[0]) ?? ''; const pag = (blocos(xml, 'pag')[0]) ?? '';
+  const chave = (/<infNFe[^>]*\sId="NFe(\d{44})"/.exec(xml) ?? [])[1] ?? tag(xml, 'chNFe');
+  return {
+    emitente: { nome: tag(emit, 'xNome'), fantasia: tag(emit, 'xFant'), cnpj: tag(emit, 'CNPJ'), ie: tag(emit, 'IE'),
+      endereco: [tag(ender, 'xLgr'), tag(ender, 'nro'), tag(ender, 'xBairro'), `${tag(ender, 'xMun')}/${tag(ender, 'UF')}`].filter((t) => t && t !== '/').join(', ') },
+    numero: tag(ide, 'nNF'), serie: tag(ide, 'serie'), emissao: tag(ide, 'dhEmi'), ambiente: tag(ide, 'tpAmb') === '1' ? 'producao' : 'homologacao',
+    chave, protocolo: tag(xml, 'nProt'), dataAutorizacao: tag(xml, 'dhRecbto'),
+    itens: blocos(xml, 'det').map((d) => ({ codigo: tag(d, 'cProd'), descricao: tag(d, 'xProd'), qtde: num(tag(d, 'qCom')), un: tag(d, 'uCom'), unitario: num(tag(d, 'vUnCom')), total: num(tag(d, 'vProd')) })),
+    total: num(tag(tot, 'vNF')), tributos: num(tag(tot, 'vTotTrib')),
+    pagamentos: blocos(pag, 'detPag').map((d) => ({ meio: tag(d, 'tPag'), rotulo: FORMAS[tag(d, 'tPag')] ?? `Forma ${tag(d, 'tPag')}`, valor: num(tag(d, 'vPag')) })), troco: num(tag(pag, 'vTroco')),
+    consumidor: { documento: tag(dest, 'CPF') || tag(dest, 'CNPJ'), nome: tag(dest, 'xNome') },
+    qrCode: tag(xml, 'qrCode'), urlChave: tag(xml, 'urlChave'), informacoes: tag(xml, 'infCpl'),
+  };
+}
+
+/** Dados para imprimir o cupom térmico: o XML autorizado vem da API de emissão pelo documento da nota. */
+export async function cupomDados(id) {
+  const [[n]] = await pool.query('select status, documento_id from tb_nfce where id = ?', [id]);
+  if (!n) throw new AppError(404, 'NFC-e não encontrada.');
+  if (n.status !== 'AUTORIZADA' || !n.documento_id) throw new AppError(422, 'Só há cupom para NFC-e autorizada.');
+  const r = await api.xmlAutorizado(n.documento_id);
+  if (r.status !== 200 || !r.buffer?.length) throw new AppError(502, `A API de emissão não entregou o XML da NFC-e (HTTP ${r.status}).`);
+  const d = cupomDoXml(r.buffer.toString('utf8'));
+  if (!d.chave || !d.itens.length) throw new AppError(502, 'O XML devolvido pela API não parece uma NFC-e autorizada.');
+  return d;
+}

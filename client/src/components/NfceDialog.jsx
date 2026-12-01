@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { api, imagemApi } from '../api.js';
 import { confirmar, entrada, mensagem } from './toast.jsx';
+import { imprimirDocumento, temDestino } from '../lib/impressora.js';
+import { montaCupomNfce } from '../lib/cupomNfce.js';
 
 const moeda = (n) => Number(n || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const fmtDoc = (v) => { const d = String(v).replace(/\D/g, '').slice(0, 14); if (d.length <= 11) return d.replace(/(\d{3})(\d)/, '$1.$2').replace(/(\d{3})(\d)/, '$1.$2').replace(/(\d{3})(\d{1,2})$/, '$1-$2'); return d.replace(/^(\d{2})(\d)/, '$1.$2').replace(/^(\d{2})\.(\d{3})(\d)/, '$1.$2.$3').replace(/\.(\d{3})(\d)/, '.$1/$2').replace(/(\d{4})(\d)/, '$1-$2'); };
@@ -9,16 +11,14 @@ const ELETRONICOS = ['03', '04', '17', '10', '11'];
 const S = { campo: { display: 'grid', gap: 3, fontSize: 13 }, sec: { border: '1px solid #e2d8c5', borderRadius: 8, padding: 12, display: 'grid', gap: 10, background: '#fff' }, h: { margin: 0, fontSize: 14 }, linha: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(170px,1fr))', gap: 10 }, nota: { fontSize: 12, color: '#7a6a50' } };
 
 /** Programação diária ▸ 🧾 NFC-e. Emitir: itens do cliente/dia + CPF/CNPJ + pagamentos. ⚙ Configurar: mesma organização do app Facil (loja física). */
-/** Baixa o PDF do cupom (com a sessão) e manda para a impressora; se o navegador não deixar imprimir direto, abre o PDF numa aba. */
+/** Imprime o cupom da NFC-e (bobina 80 mm, com QR Code) na impressora definida em Ferramentas › Configurar impressoras ("Cupom da NFC-e").
+ *  Sem impressora definida nesta estação, cai no diálogo do navegador com o MESMO cupom (não no DANFE em A4). */
 async function imprimeCupom(id) {
-  const url = await imagemApi(`/nfce/${id}/cupom.pdf`);
-  if (!url) throw new Error('Não foi possível obter o PDF do cupom na API de emissão. Tente de novo em instantes.');
-  await new Promise((ok) => {
-    const f = document.createElement('iframe');
-    f.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0';
-    f.onload = () => { setTimeout(() => { try { f.contentWindow.focus(); f.contentWindow.print(); } catch { window.open(url, '_blank'); } ok(); setTimeout(() => f.remove(), 60000); }, 400); };
-    f.src = url; document.body.appendChild(f);
-  });
+  const d = await api.get(`/nfce/${id}/cupom`);
+  const doc = await montaCupomNfce(d);
+  const como = await imprimirDocumento('nfce', { ...doc, semNavegador: false }, (t, m) => mensagem(t === 'erro' ? 'erro' : 'aviso', m));
+  if (como === 'navegador' && !temDestino('nfce')) mensagem('info', 'Dica: defina a impressora térmica da NFC-e em Ferramentas › Configurar impressoras (“Cupom da NFC-e”) para imprimir direto, sem esta janela.');
+  return como;
 }
 export const abreCupom = async (id) => { const url = await imagemApi(`/nfce/${id}/cupom.pdf`); if (!url) throw new Error('Não foi possível obter o PDF do cupom.'); window.open(url, '_blank'); };
 
@@ -114,7 +114,7 @@ export default function NfceDialog({ status, onFechar, onAviso, abrirConfig = fa
                     <div key={n.id} style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
                       <div style={{ flex: '1 1 260px', minWidth: 0 }}><b>NFC-e {n.serie}/{n.numero} — {moeda(n.total)}{n.ambiente === 'homologacao' ? ' (homologação)' : ''}</b><div style={{ fontSize: 11, wordBreak: 'break-all', color: '#4a6b3a' }}>{n.chave}</div></div>
                       <button type="button" className="trb2-btn" style={{ fontWeight: 700, padding: '8px 16px' }} onClick={() => imprimir(n.id)}>🖨 Imprimir cupom</button>
-                      <button type="button" className="trb2-btn" onClick={() => abrir(n.id)}>Abrir PDF</button>
+                      <button type="button" className="trb2-btn" onClick={() => abrir(n.id)}>PDF (A4)</button>
                     </div>
                   ))}
                 </div>
@@ -162,7 +162,7 @@ export default function NfceDialog({ status, onFechar, onAviso, abrirConfig = fa
               <div style={{ background: '#fff', borderRadius: 6 }}>
                 <small><b>Tentativas e notas deste dia</b></small>
                 <table className="grade"><thead><tr><th>Nº</th><th>Série</th><th>Situação</th><th>Total</th><th>Chave / motivo</th><th /></tr></thead>
-                  <tbody>{notas.map((n) => <tr key={n.id}><td>{n.numero}</td><td>{n.serie}</td><td>{n.status}{n.ambiente === 'homologacao' ? ' (homol.)' : ''}</td><td style={{ textAlign: 'right' }}>{moeda(n.total)}</td><td style={{ fontSize: 11, wordBreak: 'break-all' }}>{n.chave || n.erro || ''}</td><td style={{ whiteSpace: 'nowrap' }}>{n.status === 'AUTORIZADA' && n.tem_pdf ? <><button type="button" className="trb2-btn" onClick={() => imprimir(n.id)}>🖨 Imprimir</button> <button type="button" className="trb2-btn" onClick={() => abrir(n.id)}>PDF</button></> : null}</td></tr>)}</tbody></table>
+                  <tbody>{notas.map((n) => <tr key={n.id}><td>{n.numero}</td><td>{n.serie}</td><td>{n.status}{n.ambiente === 'homologacao' ? ' (homol.)' : ''}</td><td style={{ textAlign: 'right' }}>{moeda(n.total)}</td><td style={{ fontSize: 11, wordBreak: 'break-all' }}>{n.chave || n.erro || ''}</td><td style={{ whiteSpace: 'nowrap' }}>{n.status === 'AUTORIZADA' && n.tem_pdf ? <><button type="button" className="trb2-btn" onClick={() => imprimir(n.id)}>🖨 Imprimir</button> <button type="button" className="trb2-btn" onClick={() => abrir(n.id)}>PDF A4</button></> : null}</td></tr>)}</tbody></table>
               </div>
             )}
             </>

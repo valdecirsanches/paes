@@ -25,6 +25,7 @@ router.post('/status/:id/emitir', async (req, res) => {
   audita(res, { efeito: `NFC-e ${r.serie}/${r.numero} ${r.ambiente} autorizada (R$ ${r.total})` });
   res.json(r);
 });
+router.get('/:id/cupom', async (req, res) => res.json(await n.cupomDados(Number(req.params.id))));
 router.get('/:id/cupom.pdf', async (req, res) => {
   const pdf = await n.cupomPdf(Number(req.params.id));
   res.setHeader('Content-Type', 'application/pdf'); res.setHeader('Content-Disposition', `inline; filename="nfce-${Number(req.params.id)}.pdf"`);
