@@ -1,4 +1,5 @@
 [
+  {"fase": 439, "itens": ["Cupom Fiscal (PDV): F3 altera a quantidade e F5 o preço unitário do item selecionado (clique na linha; sem seleção vale o último lançado). Preço alterado vale na nota."]},
   {"fase": 438, "itens": ["Novo: Faturamento ▸ Cupom Fiscal (PDV) — venda de balcão com abertura/fechamento de caixa, sangria e suprimento, busca por código/nome (3*código), desconto no item e na venda, CPF/CNPJ, vendedor, vários pagamentos com troco, NFC-e e cupom térmico, vendas do dia com reemissão e cancelamento."]},
   {"fase": 437, "itens": ["Configuração da NFC-e saiu da Programação diária e agora está em Outros ▸ Configuração Fiscal (tela própria, sem janela)."]},
   {"fase": 436, "itens": ["NFC-e: janela redesenhada (cartões, painel da nota autorizada com Imprimir/PDF/Cancelar sempre visíveis, histórico recolhível) e sem rolagem horizontal em qualquer largura."]},

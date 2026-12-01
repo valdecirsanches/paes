@@ -35,6 +35,7 @@ export default function CupomFiscal({ ativa = true }) {
   const [feita, setFeita] = useState(null);
   const [vendas, setVendas] = useState(null);
   const [ocupado, setOcupado] = useState(false);
+  const [sel, setSel] = useState(-1);
   const campo = useRef(null);
 
   const carregaCaixa = useCallback(() => api.get('/pdv/caixa').then(setCaixa).catch((e) => { setCaixa(null); mensagem('erro', e.message); }), []);
@@ -48,7 +49,7 @@ export default function CupomFiscal({ ativa = true }) {
 
   const adiciona = (p, q = qtdProx) => {
     const qtde = Number(q) > 0 ? Number(q) : 1;
-    setItens((l) => { const k = l.findIndex((i) => i.id_produto === p.id && !i.desconto); if (k >= 0) return l.map((i, n) => (n === k ? { ...i, qtde: Math.round((i.qtde + qtde) * 1000) / 1000 } : i)); return [...l, { id_produto: p.id, codigo: p.codigo, descricao: p.descricao, preco: p.preco, qtde, desconto: 0 }]; });
+    setSel(-1); setItens((l) => { const k = l.findIndex((i) => i.id_produto === p.id && !i.desconto && i.preco === i.preco_cadastro); if (k >= 0) return l.map((i, n) => (n === k ? { ...i, qtde: Math.round((i.qtde + qtde) * 1000) / 1000 } : i)); return [...l, { id_produto: p.id, codigo: p.codigo, descricao: p.descricao, preco: p.preco, preco_cadastro: p.preco, qtde, desconto: 0 }]; });
     setBusca(''); setAchados([]); setQtdProx(1);
   };
   const procura = async (texto) => {
@@ -77,6 +78,9 @@ export default function CupomFiscal({ ativa = true }) {
   const descontoItem = async (k) => { const v = await entrada(`Desconto no item ${itens[k].codigo} (R$):`, ''); if (v === null) return; const n = v === '' ? 0 : num(v); if (!(n >= 0)) return mensagem('erro', 'Valor inválido.'); setItens((l) => l.map((i, x) => (x === k ? { ...i, desconto: n } : i))); };
   const descontoVendaF = async () => { const v = await entrada('Desconto na venda (R$) — será rateado entre os itens:', ''); if (v === null) return; const n = v === '' ? 0 : num(v); if (!(n >= 0)) return mensagem('erro', 'Valor inválido.'); setDescVenda(n); };
   const cpfF = async () => { const v = await entrada('CPF/CNPJ do consumidor na nota (vazio = sem identificação):', fmtDoc(cpf)); if (v !== null) setCpf(v.replace(/\D/g, '')); };
+  const alvo = () => (sel >= 0 && sel < itens.length ? sel : itens.length - 1);
+  const precoF = async (k) => { if (k < 0) return mensagem('aviso', 'Lance um item antes de alterar o preço unitário.'); const v = await entrada(`Preço unitário de ${itens[k].codigo} (cadastro: ${moeda(itens[k].preco_cadastro ?? itens[k].preco)}) em R$:`, String(itens[k].preco).replace('.', ',')); if (v === null) return; const n = num(v); if (!(n > 0)) return mensagem('erro', 'Preço inválido.'); setItens((l) => l.map((i, x) => (x === k ? { ...i, preco: n } : i))); };
+  const qtdTecla = async () => { if (!itens.length) { const v = await entrada('Quantidade do próximo item:', String(qtdProx).replace('.', ',')); if (v === null) return; const n = num(v); if (n > 0) setQtdProx(n); else mensagem('erro', 'Quantidade inválida.'); return; } qtdF(alvo()); };
   const qtdF = async (k) => { const v = await entrada('Quantidade:', String(itens[k].qtde).replace('.', ',')); if (v === null) return; const n = num(v); if (!(n > 0)) return mensagem('erro', 'Quantidade inválida.'); setItens((l) => l.map((i, x) => (x === k ? { ...i, qtde: n } : i))); };
   const limpa = async () => { if (itens.length && !(await confirmar('Cancelar a venda em andamento?'))) return; setItens([]); setDescVenda(0); setCpf(''); setBusca(''); setAchados([]); };
   const novaVenda = () => { setFeita(null); setItens([]); setDescVenda(0); setCpf(''); };
@@ -84,7 +88,7 @@ export default function CupomFiscal({ ativa = true }) {
   const finaliza = async (pagamentos) => {
     setOcupado(true);
     try {
-      const r = await api.post('/pdv/vendas', { itens: itens.map((i) => ({ id_produto: i.id_produto, qtde: i.qtde, desconto: i.desconto })), desconto_venda: descVenda, cpf, id_vendedor: vendedor || undefined, pagamentos });
+      const r = await api.post('/pdv/vendas', { itens: itens.map((i) => ({ id_produto: i.id_produto, qtde: i.qtde, desconto: i.desconto, preco: i.preco !== i.preco_cadastro ? i.preco : undefined })), desconto_venda: descVenda, cpf, id_vendedor: vendedor || undefined, pagamentos });
       setPagar(false); setFeita(r); carregaCaixa();
       if (r.status === 'SEM_NFCE') mensagem('erro', `Venda registrada, mas a NFC-e NÃO saiu: ${r.erro}`);
       else if (r.nfce && cfg?.imprimir_automatico) imprimeCupom(r.nfce.id).catch((e) => mensagem('erro', e.message));
@@ -99,7 +103,7 @@ export default function CupomFiscal({ ativa = true }) {
 
   useEffect(() => {
     if (!ativa || !caixa) return undefined;
-    const tecla = (e) => { if (pagar || feita || vendas) return; if (e.key === 'F2') { e.preventDefault(); if (itens.length) setPagar(true); } else if (e.key === 'F4') { e.preventDefault(); if (itens.length) descontoVendaF(); } else if (e.key === 'F6') { e.preventDefault(); cpfF(); } else if (e.key === 'Escape') { setAchados([]); } };
+    const tecla = (e) => { if (pagar || feita || vendas) return; if (e.key === 'F2') { e.preventDefault(); if (itens.length) setPagar(true); } else if (e.key === 'F3') { e.preventDefault(); qtdTecla(); } else if (e.key === 'F5') { e.preventDefault(); precoF(alvo()); } else if (e.key === 'F4') { e.preventDefault(); if (itens.length) descontoVendaF(); } else if (e.key === 'F6') { e.preventDefault(); cpfF(); } else if (e.key === 'Escape') { setAchados([]); } };
     window.addEventListener('keydown', tecla); return () => window.removeEventListener('keydown', tecla);
   });
 
@@ -133,8 +137,8 @@ export default function CupomFiscal({ ativa = true }) {
             <table><thead><tr><th>#</th><th>Código</th><th>Descrição</th><th className="d">Qtde</th><th className="d">Unit.</th><th className="d">Desc.</th><th className="d">Total</th><th /></tr></thead>
               <tbody>{itens.length === 0 && <tr><td colSpan={8} className="pdv-vazio">Passe o produto: digite o código ou parte do nome e Enter.</td></tr>}
                 {itens.map((i, k) => (
-                  <tr key={`${i.id_produto}-${k}`}><td>{k + 1}</td><td>{i.codigo}</td><td>{i.descricao}</td>
-                    <td className="d"><button type="button" className="pdv-lk" onClick={() => qtdF(k)}>{String(i.qtde).replace('.', ',')}</button></td><td className="d">{moeda(i.preco)}</td>
+                  <tr key={`${i.id_produto}-${k}`} className={k === alvo() ? 'pdv-sel' : ''} onClick={() => setSel(k)}><td>{k + 1}</td><td>{i.codigo}</td><td>{i.descricao}</td>
+                    <td className="d"><button type="button" className="pdv-lk" onClick={() => qtdF(k)}>{String(i.qtde).replace('.', ',')}</button></td><td className="d"><button type="button" className="pdv-lk" onClick={() => precoF(k)}>{moeda(i.preco)}</button></td>
                     <td className="d"><button type="button" className="pdv-lk" onClick={() => descontoItem(k)}>{i.desconto ? `−${moeda(i.desconto)}` : '％'}</button></td>
                     <td className="d"><b>{moeda(t.linhas[k]?.valor)}</b></td>
                     <td><button type="button" className="pdv-x" aria-label="Remover item" onClick={() => setItens((l) => l.filter((_, x) => x !== k))}>✕</button></td></tr>))}</tbody></table>
@@ -144,6 +148,8 @@ export default function CupomFiscal({ ativa = true }) {
           <div className="pdv-total"><small>TOTAL</small><b>{moeda(t.total)}</b>{t.desconto > 0 && <small>Subtotal {moeda(t.subtotal)} · desconto {moeda(t.desconto)}</small>}</div>
           <label className="pdv-c">Vendedor<select value={vendedor} onChange={(e) => setVendedor(e.target.value)}><option value="">— sem vendedor —</option>{vendedores.map((v) => <option key={v.id} value={v.id}>{v.nome}</option>)}</select></label>
           <button type="button" className="dr2-b" onClick={cpfF}>🪪 CPF/CNPJ na nota (F6){cpf ? `: ${fmtDoc(cpf)}` : ''}</button>
+          <button type="button" className="dr2-b" onClick={qtdTecla}>🔢 Quantidade (F3)</button>
+          <button type="button" className="dr2-b" disabled={!itens.length} onClick={() => precoF(alvo())}>💲 Preço unitário (F5)</button>
           <button type="button" className="dr2-b" disabled={!itens.length} onClick={descontoVendaF}>％ Desconto na venda (F4){descVenda ? `: ${moeda(descVenda)}` : ''}</button>
           <button type="button" className="dr2-b prim pdv-pagar" disabled={!itens.length || ocupado} onClick={() => setPagar(true)}>💵 Receber — F2</button>
           <button type="button" className="dr2-b" disabled={!itens.length} onClick={limpa}>✖ Cancelar venda</button>

@@ -137,7 +137,7 @@ export async function buscaProdutos(q) {
 
 const publicaVenda = (v) => ({ ...v, itens: JSON.parse(v.itens || '[]'), pagamentos: JSON.parse(v.pagamentos || '[]') });
 
-/** Itens para a NFC-e: a partir dos produtos do cadastro (preço sempre do cadastro, nunca do navegador). */
+/** Itens para a NFC-e: produtos do cadastro; o preço é o do cadastro, salvo preço unitário alterado pelo operador (tecla F5), que vale como informado. */
 async function itensDoCadastro(itensReq) {
   if (!Array.isArray(itensReq) || !itensReq.length) throw invalid('Adicione ao menos um item.');
   const ids = [...new Set(itensReq.map((i) => Number(i.id_produto)))].filter(Boolean);
@@ -145,7 +145,7 @@ async function itensDoCadastro(itensReq) {
   const m = new Map(prods.map((p) => [p.id, p]));
   return itensReq.map((i) => {
     const p = m.get(Number(i.id_produto)); if (!p) throw invalid('Produto não encontrado no cadastro.');
-    return { id: p.id, id_produto: p.id, produto_codigo: p.codigo, codigo: p.codigo, descricao: p.descricao, ncm: p.ncm, id_tributos: p.id_tributos, qtde: i.qtde, preco: nf.unit3(p.preco, p.divisor_basico), desconto: i.desconto };
+    return { id: p.id, id_produto: p.id, produto_codigo: p.codigo, codigo: p.codigo, descricao: p.descricao, ncm: p.ncm, id_tributos: p.id_tributos, qtde: i.qtde, preco: Number(i.preco) > 0 ? nf.unit3(i.preco, 1) : nf.unit3(p.preco, p.divisor_basico), desconto: i.desconto };
   });
 }
 

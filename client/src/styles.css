@@ -2499,3 +2499,5 @@ button.lk-versao{background:none!important;border:0!important;box-shadow:none!im
 .pdv-acoes { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; } .pdv-bts { display: flex; gap: 4px; justify-content: flex-end; } .pdv-bts .dr2-b { height: 26px; padding: 0 8px; }
 .pdv-pg { display: grid; grid-template-columns: 1fr 120px auto; gap: 6px; } .pdv-pg select, .pdv-pg input { height: 34px; min-width: 0; } .pdv-cartao-dados { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
 @media (max-width: 800px) { .pdv-corpo { grid-template-columns: 1fr; overflow: auto; } }
+
+.pdv-itens tr.pdv-sel td { background: #fff3d6; }

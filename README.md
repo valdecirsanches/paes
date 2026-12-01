@@ -1020,6 +1020,9 @@ O campo numérico da Diária/Programação fixa (Extra, Preço, Cada, Qtde…) p
 ## Fase 220 — Diária: abas na lateral esquerda, na vertical
 As abas **Programação diária / Programação fixa / Reclamações** saíram da linha acima da grade e ficam na **lateral esquerda, na vertical** (texto de baixo para cima, como no sistema antigo), ganhando uma linha inteira para a edição e a grade.
 
+## Fase 439 — PDV: F3 quantidade, F5 preço unitário
+Item selecionado (clique) ou o último lançado; sem itens, F3 define a quantidade do próximo. O servidor aceita `preco` por item (preço informado pelo operador) e usa o do cadastro quando não vem.
+
 ## Fase 438 — PDV Cupom Fiscal (venda de balcão)
 Menu **Faturamento ▸ Cupom Fiscal (PDV)**, no modelo da loja física do Facil. Servidor: `services/pdv.js` + `routes/pdv.js` (`/api/pdv/*`; tabelas `tb_pdv_caixa`, `tb_pdv_mov`, `tb_pdv_venda` criadas sozinhas; `tb_nfce.id_venda`). Preço sempre do cadastro de produtos (preço ÷ "cada"); desconto do item/venda entra no unitário líquido de 3 casas (SEFAZ 629) e o total da venda é o da NFC-e. NFC-e pelo mesmo motor da programação (`emitirNfceVenda`); falha na SEFAZ deixa a venda "sem NFC-e" para reemitir (mesmo número) e bloqueia o fechamento do caixa. Cancelar venda com NFC-e cancela na SEFAZ. Teclas: F2 receber, F4 desconto, F6 CPF. Ainda não há: tela do cliente, IBPT, preços próprios da loja, histórico de caixas na tela (rota `/api/pdv/caixas` existe).
 
