@@ -144,17 +144,22 @@ test('nfce: CST 20 envia percentual de redução e base do ICMS', async () => {
   assert.ok(it.baseCalculoIcms > 0 && it.baseCalculoIcms < 169.79); assert.equal(it.aliquotaIcms, 18);
 });
 
-test('nfce: valor unitário fecha com quantidade × unitário = valor do item (SEFAZ 629)', async () => {
-  const { montaJsonNfce } = await import('../src/services/nfce.js');
+test('nfce: unitário de 3 casas e item = arred(qtd × unitário, 2) (SEFAZ 629; a API grava vUnCom com 3 casas)', async () => {
+  const { montaJsonNfce, unit3 } = await import('../src/services/nfce.js');
   const cfg = { ambiente: 'homologacao', serie: 1, cfop: '5102', natureza: 'V', csc_homologacao: 'A', id_csc_homologacao: '1' };
   const emi = { cnpj: '11222333000181', razao: 'P', ie: '123456789', uf: 'SP', cidade: 'SAO PAULO', cep: '01001000', endereco: 'R', bairro: 'C', nfe_crt: '3' };
-  for (const [qtde, valor] of [[235, 169.79], [7, 5.03], [333, 100.01], [1.5, 2.37]]) {
-    const j = montaJsonNfce({ emi, cfg, numero: 1, cpf: '', nome: '', pagamentos: [{ meio: '01', valor }], usuario: 'X', data: '2026-12-01',
-      itens: [{ produto_codigo: '1', descricao: 'PAO', ncm_final: '19052090', qtde, preco: 0.72, cada: 1, valor, trib: null }] });
-    const it = j.itens[0];
-    assert.equal(Math.round(it.quantidade * it.valorUnitario * 100) / 100, valor, `${qtde} x ${it.valorUnitario}`);
-    assert.equal(it.valorBruto, valor);
-  }
+  assert.equal(unit3(0.6775, 1), 0.678); assert.equal(unit3(0.5421, 1), 0.542); assert.equal(unit3(5.6, 8), 0.7); assert.equal(unit3(1, 0), 1);
+  // itens reais da rejeição: preços de 4 casas; o valor do item sai da MESMA conta usada na nota
+  const casos = [[220, 0.6775], [220, 0.71], [110, 1.138], [80, 0.5421], [235, 0.7225106]];
+  const itens = casos.map(([qtde, preco], i) => ({ produto_codigo: `464.0${i}`, descricao: 'PAO', ncm_final: '19052090', qtde, preco, cada: 1, valor: Math.round(qtde * unit3(preco, 1) * 100) / 100, trib: null }));
+  const total = Math.round(itens.reduce((t, i) => t + i.valor, 0) * 100) / 100;
+  const j = montaJsonNfce({ emi, cfg, numero: 1, cpf: '', nome: '', pagamentos: [{ meio: '01', valor: total }], usuario: 'X', data: '2026-12-01', itens });
+  j.itens.forEach((it, n) => {
+    assert.ok((String(it.valorUnitario).split('.')[1]?.length ?? 0) <= 3, `${it.valorUnitario}`);
+    assert.equal(Math.round(it.quantidade * it.valorUnitario * 100) / 100, it.valorBruto);
+    assert.equal(it.valorBruto, itens[n].valor); // fecha com o total que vai nos pagamentos
+  });
+  assert.equal(j.itens[0].valorUnitario, 0.678); assert.equal(j.itens[0].valorBruto, 149.16);
 });
 
 test('nfce: IBS/CBS com redução (CST 200, class. 200003) envia o grupo de redução (SEFAZ 1033)', async () => {

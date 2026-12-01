@@ -1,4 +1,5 @@
 [
+  {"fase": 433, "itens": ["NFC-e: corrigida a rejeição 629 — o valor unitário agora é calculado com 3 casas (a API só grava 3) e o valor do item/total já saem dessa conta."]},
   {"fase": 432, "itens": ["NFC-e: rejeição 629 passa a mostrar também o XML que a API gravou (qtd, unitário e valor de cada item) e o unitário usa o mínimo de casas decimais."]},
   {"fase": 431, "itens": ["NFC-e: o cupom agora corta o papel ao final, mesmo na impressora que também faz etiquetas (que não corta)."]},
   {"fase": 430, "itens": ["NFC-e: o cupom agora sai em formato de bobina (80 mm) com QR Code, na impressora térmica escolhida em Ferramentas › Configurar impressoras › 'Cupom da NFC-e' (antes saía o DANFE A4).", "O PDF da API continua disponível no botão 'PDF (A4)'."]},

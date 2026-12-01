@@ -127,7 +127,7 @@ export default function NfceDialog({ status, onFechar, onAviso, abrirConfig = fa
                       <tr key={i.id} className={i.emitida ? undefined : 'clicavel'} style={i.emitida ? { opacity: .6 } : undefined} onClick={() => !i.emitida && alterna(i.id)}>
                         <td><input type="checkbox" disabled={!!i.emitida} checked={marc.has(i.id)} onChange={() => alterna(i.id)} /></td>
                         <td>{String(i.hora).slice(0, 5)}</td><td>{i.produto_codigo} — {i.descricao}{i.emitida && <b style={{ marginLeft: 8, color: '#2f7a1f', fontSize: 11 }}>✔ NFC-e {i.emitida.serie}/{i.emitida.numero}</b>}</td><td style={{ textAlign: 'right' }}>{i.qtde}</td>
-                        <td style={{ textAlign: 'right' }}>{moeda(i.preco / i.cada)}</td><td style={{ textAlign: 'right' }}>{moeda(i.valor)}</td>
+                        <td style={{ textAlign: 'right' }}>{(Math.round((i.preco / i.cada) * 1000) / 1000).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 3 })}</td><td style={{ textAlign: 'right' }}>{moeda(i.valor)}</td>
                       </tr>
                     ))}
                     {itens && itens.length === 0 && <tr><td colSpan={6} className="vazio">Nenhum item com quantidade e preço neste dia.</td></tr>}

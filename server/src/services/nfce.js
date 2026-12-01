@@ -23,6 +23,8 @@ const HOMOLOG_DESCRICAO = 'NOTA FISCAL EMITIDA EM AMBIENTE DE HOMOLOGACAO - SEM 
 const HOMOLOG_NOME = 'NF-E EMITIDA EM AMBIENTE DE HOMOLOGACAO - SEM VALOR FISCAL';
 const dig = (v) => String(v ?? '').replace(/\D/g, '');
 const r2 = (n) => Math.round((Number(n) + Number.EPSILON) * 100) / 100;
+/** A API grava o valor unitário com 3 casas (vUnCom=0.678 para 0,6775): o item é calculado já com o unitário de 3 casas, senão a SEFAZ rejeita (629). */
+export const unit3 = (preco, cada) => Math.round(((Number(preco) || 0) / (Number(cada) > 0 ? Number(cada) : 1) + Number.EPSILON) * 1000) / 1000;
 
 let pronta = null;
 const garante = () => (pronta ??= (async () => {
@@ -109,7 +111,7 @@ export async function itensDaDiaria(idStatus, c = pool) {
             p.ncm, p.id_tributos
        from tb_diaria d left join tb_produtos p on p.id = d.id_produto
       where d.id_status = ? and coalesce(d.cancelado, 'False') <> 'True' order by d.hora, d.id`, [idStatus]);
-  return rows.map((x) => ({ ...x, qtde: Number(x.qtde), preco: Number(x.preco), valor: r2(x.qtde * (x.preco / x.cada)) })).filter((x) => x.qtde > 0 && x.preco > 0);
+  return rows.map((x) => ({ ...x, qtde: Number(x.qtde), preco: Number(x.preco), valor: r2(x.qtde * unit3(x.preco, x.cada)) })).filter((x) => x.qtde > 0 && x.preco > 0);
 }
 
 /** Itens da programação que já constam em NFC-e AUTORIZADA: Map(id do item → { id, numero, serie }). Tentativas com erro/rejeição não contam. */
@@ -150,7 +152,7 @@ export function montaJsonNfce({ emi, cfg, numero, itens, cpf, nome, pagamentos, 
   const amb = homolog ? 2 : 1;
   const nfe = { nfe_serie: cfg.serie, nfe_modelo: 65, cliente_cnpj: dig(cpf), cliente_razao_social: nome || '', cliente_uf: emi.uf, cfop_codigo: cfg.cfop, cfop_descricao: cfg.natureza,
     frete_tipo: '9', forma_pagamento: pagamentos[0]?.meio ?? '01', movimento_es: '1', texto_corpo: '' };
-  const its = itens.map((i) => ({ produto_codigo: i.produto_codigo, produto_descricao: i.descricao, produto_ncm: i.ncm_final, un: 'UN', qtde: i.qtde, preco: r2(i.preco / i.cada),
+  const its = itens.map((i) => ({ produto_codigo: i.produto_codigo, produto_descricao: i.descricao, produto_ncm: i.ncm_final, un: 'UN', qtde: i.qtde, preco: unit3(i.preco, i.cada),
     preco_total: i.valor, cfop_codigo: cfg.cfop, situacao_tributaria: i.trib?.sit_trib, cfop_cst_icms: i.trib?.sit_trib, cBenef: i.trib?.cBenef,
     cst: i.trib?.cst, cClassTrib: i.trib?.cClassTrib, pIBS: i.trib?.pIBS, pCBS: i.trib?.pCBS, ...impostosDoItem(i) }));
   const j = montaJsonNfe(nfe, its, { ...emi, nfe_configuracoes_webservice_ambiente: amb }, { numero, agora });
@@ -158,11 +160,9 @@ export function montaJsonNfce({ emi, cfg, numero, itens, cpf, nome, pagamentos, 
   for (const k of ['valorFrete', 'transportadora', 'veiculo', 'quantidadeVolumes', 'especie', 'marca', 'pesoLiquido', 'pesoBruto', 'duplicatas']) delete j[k];
   for (const it of j.itens) {
     if (/^[67]/.test(it.cfop)) it.cfop = `5${it.cfop.slice(1)}`; delete it.valorOutro;
-    // SEFAZ 629: vProd = arred(qCom × vUnCom, 2). O unitário em 3 casas não fecha (ex.: 235 × 0,722 ≠ 169,79): usa a precisão necessária (até 10 casas).
-    if (it.quantidade > 0) for (const casas of [2, 3, 4, 5, 6, 8, 10]) {
-      const vun = Number((it.valorBruto / it.quantidade).toFixed(casas));
-      if (r2(it.quantidade * vun) === it.valorBruto || casas === 10) { it.valorUnitario = vun; break; }
-    }
+    // SEFAZ 629: vProd = arred(qCom × vUnCom, 2) com vUnCom de 3 casas (é o que a API grava): item calculado nessa base.
+    const base = itens[j.itens.indexOf(it)];
+    if (base) { it.valorUnitario = unit3(base.preco, base.cada); it.valorBruto = r2(it.quantidade * it.valorUnitario); }
   }
   if (homolog && j.itens[0]) j.itens[0].descricao = HOMOLOG_DESCRICAO;
   // SEFAZ 1033: CST IBS/CBS com redução (200/210) exige o grupo de redução de alíquota — igual à NF-e.
