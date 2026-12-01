@@ -71,7 +71,7 @@ export default function NfceDialog({ status, onFechar, onAviso, abrirConfig = fa
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <b>🧾 NFC-e{status?.id ? ` — ${status.unidade_nome ?? status.nome ?? `programação ${status.id}`}` : ''}</b>
           <span style={{ display: 'flex', gap: 6 }}>
-            <button type="button" className={`trb2-btn${aba === 'emitir' ? ' on' : ''}`} disabled={!status?.id} onClick={() => setAba('emitir')}>Emitir</button>
+            <button type="button" className={`trb2-btn${aba === 'emitir' ? ' on' : ''}`} disabled={!status?.id} onClick={() => { if (sujo && !window.confirm('Há alterações não salvas na configuração. Sair sem salvar?')) return; setAba('emitir'); }}>Emitir</button>
             <button type="button" className={`trb2-btn${aba === 'cfg' ? ' on' : ''}`} onClick={() => setAba('cfg')}>⚙ Configurar</button>
             <button type="button" className="trb2-btn" onClick={onFechar} aria-label="Fechar">✕</button>
           </span>
@@ -154,9 +154,9 @@ export default function NfceDialog({ status, onFechar, onAviso, abrirConfig = fa
                 <small style={S.nota}>Gerado no site da SEFAZ do seu estado (um para homologação e outro para produção). Usado no QR Code da NFC-e. O valor fica só no servidor.</small>
                 <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) 120px', gap: 8 }}>
                   <label style={S.campo}>CSC de homologação{cfg.tem_csc_homologacao && <small style={S.nota}>já cadastrado — preencha só para trocar</small>}<input type="password" autoComplete="new-password" value={cscs.h} onChange={(e) => setCscs((c) => ({ ...c, h: e.target.value }))} placeholder={cfg.tem_csc_homologacao ? '••••••••' : ''} /></label>
-                  <label style={S.campo}>ID do CSC{inp('id_csc_homologacao', { inputMode: 'numeric', placeholder: '000001', maxLength: 6 })}</label>
+                  <label style={S.campo}>ID do CSC<small style={{ ...S.nota, color: cfg.id_csc_homologacao ? '#2f6b1f' : '#a2531b' }}>{cfg.id_csc_homologacao ? `salvo: ${cfg.id_csc_homologacao}` : 'nada salvo ainda'}</small>{inp('id_csc_homologacao', { inputMode: 'numeric', placeholder: '000001', maxLength: 6 })}</label>
                   <label style={S.campo}>CSC de produção{cfg.tem_csc_producao && <small style={S.nota}>já cadastrado — preencha só para trocar</small>}<input type="password" autoComplete="new-password" value={cscs.p} onChange={(e) => setCscs((c) => ({ ...c, p: e.target.value }))} placeholder={cfg.tem_csc_producao ? '••••••••' : ''} /></label>
-                  <label style={S.campo}>ID do CSC{inp('id_csc_producao', { inputMode: 'numeric', placeholder: '000001', maxLength: 6 })}</label>
+                  <label style={S.campo}>ID do CSC<small style={{ ...S.nota, color: cfg.id_csc_producao ? '#2f6b1f' : '#a2531b' }}>{cfg.id_csc_producao ? `salvo: ${cfg.id_csc_producao}` : 'nada salvo ainda'}</small>{inp('id_csc_producao', { inputMode: 'numeric', placeholder: '000001', maxLength: 6 })}</label>
                 </div>
               </div>
               <div style={S.linha}>
@@ -190,7 +190,7 @@ export default function NfceDialog({ status, onFechar, onAviso, abrirConfig = fa
             </section>
 
             <div style={{ display: 'flex', gap: 8, justifyContent: 'space-between', alignItems: 'center' }}>
-              <small style={S.nota}>Somente o administrador grava.</small>
+              <small style={{ ...S.nota, color: sujo ? '#b00020' : undefined, fontWeight: sujo ? 700 : 400 }}>{sujo ? '● Há alterações NÃO salvas — clique em Salvar.' : 'Somente o administrador grava.'}</small>
               <span style={{ display: 'flex', gap: 8 }}>
                 <button type="button" className="trb2-btn" disabled={!sujo} onClick={() => { setRasc({}); setCscs({ h: '', p: '' }); }}>Desfazer</button>
                 <button type="button" className="trb2-btn" disabled={!sujo || ocupado} onClick={grava}>✔ Salvar</button>

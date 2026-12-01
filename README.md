@@ -1020,6 +1020,9 @@ O campo numérico da Diária/Programação fixa (Extra, Preço, Cada, Qtde…) p
 ## Fase 220 — Diária: abas na lateral esquerda, na vertical
 As abas **Programação diária / Programação fixa / Reclamações** saíram da linha acima da grade e ficam na **lateral esquerda, na vertical** (texto de baixo para cima, como no sistema antigo), ganhando uma linha inteira para a edição e a grade.
 
+## Fase 420 — NFC-e: indicador do que está salvo
+ID do CSC salvo visível; aviso de alterações não salvas.
+
 ## Fase 419 — NFC-e no padrão do app Facil
 services/nfce.js usa montaJsonNfe + ajustes de NFC-e (modelo 65) e api.emitir (mesmo endpoint da NF-e). NFCE_API_PATH deixou de existir.
 
