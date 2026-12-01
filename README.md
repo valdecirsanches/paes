@@ -1020,6 +1020,9 @@ O campo numérico da Diária/Programação fixa (Extra, Preço, Cada, Qtde…) p
 ## Fase 220 — Diária: abas na lateral esquerda, na vertical
 As abas **Programação diária / Programação fixa / Reclamações** saíram da linha acima da grade e ficam na **lateral esquerda, na vertical** (texto de baixo para cima, como no sistema antigo), ganhando uma linha inteira para a edição e a grade.
 
+## Fase 434 — NFC-e emitida trava a programação e é avisada na tela
+Item que consta em NFC-e AUTORIZADA não pode ser alterado (PUT), excluído, cancelado, reajustado (preço, individual e em lote pula) e a programação do cliente não pode ser cancelada em bloco; apagar a programação do dia/seguintes preserva esses itens. Itens novos continuam entrando. Erro: 409 NFCE_EMITIDA. Aviso: 🧾🔒 na lista de clientes, faixa verde com "Ver / imprimir cupom" e 🔒 em cada item. Novo services/nfceTrava.js. Reiniciar a API.
+
 ## Fase 433 — NFC-e: corrige 629 de vez (a API grava o unitário com 3 casas)
 Causa confirmada pelo XML gravado pela API: enviado 0,6775, gravado vUnCom=0.678 → 220×0,678≠149,05. Agora o item é calculado com unitário de 3 casas (unit3) — valor do item, total, ICMS e pagamentos saem da mesma conta (como o trunc3 da NF-e). A tela mostra o unitário com 3 casas. Reiniciar a API.
 

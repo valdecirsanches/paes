@@ -192,7 +192,7 @@ export default function Diaria({ onFechar, ativa = true }) {
     <div className="tela dr2" ref={raiz}>
 
       <Toast aviso={aviso} />
-      {nfce && sel && <NfceDialog status={sel} abrirConfig={nfce === 'cfg'} onFechar={() => setNfce(null)} onAviso={(m) => notify.ok(m)} />}
+      {nfce && sel && <NfceDialog status={sel} abrirConfig={nfce === 'cfg'} onFechar={() => { setNfce(null); carregarLista(); }} onAviso={(m) => notify.ok(m)} />}
       {nfce === 'cfg' && !sel && <NfceDialog status={{ id: 0 }} abrirConfig onFechar={() => setNfce(null)} onAviso={(m) => notify.ok(m)} />}
       {ausentes && (
         <Modal titulo={`Empresas que não aparecem em ${diaExtenso(data)}`} onFechar={() => setAusentes(null)} largo>
@@ -239,7 +239,7 @@ export default function Diaria({ onFechar, ativa = true }) {
               {busca.visiveis.map((r) => (
                 <li key={r.id}>
                   <button type="button" className={`dr2-cli s${r.status}${r.id === selId ? ' atual' : ''}`} onClick={() => trocaClienteClique(r.id)} onContextMenu={(e) => abreMenuEmp(e, r)} title={`${STATUS[r.status]} — botão direito: opções`}>
-                    <i className="dr2-dot" />{r.unidade_nome}
+                    <i className="dr2-dot" />{r.unidade_nome}{r.nfce_emitidas?.length > 0 && <span className="dr2-nfce" title={`NFC-e já emitida: ${r.nfce_emitidas.join(', ')} — itens travados`}>🧾🔒</span>}
                   </button>
                 </li>
               ))}
@@ -303,6 +303,12 @@ export default function Diaria({ onFechar, ativa = true }) {
               <div className="pasta" title="Este cliente está marcado em Configurações › “Imprimir informação de pasta alterada”: ele mantém uma pasta física com a programação impressa. Sempre que a programação dele muda, a pasta precisa ser conferida/atualizada. Para tirar o aviso, desmarque essa opção nas Configurações da unidade.">
                 <b>⚠ FAVOR VERIFICAR PASTA</b>
                 <small>{Number(sel.status) === 2 ? ' — a programação de hoje foi ALTERADA: atualize a pasta impressa deste cliente.' : Number(sel.status) === 3 ? ' — a programação de hoje foi CANCELADA: retire/atualize na pasta impressa deste cliente.' : ' — este cliente mantém pasta impressa; confira-a se houver qualquer alteração na programação.'}</small>
+              </div>
+            )}
+            {sel?.nfce_emitidas?.length > 0 && !ehFabrica() && (
+              <div className="nfce-aviso" role="status">
+                <span>🧾 <b>NFC-e já emitida</b> para esta programação ({sel.nfce_emitidas.join(', ')}). 🔒 Os itens que entraram nela não podem ser alterados, cancelados nem excluídos.</span>
+                <button type="button" className="dr2-b" onClick={() => setNfce('emitir')}>🖨 Ver / imprimir cupom</button>
               </div>
             )}
             {aba === 'diaria'

@@ -1,4 +1,5 @@
 [
+  {"fase": 434, "itens": ["Programação diária: quem já tem NFC-e emitida aparece com 🧾🔒 na lista, ganha uma faixa de aviso (com atalho para imprimir o cupom) e os itens da nota ficam travados com 🔒 — não dá para alterar, cancelar nem excluir."]},
   {"fase": 433, "itens": ["NFC-e: corrigida a rejeição 629 — o valor unitário agora é calculado com 3 casas (a API só grava 3) e o valor do item/total já saem dessa conta."]},
   {"fase": 432, "itens": ["NFC-e: rejeição 629 passa a mostrar também o XML que a API gravou (qtd, unitário e valor de cada item) e o unitário usa o mínimo de casas decimais."]},
   {"fase": 431, "itens": ["NFC-e: o cupom agora corta o papel ao final, mesmo na impressora que também faz etiquetas (que não corta)."]},

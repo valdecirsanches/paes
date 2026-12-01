@@ -227,3 +227,24 @@ test('nfce: dados do cupom lidos do XML autorizado', async () => {
   assert.equal(d.total, 169.79); assert.equal(d.pagamentos[0].rotulo, 'Dinheiro'); assert.equal(d.consumidor.documento, '52998224725');
   assert.match(d.qrCode, /^https:\/\/www\.homologacao/); assert.equal(d.protocolo, '135260000000001'); assert.equal(d.informacoes, 'Volte sempre');
 });
+
+test('nfce: TRAVA — item de programação com NFC-e autorizada não muda; erro de leitura não bloqueia', async () => {
+  const { pool } = await import('../src/db.js');
+  const { exigeSemNfce, idsComNfce, nfcePorStatus } = await import('../src/services/nfceTrava.js');
+  const orig = pool.query; let falha = false;
+  pool.query = async (sql) => {
+    const q = String(sql);
+    if (q.startsWith('show columns')) return [[]];
+    if (q.includes("from tb_nfce where id_status = ? and status = 'AUTORIZADA'")) { if (falha) throw new Error('tabela inexistente'); return [[{ id: 9, numero: 5, serie: 1, itens: '[11,12]' }]]; }
+    if (q.includes("select itens from tb_nfce where status = 'AUTORIZADA'")) return [[{ itens: '[11,12]' }, { itens: '[20]' }]];
+    if (q.includes("select id_status, serie, numero from tb_nfce")) return [[{ id_status: 3, serie: 1, numero: 5 }, { id_status: 3, serie: 1, numero: 6 }]];
+    return [[]];
+  };
+  try {
+    await assert.rejects(exigeSemNfce(pool, { id: 11, id_status: 3 }, 'excluído'), (e) => e.status === 409 && e.extra?.code === 'NFCE_EMITIDA' || e.code === 'NFCE_EMITIDA' || /NFC-e 1\/5/.test(e.message));
+    await exigeSemNfce(pool, { id: 99, id_status: 3 }, 'alterado'); // outro item: livre
+    falha = true; await exigeSemNfce(pool, { id: 11, id_status: 3 }, 'alterado'); // sem como confirmar: não bloqueia
+    assert.deepEqual([...await idsComNfce({ data: '2026-12-01' })].sort(), [11, 12, 20]);
+    assert.deepEqual((await nfcePorStatus('2026-12-01')).get(3), ['1/5', '1/6']);
+  } finally { pool.query = orig; }
+});

@@ -5,6 +5,7 @@ import { STATUS, isIsoDate } from '../rules.js';
 import { atualizaStatus, getStatus } from '../services/status.js';
 import { ativarFixaDaUnidade } from '../services/diaria.js';
 import { logDiaria } from '../services/log.js';
+import { idsComNfce, nfcePorStatus } from '../services/nfceTrava.js';
 
 const router = Router();
 
@@ -41,7 +42,8 @@ router.get('/', async (req, res) => {
        left join tb_clientes c on c.id = ps.id_cliente
       where ps.data = ? and u.id is not null and ${FILTROS[filtro]}
       order by ${ordem === 'entrega' ? 'primeira_entrega is null, primeira_entrega, u.nome' : 'u.nome'}`, [data]);
-  res.json(rows.map((r) => ({ ...r, status_descricao: STATUS[r.status] ?? 'NADA' })));
+  const nf = await nfcePorStatus(data);
+  res.json(rows.map((r) => ({ ...r, status_descricao: STATUS[r.status] ?? 'NADA', ...(nf.has(Number(r.id)) ? { nfce_emitidas: nf.get(Number(r.id)) } : {}) })));
 });
 
 // Empresas que NÃO aparecem na lista do dia e o motivo (a lista só mostra quem tem registro de status na data e unidade ativa)
@@ -154,6 +156,7 @@ router.patch('/:id', async (req, res) => {
   await tx(async (c) => {
     const st = await getStatus(c, req.params.id);
     const eraCancelada = Number(st.status) === 3;
+    if (status === 3 && (await idsComNfce({ idStatus: st.id }, c)).size) throw new AppError(409, '🔒 Esta programação já tem NFC-e AUTORIZADA e não pode ser cancelada: a nota fiscal já foi emitida.', { code: 'NFCE_EMITIDA' });
     if (status === 3) { // CANCELADA: cancela todos os itens do dia desta unidade (as cores da grade passam a cinza)
       await c.query("update tb_diaria set cancelado = 'True', registro_alterado = 1 where id_status = ?", [st.id]);
       await c.query('update tb_status set status = 3 where id = ?', [st.id]);

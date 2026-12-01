@@ -11,6 +11,8 @@ import { ajustaCobranca, diffDiaria } from '../services/diaria.js';
 import { logDiaria } from '../services/log.js';
 import { audita } from '../services/auditoria.js';
 import { limpaProgramacaoFutura } from '../services/desativaProgramacao.js';
+import { exigeSemNfce, idsComNfce } from '../services/nfceTrava.js';
+import { itensEmitidos } from '../services/nfce.js';
 
 const router = Router();
 
@@ -95,7 +97,8 @@ function calcularPreco(item) {
 
 router.get('/status/:id/diaria', async (req, res) => {
   const [rows] = await pool.query(SQL_LISTA, [req.params.id]);
-  res.json(rows);
+  let emit = new Map(); try { emit = await itensEmitidos(Number(req.params.id)); } catch { /* sem tabela de NFC-e */ }
+  res.json(rows.map((r) => { const e = emit.get(Number(r.id)); return e ? { ...r, nfce_emitida: `${e.serie}/${e.numero}` } : r; }));
 });
 
 // Anti-duplicidade: o mesmo pedido de inclusão (mesmo usuário, empresa, produto, data, hora, qtde e obs) repetido em até 15 s — duplo Enter/F5/clique com internet
@@ -199,6 +202,7 @@ router.put('/diaria/:id', async (req, res) => {
   await tx(async (c) => {
     const [[atual]] = await c.query('select * from tb_diaria where id = ? for update', [req.params.id]);
     if (!atual) throw notFound('Item');
+    await exigeSemNfce(c, atual, 'alterado');
 
     const b = pick(req.body, CAMPOS_EDITAVEIS);
     // A quantidade "fixa" (qtde_original) vem da programação fixa e NÃO é alterada na diária: qualquer valor enviado é ignorado.
@@ -245,6 +249,7 @@ router.delete('/diaria/:id', async (req, res) => {
   await tx(async (c) => {
     const [[item]] = await c.query('select * from tb_diaria where id = ? for update', [req.params.id]);
     if (!item) throw notFound('Item');
+    await exigeSemNfce(c, item, 'excluído');
     if (bool(item.programacao_fixa)) {
       throw new AppError(409, 'Não é permitido eliminar ítem fixo. Para cancelar, use "Cancelar item".');
     }
@@ -277,6 +282,7 @@ router.post('/diaria/:id/cancelar', async (req, res) => {
   await tx(async (c) => {
     const [[item]] = await c.query('select * from tb_diaria where id = ? for update', [req.params.id]);
     if (!item) throw notFound('Item');
+    await exigeSemNfce(c, item, cancelar ? 'cancelado' : 'reativado');
     await c.query('update tb_diaria set cancelado = ?, registro_alterado = 1 where id = ?',
       [dbBool(cancelar), item.id]);
     await logDiaria(c, item.id, req.userId,
@@ -304,11 +310,14 @@ update tb_diaria d join tb_produtos p on p.id = d.id_produto
 // "Ajusta tudo": todos os itens de uma data (rota fixa antes de /:id para não ser capturada)
 router.post('/diaria/ajusta-preco-lote', async (req, res) => {
   if (!isIsoDate(req.body.data)) throw invalid('Informe a data no formato AAAA-MM-DD.');
-  const [r] = await pool.query(`${SQL_AJUSTA_PRECO} where d.data = ?`, [req.body.data]);
-  res.json({ atualizados: r.affectedRows });
+  const travados = [...await idsComNfce({ data: req.body.data })]; // itens já com NFC-e autorizada não mudam de preço
+  const [r] = await pool.query(`${SQL_AJUSTA_PRECO} where d.data = ?${travados.length ? ' and d.id not in (?)' : ''}`, travados.length ? [req.body.data, travados] : [req.body.data]);
+  res.json({ atualizados: r.affectedRows, travados: travados.length });
 });
 
 router.post('/diaria/:id/ajusta-preco', async (req, res) => {
+  const [[it]] = await pool.query('select id, id_status from tb_diaria where id = ?', [req.params.id]);
+  if (it) await exigeSemNfce(pool, it, 'reajustado');
   const [r] = await pool.query(`${SQL_AJUSTA_PRECO} where d.id = ?`, [req.params.id]);
   res.json({ atualizados: r.affectedRows });
 });

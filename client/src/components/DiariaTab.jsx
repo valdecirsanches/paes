@@ -543,12 +543,12 @@ export default function DiariaTab({ status, data, filtro, roteiros, onChanged, n
                   <td className="qtd">
                     <span>{fmtQtde(ed.qtde_original)}</span> {Number(ed.qtde_alterada) < 0 ? '−' : '+'} <span>{fmtQtde(Math.abs(ed.qtde_alterada))}</span> = <span>{fmtQtde((Number(ed.qtde_original) || 0) + (Number(ed.qtde_alterada) || 0))}</span>
                   </td>
-                  <td>{ed.produto_descricao_expedicao}</td>
+                  <td>{i.nfce_emitida && <span className="nfce-lock" title={`NFC-e ${i.nfce_emitida} já emitida: item travado`}>🔒 </span>}{ed.produto_descricao_expedicao}</td>
                   {!consulta && <td className="n">{cobranca(ed)}</td>}
                   <td>{ed.obs}</td>
                   <td className="num">{i.producao_esquema}</td>
                   <td className="num">{i.comandas}</td>
-                  <td className="c dx-lixo">{!consulta && <button type="button" className="dx-del" title={bool(i.programacao_fixa) ? 'Item fixo: oferece cancelar' : 'Excluir este lançamento'} aria-label="Excluir lançamento" disabled={editando} onClick={(e) => { e.stopPropagation(); escolher(i.id); excluir(i); }}>🗑</button>}</td>
+                  <td className="c dx-lixo">{!consulta && <button type="button" className="dx-del" title={i.nfce_emitida ? `🔒 NFC-e ${i.nfce_emitida} já emitida: item travado` : bool(i.programacao_fixa) ? 'Item fixo: oferece cancelar' : 'Excluir este lançamento'} aria-label="Excluir lançamento" disabled={editando || !!i.nfce_emitida} onClick={(e) => { e.stopPropagation(); escolher(i.id); excluir(i); }}>🗑</button>}</td>
                 </tr>
               );
             })}
