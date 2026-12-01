@@ -117,3 +117,17 @@ test('Consumidor: nome de venda anterior tem prioridade, CNPJ usa as bases públ
     const cpf = await nomeDoDocumento('52998224725', async () => { throw new Error('não deve chamar'); }); assert.equal(cpf.nome, ''); assert.match(cpf.aviso, /CPF/);
   } finally { pool.query = orig; }
 });
+
+test('NFC-e da programação: documento e nome vêm da unidade (ou do cliente) e só se o CPF/CNPJ for válido', async () => {
+  const { consumidorDoStatus } = await import('../src/services/nfce.js');
+  const { pool } = await import('../src/db.js'); const orig = pool.query; let linha;
+  pool.query = async (s) => (/from tb_status s left join tb_unidades/.test(String(s)) ? [[linha]] : [[]]);
+  try {
+    linha = { u_cnpj: '11.222.333/0001-81', u_razao: 'ESCOLA A LTDA', u_nome: 'Escola A', c_cnpj: '', c_razao: '' };
+    assert.deepEqual(await consumidorDoStatus(1), { documento: '11222333000181', nome: 'ESCOLA A LTDA' });
+    linha = { u_cnpj: '123', u_razao: 'X', u_nome: 'X', c_cnpj: '52998224725', c_razao: 'CLIENTE B' };
+    assert.deepEqual(await consumidorDoStatus(1), { documento: '52998224725', nome: 'CLIENTE B' });
+    linha = { u_cnpj: '', u_razao: '', u_nome: 'Y', c_cnpj: '99999999999999', c_razao: 'Z' };
+    assert.deepEqual(await consumidorDoStatus(1), { documento: '', nome: '' });
+  } finally { pool.query = orig; }
+});

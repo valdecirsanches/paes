@@ -167,7 +167,7 @@ const moeda = (v) => `R$ ${Number(v || 0).toFixed(2).replace('.', ',')}`;
 /** Texto do recibo da venda (usa os dados da NFC-e autorizada quando houver; senão, os itens da venda). */
 export function textoRecibo({ venda, cupom, final }) {
   const itens = cupom?.itens?.length ? cupom.itens.map((i) => ({ d: i.descricao, q: i.qtde, v: i.total })) : venda.itens.map((i) => ({ d: i.descricao, q: i.qtde, v: i.valor }));
-  const l = [`*${cupom?.emitente?.fantasia || cupom?.emitente?.nome || 'Levpão'}*`, `Venda nº ${venda.id}`, ''];
+  const l = [`*${cupom?.emitente?.fantasia || cupom?.emitente?.nome || 'Levpão'}*`, venda.id ? `Venda nº ${venda.id}` : 'Cupom fiscal (NFC-e)', ''];
   for (const i of itens) l.push(`${String(i.q).replace('.', ',')} × ${i.d} — ${moeda(i.v)}`);
   l.push('', `*Total: ${moeda(cupom?.total ?? venda.total)}*`);
   if (cupom?.numero) l.push(`NFC-e ${cupom.serie}/${cupom.numero}${cupom.ambiente === 'homologacao' ? ' (homologação — sem valor fiscal)' : ''}`);

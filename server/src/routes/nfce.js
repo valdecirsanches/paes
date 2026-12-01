@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { AppError } from '../errors.js';
 import * as n from '../services/nfce.js';
+import * as wa from '../services/whatsapp.js';
 import { audita } from '../services/auditoria.js';
 
 const router = Router();
@@ -17,7 +18,7 @@ router.put('/config', async (req, res) => {
 });
 router.get('/status/:id/itens', async (req, res) => {
   const id = Number(req.params.id); const emit = await n.itensEmitidos(id);
-  res.json({ itens: (await n.itensDaDiaria(id)).map((i) => ({ ...i, emitida: emit.get(i.id) ?? null })), notas: await n.listaNfce(id) });
+  res.json({ itens: (await n.itensDaDiaria(id)).map((i) => ({ ...i, emitida: emit.get(i.id) ?? null })), notas: await n.listaNfce(id), consumidor: await n.consumidorDoStatus(id).catch(() => ({ documento: '', nome: '' })) });
 });
 router.post('/status/:id/emitir', async (req, res) => {
   const ids = Array.isArray(req.body?.ids) ? req.body.ids.map(Number).filter(Boolean) : [];
@@ -26,6 +27,15 @@ router.post('/status/:id/emitir', async (req, res) => {
   res.json(r);
 });
 router.get('/:id/cupom', async (req, res) => res.json(await n.cupomDados(Number(req.params.id))));
+// Envia o CUPOM da NFC-e (imagem desenhada pelo navegador) + resumo em texto por WhatsApp.
+router.post('/:id/whatsapp', async (req, res) => {
+  const cupom = await n.cupomDados(Number(req.params.id)); const c = await wa.getConfig();
+  const texto = wa.textoRecibo({ venda: { id: null, total: cupom.total, itens: [] }, cupom, final: c.mensagem_final });
+  const m = /^data:image\/png;base64,([A-Za-z0-9+/=]+)$/.exec(String(req.body?.imagem ?? ''));
+  if (m) await wa.enviarImagem(req.body?.numero, Buffer.from(m[1], 'base64'), `NFC-e-${cupom.numero}.png`, texto); else await wa.enviarTexto(req.body?.numero, texto);
+  audita(res, { efeito: `NFC-e ${cupom.serie}/${cupom.numero} enviada por WhatsApp${m ? ' com o cupom' : ''}` });
+  res.json({ ok: true, cupom: !!m });
+});
 router.get('/:id/cupom.pdf', async (req, res) => {
   const pdf = await n.cupomPdf(Number(req.params.id));
   res.setHeader('Content-Type', 'application/pdf'); res.setHeader('Content-Disposition', `inline; filename="nfce-${Number(req.params.id)}.pdf"`);

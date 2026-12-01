@@ -1,4 +1,5 @@
 [
+  {"fase": 448, "itens": ["PDF da NFC-e agora abre o CUPOM (80 mm, com QR Code) e não o DANFE A4 — na Programação diária e no PDV. Programação diária: botão 📲 WhatsApp e CPF/CNPJ + nome do cliente já preenchidos ao emitir."]},
   {"fase": 447, "itens": ["WhatsApp: qualquer usuário pode conectar (QR Code), reiniciar, trocar número e desconectar; só o administrador altera servidor, chave e nome da sessão."]},
   {"fase": 446, "itens": ["PDV: consulta de CNPJ agora usa seis bases públicas ao mesmo tempo (como no Facil), com cache de 24 h, e quando falha mostra o motivo de cada uma (sem internet/DNS, limite, fora do ar)."]},
   {"fase": 445, "itens": ["PDV: ao digitar CPF/CNPJ o sistema busca o nome (vendas anteriores, cadastro de clientes e, para CNPJ, BrasilAPI/Receita), pede para confirmar e permite alterar; o nome vai na NFC-e."]},

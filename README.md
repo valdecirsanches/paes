@@ -1020,6 +1020,9 @@ O campo numérico da Diária/Programação fixa (Extra, Preço, Cada, Qtde…) p
 ## Fase 220 — Diária: abas na lateral esquerda, na vertical
 As abas **Programação diária / Programação fixa / Reclamações** saíram da linha acima da grade e ficam na **lateral esquerda, na vertical** (texto de baixo para cima, como no sistema antigo), ganhando uma linha inteira para a edição e a grade.
 
+## Fase 448 — cupom no lugar do DANFE, WhatsApp na diária, consumidor pré-preenchido
+`abreCupom` (NfceDialog) monta o cupom HTML 80 mm numa janela com botão Imprimir/Salvar PDF (a rota `/nfce/:id/cupom.pdf`, que devolve o DANFE A4 da API, deixou de ser usada pela tela). `POST /api/nfce/:id/whatsapp {numero, imagem}`. `consumidorDoStatus` (unidade, senão cliente; só documento válido) vem em `GET /nfce/status/:id/itens` como `consumidor`.
+
 ## Fase 447 — WhatsApp: autenticar liberado a qualquer usuário
 `/sessao`, `/reiniciar`, `/trocar-numero`, `/qr` e `/desconectar` sem `soAdmin`; `PUT /config` (URL, chave, sessão) continua só do administrador. A tela só grava a configuração antes de criar a sessão se houve alteração.
 

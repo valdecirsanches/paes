@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useState } from 'react';
-import { api, imagemApi } from '../api.js';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { api } from '../api.js';
 import { confirmar, entrada, mensagem } from './toast.jsx';
-import { imprimirDocumento, temDestino } from '../lib/impressora.js';
+import { imprimirDocumento, temDestino, cupomHtmlComoPng } from '../lib/impressora.js';
 import { montaCupomNfce } from '../lib/cupomNfce.js';
 
 const moeda = (n) => Number(n || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -20,7 +20,27 @@ export async function imprimeCupom(id) {
   if (como === 'navegador' && !temDestino('nfce')) mensagem('info', 'Dica: defina a impressora térmica da NFC-e em Ferramentas › Configurar impressoras (“Cupom da NFC-e”) para imprimir direto, sem esta janela.');
   return como;
 }
-export const abreCupom = async (id) => { const url = await imagemApi(`/nfce/${id}/cupom.pdf`); if (!url) throw new Error('Não foi possível obter o PDF do cupom.'); window.open(url, '_blank'); };
+/** Abre o CUPOM da NFC-e (80 mm, com QR Code) numa janela para ver/imprimir/salvar em PDF — não o DANFE A4 da API. */
+export const abreCupom = async (id) => {
+  const w = window.open('', '_blank'); // abre já, dentro do clique, para o navegador não bloquear
+  if (!w) throw new Error('O navegador bloqueou a janela do cupom. Libere pop-ups para este site.');
+  try {
+    const { corpo, css } = await montaCupomNfce(await api.get(`/nfce/${id}/cupom`));
+    w.document.open();
+    w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Cupom NFC-e</title><style>body{margin:0;background:#e9e9e9;font-family:Arial}.pg{width:80mm;margin:12px auto;background:#fff;box-shadow:0 1px 6px rgba(0,0,0,.3)}.bar{text-align:center;padding:10px}.bar button{font-size:15px;padding:8px 16px;cursor:pointer}@media print{body{background:#fff}.pg{margin:0;box-shadow:none}.bar{display:none}}${css}</style></head><body><div class="bar"><button onclick="print()">🖨 Imprimir / Salvar em PDF</button></div><div class="pg">${corpo}</div></body></html>`);
+    w.document.close();
+  } catch (e) { w.close(); throw e; }
+};
+
+/** Envia o cupom da NFC-e por WhatsApp (imagem do cupom + resumo). `rota` = POST que recebe { numero, imagem }. */
+export async function enviaCupomWhatsapp(nfceId, rota, numeroInicial = '') {
+  const n = await entrada('WhatsApp do cliente (DDD + número):', numeroInicial); if (n === null) return false;
+  let imagem;
+  try { imagem = await cupomHtmlComoPng(await montaCupomNfce(await api.get(`/nfce/${nfceId}/cupom`))); } catch (e) { mensagem('aviso', `Não consegui desenhar o cupom (${e.message}); vai só o resumo em texto.`); }
+  const r = await api.post(rota ?? `/nfce/${nfceId}/whatsapp`, { numero: n, imagem });
+  mensagem('ok', r.cupom ? 'Cupom da NFC-e enviado por WhatsApp.' : 'Resumo enviado por WhatsApp (sem imagem do cupom).');
+  return true;
+}
 
 export default function NfceDialog({ status, onFechar, onAviso, abrirConfig = false, embutido = false }) {
   const [aba, setAba] = useState(abrirConfig ? 'cfg' : 'emitir');
@@ -32,6 +52,7 @@ export default function NfceDialog({ status, onFechar, onAviso, abrirConfig = fa
   const [marc, setMarc] = useState(new Set());
   const [doc, setDoc] = useState('');
   const [nome, setNome] = useState('');
+  const docTocado = useRef(false); // se o usuário mexeu no documento/nome, a recarga da lista não sobrescreve
   const [pags, setPags] = useState([{ meio: '01', valor: '' }]);
   const setErro = (m) => { if (m) mensagem('erro', m); };
   const [ocupado, setOcupado] = useState(false);
@@ -51,9 +72,10 @@ export default function NfceDialog({ status, onFechar, onAviso, abrirConfig = fa
     } catch (e) { mensagem('erro', e.message); } finally { setOcupado(false); }
   };
   const imprimir = async (id) => { setErro(''); try { await imprimeCupom(id); } catch (e) { setErro(e.message); } };
+  const zap = async (id) => { setErro(''); try { await enviaCupomWhatsapp(id); } catch (e) { setErro(e.message); } };
   const abrir = async (id) => { setErro(''); try { await abreCupom(id); } catch (e) { setErro(e.message); } };
 
-  const carregaItens = () => (status.id ? api.get(`/nfce/status/${status.id}/itens`).then((r) => { setItens(r.itens); setNotas(r.notas); setMarc(new Set(r.itens.filter((i) => !i.emitida).map((i) => i.id))); }) : Promise.resolve()).catch((e) => setErro(e.message));
+  const carregaItens = () => (status.id ? api.get(`/nfce/status/${status.id}/itens`).then((r) => { setItens(r.itens); setNotas(r.notas); if (r.consumidor?.documento && !docTocado.current) { setDoc(fmtDoc(r.consumidor.documento)); setNome(r.consumidor.nome ?? ''); } setMarc(new Set(r.itens.filter((i) => !i.emitida).map((i) => i.id))); }) : Promise.resolve()).catch((e) => setErro(e.message));
   useEffect(() => { api.get('/nfce/config').then((r) => { setCfg(r.config); setFormas(r.formas); setPend(r.pendencias); }).catch((e) => setErro(e.message)); carregaItens(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { const f = (e) => { if (e.key === 'Escape') onFechar(); }; window.addEventListener('keydown', f); return () => window.removeEventListener('keydown', f); }, [onFechar]);
 
@@ -131,7 +153,8 @@ export default function NfceDialog({ status, onFechar, onAviso, abrirConfig = fa
                   </div>
                   <div className="nfd-hero-a">
                     <button type="button" className="nfd-btn pri" onClick={() => imprimir(n.id)}>🖨 Imprimir cupom</button>
-                    <button type="button" className="nfd-btn" onClick={() => abrir(n.id)}>PDF (A4)</button>
+                    <button type="button" className="nfd-btn" onClick={() => abrir(n.id)}>📄 Ver / PDF do cupom</button>
+                    <button type="button" className="nfd-btn" onClick={() => zap(n.id)}>📲 WhatsApp</button>
                     <button type="button" className="nfd-btn perigo" disabled={ocupado} title="Cancelamento fiscal na SEFAZ (a SEFAZ costuma aceitar até ~30 min após a autorização). Libera a programação." onClick={() => cancelar(n)}>✖ Cancelar NFC-e</button>
                   </div>
                 </section>
@@ -161,8 +184,8 @@ export default function NfceDialog({ status, onFechar, onAviso, abrirConfig = fa
                   {(cfg?.pedir_cpf ?? true) && (
                     <section className="nfd-card">
                       <div className="nfd-card-h"><b>Consumidor</b><small>opcional</small></div>
-                      <label style={S.campo}>CPF/CNPJ na nota<input value={doc} onChange={(e) => setDoc(fmtDoc(e.target.value))} placeholder="000.000.000-00" inputMode="numeric" /></label>
-                      <label style={S.campo}>Nome do consumidor<input value={nome} onChange={(e) => setNome(e.target.value)} maxLength={60} /></label>
+                      <label style={S.campo}>CPF/CNPJ na nota<input value={doc} onChange={(e) => { docTocado.current = true; setDoc(fmtDoc(e.target.value)); }} placeholder="000.000.000-00" inputMode="numeric" /></label>
+                      <label style={S.campo}>Nome do consumidor<input value={nome} onChange={(e) => { docTocado.current = true; setNome(e.target.value); }} maxLength={60} /></label>
                     </section>
                   )}
                   <section className="nfd-card">
@@ -194,7 +217,7 @@ export default function NfceDialog({ status, onFechar, onAviso, abrirConfig = fa
                       <span className={`nfd-chip ${n.status === 'AUTORIZADA' ? 'ok' : n.status === 'CANCELADA' ? 'cinza' : 'ruim'}`}>{n.status}</span>
                       <b>{n.serie}/{n.numero}</b><span>{moeda(n.total)}{n.ambiente === 'homologacao' ? ' · homol.' : ''}</span>
                       <span className="nfd-hmsg">{n.chave || n.erro || ''}</span>
-                      {n.status === 'AUTORIZADA' && n.tem_pdf ? <span className="nfd-hbt"><button type="button" className="nfd-btn" onClick={() => imprimir(n.id)}>🖨</button><button type="button" className="nfd-btn" onClick={() => abrir(n.id)}>PDF</button></span> : null}
+                      {n.status === 'AUTORIZADA' && n.tem_pdf ? <span className="nfd-hbt"><button type="button" className="nfd-btn" onClick={() => imprimir(n.id)}>🖨</button><button type="button" className="nfd-btn" onClick={() => abrir(n.id)}>PDF</button><button type="button" className="nfd-btn" onClick={() => zap(n.id)} title="Enviar por WhatsApp">📲</button></span> : null}
                     </div>
                   ))}
                 </details>
