@@ -27,6 +27,7 @@ export default function RelatorioNfes({ onFechar }) {
   const [ord, setOrd] = useState(null); // [coluna, 1|-1]
   const [ocupado, setOcupado] = useState(false);
   const [aviso, setAviso] = useState(null);
+  const [calAberto, setCalAberto] = useState(() => (typeof window !== 'undefined' ? window.innerHeight > 900 : true)); // em notebook os calendários ficam recolhidos para a lista de clientes ter espaço
   const busca = useBusca(clientes, ['codigo', 'razao_social']);
   useEffect(() => { api.get('/nfs/clientes').then(setClientes).catch((e) => setAviso({ tipo: 'erro', m: e.message })); }, []);
 
@@ -93,11 +94,15 @@ export default function RelatorioNfes({ onFechar }) {
       </header>
       <div className="rn-corpo">
         <aside className="rn-lado">
-          <div className="rn-card"><div className="rn-t">De</div><Calendario data={d1} onChange={setD1} /></div>
-          <div className="rn-card"><div className="rn-t">Até</div><Calendario data={d2} onChange={setD2} /></div>
+          <div className="rn-card rn-datas">
+            <div className="rn-t">Período <button type="button" className="rn-cal-bt" onClick={() => setCalAberto((v) => !v)} aria-expanded={calAberto}>{calAberto ? '▴ recolher calendários' : '📅 calendários'}</button></div>
+            <div className="rn-datas-in"><label>De<input type="date" value={d1} onChange={(e) => e.target.value && setD1(e.target.value)} /></label><label>Até<input type="date" value={d2} onChange={(e) => e.target.value && setD2(e.target.value)} /></label></div>
+          </div>
+          {calAberto && <div className="rn-card"><div className="rn-t">De</div><Calendario data={d1} onChange={setD1} /></div>}
+          {calAberto && <div className="rn-card"><div className="rn-t">Até</div><Calendario data={d2} onChange={setD2} /></div>}
           <div className="rn-card rn-clientes">
             <div className="rn-t">Cliente</div>
-            <Busca busca={busca} placeholder="Pesquisar cliente…" total={clientes.length} />
+            <Busca busca={busca} placeholder="Pesquisar cliente (somente ativos)…" total={clientes.length} />
             <ul>
               <li><button type="button" className={`rn-todos${cli.id === 'todos' ? ' on' : ''}`} onClick={() => setCli(TODOS)}>★ Todos os clientes</button></li>
               {busca.visiveis.map((c) => <li key={c.id}><button type="button" className={cli.id === c.id ? 'on' : ''} onClick={() => setCli(c)}><small>{c.codigo}</small>{c.razao_social}</button></li>)}

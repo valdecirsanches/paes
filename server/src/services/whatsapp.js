@@ -144,14 +144,15 @@ export async function enviarTexto(numero, texto) {
   return { ok: true, numero: n };
 }
 
-export async function enviarPdf(numero, buffer, nomeArquivo, legenda) {
+export async function enviarArquivo(numero, buffer, nomeArquivo, mimetype, legenda) {
   const c = await exige(); const n = normalizaNumero(numero); const data = buffer.toString('base64');
   const r = c.provedor === 'waha'
-    ? await chama(c, 'POST', '/api/sendFile', { session: c.sessao, chatId: `${n}@c.us`, file: { mimetype: 'application/pdf', filename: nomeArquivo, data }, caption: legenda })
-    : await chama(c, 'POST', `/message/sendMedia/${encodeURIComponent(c.sessao)}`, { number: n, mediatype: 'document', mimetype: 'application/pdf', fileName: nomeArquivo, caption: legenda, media: data });
+    ? await chama(c, 'POST', '/api/sendFile', { session: c.sessao, chatId: `${n}@c.us`, file: { mimetype, filename: nomeArquivo, data }, caption: legenda })
+    : await chama(c, 'POST', `/message/sendMedia/${encodeURIComponent(c.sessao)}`, { number: n, mediatype: 'document', mimetype, fileName: nomeArquivo, caption: legenda, media: data });
   if (r.status >= 400) throw new AppError(502, `O WhatsApp recusou o arquivo (HTTP ${r.status}): ${motivo(r)}`);
   return { ok: true, numero: n };
 }
+export const enviarPdf = (numero, buffer, nomeArquivo, legenda) => enviarArquivo(numero, buffer, nomeArquivo, 'application/pdf', legenda);
 
 /** Imagem PNG (ex.: o cupom da NFC-e desenhado no navegador). */
 export async function enviarImagem(numero, buffer, nomeArquivo, legenda) {

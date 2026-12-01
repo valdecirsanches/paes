@@ -1020,6 +1020,10 @@ O campo numérico da Diária/Programação fixa (Extra, Preço, Cada, Qtde…) p
 ## Fase 220 — Diária: abas na lateral esquerda, na vertical
 As abas **Programação diária / Programação fixa / Reclamações** saíram da linha acima da grade e ficam na **lateral esquerda, na vertical** (texto de baixo para cima, como no sistema antigo), ganhando uma linha inteira para a edição e a grade.
 
+## Fase 451 — Relatório de NFEs (ativos, grade maior), NFe por WhatsApp
+`GET /nfs/clientes` só `ativo = 'ATIVO'`; tela com datas compactas e calendários recolhíveis (aberto só se a janela tem > 900 px de altura). NFe: `GET/POST /api/nfe/:id/whatsapp` (texto + DANFE PDF + XML opcional; `tb_clientes.whatsapp` criada sozinha e atualizada com o número usado; sugestão = whatsapp → fone do cliente → telefone da unidade). `whatsapp.enviarArquivo` genérico. Clonar agora fica em Mais opções ▾ › Outras opções.
+**Desconto no DANFE (sem alteração):** o JSON enviado ao autorizador não leva `valorDesconto` (o desconto está embutido no preço); o campo existe na API (docs/EMISSAO_NFE.md), então a coluna DESC do DANFE só aparece se o sistema o enviar.
+
 ## Fase 450 — Relatório de NFC-e por período + e-mail à contabilidade
 `services/nfceRelatorio.js` e rotas em `routes/nfce.js`: `GET /api/nfce/relatorio` (+ `.csv`, `.pdf`), `GET /relatorio/email` (propõe PARA = `tb_nfe_config.nfe_email_contabilidade`, CC = `email_cc`, assunto e mensagem) e `POST /relatorio/email` (usa o SMTP de `tb_nfe_config` via `emailNfe.js`; anexos PDF/CSV/XML-zip). O ZIP é gerado sem dependência nova (deflate + CRC32) e foi conferido com `zipfile` do Python. Período pela data de emissão (`tb_nfce.criado_em`); origem = programação (unidade) ou PDV (venda). Máximo de 400 XMLs por e-mail.
 

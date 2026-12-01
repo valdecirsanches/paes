@@ -2503,3 +2503,10 @@ button.lk-versao{background:none!important;border:0!important;box-shadow:none!im
 .pdv-itens tr.pdv-sel td { background: #fff3d6; }
 
 .zap-st { padding: 0 8px; } .zap-st.on { color: #25d366; } .zap-st.off { color: #e53935; } .zap-st.off svg { animation: zapPisca 1.6s ease-in-out infinite; } @keyframes zapPisca { 50% { opacity: .45; } } @media (prefers-reduced-motion: reduce) { .zap-st.off svg { animation: none; } }
+
+/* Relatório de NFEs: lista de clientes maior (notebook) */
+.rn-lado{width:320px}.rn-clientes{min-height:min(420px,60vh)}.rn-clientes ul{min-height:260px}
+.rn-datas-in{display:grid;grid-template-columns:1fr 1fr;gap:8px}.rn-datas-in label{display:grid;gap:2px;font-size:12px;color:#6f5d42}.rn-datas-in input{min-width:0;font:inherit;padding:4px 6px;border:1px solid #d8cdbb;border-radius:7px;background:#fff}
+.rn-cal-bt{float:right;border:0;background:none;color:var(--cor-btn);cursor:pointer;font:inherit;font-size:12px;font-weight:500}
+.rn-clientes li button{padding:7px 8px;line-height:1.25}
+@media (max-height:900px){.rn-lado{width:340px}.rn-clientes{min-height:calc(100vh - 290px)}}

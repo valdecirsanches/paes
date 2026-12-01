@@ -1,4 +1,5 @@
 [
+  {"fase": 451, "itens": ["Relatório de NFEs: só clientes ativos e lista de clientes maior (datas em campos compactos; calendários recolhíveis em notebook).", "Emissão de NFe: o botão ⧉ Clonar da linha deu lugar ao 📲 WhatsApp (DANFE + XML; traz o número lembrado do cliente, senão o fone do cadastro, senão em branco, e lembra o digitado). Clonar foi para Mais opções ▾ › Outras opções."]},
   {"fase": 450, "itens": ["Novo: Faturamento ▸ Relatório de NFC-e — período, ambiente e situação, totais (autorizadas/canceladas/líquido), PDF e CSV e envio por e-mail já com os e-mails da contabilidade (PARA) e a cópia (CC) da configuração da NF-e, com opção de anexar o PDF, o CSV e os XMLs autorizados (.zip)."]},
   {"fase": 449, "itens": ["Programação diária ▸ NFC-e: o cliente da programação (tb_status.id_cliente, antes só pela unidade) preenche CPF/CNPJ e nome; se o cadastro não tiver documento válido, um aviso diz qual é o problema."]},
   {"fase": 448, "itens": ["PDF da NFC-e agora abre o CUPOM (80 mm, com QR Code) e não o DANFE A4 — na Programação diária e no PDV. Programação diária: botão 📲 WhatsApp e CPF/CNPJ + nome do cliente já preenchidos ao emitir."]},

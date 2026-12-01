@@ -72,16 +72,45 @@ const LinhaItem = memo(function LinhaItem({ i, sel, onSel, editavel, onGravaOc }
     </tr>
   );
 });
-const LinhaNota = memo(function LinhaNota({ cols, r, i, sel, marc, foco, onClick, onMarcar, onModal, onClonar, onApagar, onEmail, onDanfe }) {
+const LinhaNota = memo(function LinhaNota({ cols, r, i, sel, marc, foco, onClick, onMarcar, onModal, onZap, onApagar, onEmail, onDanfe }) {
   return (
     <tr className={`clicavel${foco ? ' foco' : ''}`} style={corLinha(r.status_e, sel) ?? undefined} onClick={(e) => onClick(e, r, i)} onMouseDown={(e) => { if (e.shiftKey) e.preventDefault(); }}>
       <td className="ind">{foco ? '▶' : ''}</td>
       <td className="nf2-chk" onClick={(e) => e.stopPropagation()}><input type="checkbox" checked={!!marc} onClick={(e) => { if (e.shiftKey) { e.preventDefault(); onClick(e, r, i); } }} onChange={() => onMarcar(r, i)} aria-label={`Marcar NFe ${r.nfe_numero || r.id}`} title="Marcar para autorizar (qualquer nota, sem ordem). Shift+clique marca o lote até esta nota" /></td>
-      <td className="nf2-ic"><button type="button" title="Dados do corpo da NFe" onClick={(e) => { e.stopPropagation(); onModal(r, i, 'corpo'); }}>📝</button><button type="button" title="Comandas ligadas a esta NFe" onClick={(e) => { e.stopPropagation(); onModal(r, i, 'comandas'); }}>🧾</button><button type="button" title="Eventos da NFe" onClick={(e) => { e.stopPropagation(); onModal(r, i, 'eventos'); }}>🗓</button><button type="button" title="Clonar esta NFe (nova nota PENDENTE, sem XML, PDF, chave, protocolo e recibo)" onClick={(e) => { e.stopPropagation(); onClonar(r); }}>⧉</button>{r.status_e === 'AUTORIZADA' && <button type="button" title={foiMarcado(r.nfe_impresso) ? 'Imprimir o DANFE novamente (já impresso)' : 'Imprimir o DANFE desta nota'} onClick={(e) => { e.stopPropagation(); onDanfe(r); }}>🖨</button>}{r.status_e && r.status_e !== 'PENDENTE' && <button type="button" title={r.status_e === 'AUTORIZADA' || r.status_e === 'DEVOLVIDO' ? 'Enviar esta NFe por e-mail ao cliente (XML + DANFE)' : `Enviar aviso desta NFe ${r.status_e.toLowerCase()} por e-mail`} onClick={(e) => { e.stopPropagation(); onEmail(r); }}>✉</button>}{!['AUTORIZADA', 'CANCELADA'].includes(r.status_e) && <button type="button" className="lx" title="Apagar esta NF (só notas não autorizadas)" onClick={(e) => { e.stopPropagation(); onApagar(r); }}>🗑</button>}</td>
+      <td className="nf2-ic"><button type="button" title="Dados do corpo da NFe" onClick={(e) => { e.stopPropagation(); onModal(r, i, 'corpo'); }}>📝</button><button type="button" title="Comandas ligadas a esta NFe" onClick={(e) => { e.stopPropagation(); onModal(r, i, 'comandas'); }}>🧾</button><button type="button" title="Eventos da NFe" onClick={(e) => { e.stopPropagation(); onModal(r, i, 'eventos'); }}>🗓</button><button type="button" title="Enviar esta NFe por WhatsApp (DANFE + XML) — traz o número do cliente" onClick={(e) => { e.stopPropagation(); onZap(r); }}>📲</button>{r.status_e === 'AUTORIZADA' && <button type="button" title={foiMarcado(r.nfe_impresso) ? 'Imprimir o DANFE novamente (já impresso)' : 'Imprimir o DANFE desta nota'} onClick={(e) => { e.stopPropagation(); onDanfe(r); }}>🖨</button>}{r.status_e && r.status_e !== 'PENDENTE' && <button type="button" title={r.status_e === 'AUTORIZADA' || r.status_e === 'DEVOLVIDO' ? 'Enviar esta NFe por e-mail ao cliente (XML + DANFE)' : `Enviar aviso desta NFe ${r.status_e.toLowerCase()} por e-mail`} onClick={(e) => { e.stopPropagation(); onEmail(r); }}>✉</button>}{!['AUTORIZADA', 'CANCELADA'].includes(r.status_e) && <button type="button" className="lx" title="Apagar esta NF (só notas não autorizadas)" onClick={(e) => { e.stopPropagation(); onApagar(r); }}>🗑</button>}</td>
       {cols.map((c) => <td key={c[0]} className={c[2] === 'm' ? 'n' : c[2] === 'chk' ? 'c' : ''}>{celulaGrade(r, c)}</td>)}
     </tr>
   );
 });
+
+/** Envio da NFe por WhatsApp: traz o número lembrado do cliente (ou o fone do cadastro, ou em branco) e lembra o digitado. */
+function EnvioWhatsapp({ id, onFechar, onFim }) {
+  const [info, setInfo] = useState(null);
+  const [numero, setNumero] = useState('');
+  const [xml, setXml] = useState(true);
+  const [env, setEnv] = useState(false);
+  const [erro, setErro] = useState('');
+  useEffect(() => { api.get(`/nfe/${id}/whatsapp`).then((r) => { setInfo(r); setNumero(r.numero ? fmtFone(r.numero) : ''); }).catch((e) => setErro(e.message)); }, [id]);
+  const enviar = async () => { setEnv(true); setErro(''); try { const r = await api.post(`/nfe/${id}/whatsapp`, { numero, enviarXml: xml }); onFim(`NFe enviada por WhatsApp para ${fmtFone(r.numero)}.`); } catch (e) { setErro(e.message); setEnv(false); } };
+  return (
+    <Modal titulo="📲 Enviar NFe por WhatsApp" onFechar={onFechar}>
+      <div className="nfe-entrada" style={{ minWidth: 'min(420px, 86vw)' }}>
+        {!info && !erro && <p>Carregando…</p>}
+        {info && <>
+          <p style={{ margin: 0 }}>NFe <b>{info.nota.numero}</b>{info.nota.cliente ? ` — ${info.nota.cliente}` : ''}</p>
+          {!info.pode && <p style={{ color: '#a33', margin: 0 }}>Só NFe AUTORIZADA pode ser enviada.</p>}
+          {!info.ativo && <p style={{ color: '#a33', margin: 0 }}>O WhatsApp está desativado (Outros ▸ Configuração WhatsApp).</p>}
+          <label className="campo"><span>WhatsApp do cliente (DDD + número)</span><input value={numero} onChange={(e) => setNumero(fmtFone(e.target.value))} placeholder="(11) 91234-5678" inputMode="tel" autoFocus /></label>
+          <small>{info.origem ? `Número vindo do ${info.origem}.` : 'Este cliente ainda não tem número: digite — ele fica lembrado para as próximas vezes.'}</small>
+          <label><input type="checkbox" checked={xml} onChange={(e) => setXml(e.target.checked)} /> Enviar também o XML (o DANFE em PDF sempre vai)</label>
+        </>}
+        {erro && <p style={{ color: '#a33', margin: 0, whiteSpace: 'pre-wrap' }}>{erro}</p>}
+        <div className="rodape-modal"><button type="button" className="bt" disabled={env || !info?.pode || !info?.ativo || numero.replace(/\D/g, '').length < 10} onClick={enviar}>{env ? 'Enviando…' : '📲 Enviar'}</button><button type="button" className="bt sec" onClick={onFechar}>Cancelar</button></div>
+      </div>
+    </Modal>
+  );
+}
+const fmtFone = (v) => { const d = String(v ?? '').replace(/\D/g, '').replace(/^55(?=\d{10,11}$)/, '').slice(0, 11); return d.length <= 2 ? d : d.length <= 6 ? `(${d.slice(0, 2)}) ${d.slice(2)}` : d.length <= 10 ? `(${d.slice(0, 2)}) ${d.slice(2, 6)}-${d.slice(6)}` : `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}`; };
 
 function Entrada({ titulo, campos, onOk, onFechar }) {
   const [v, setV] = useState(() => Object.fromEntries(campos.map((c) => [c.k, c.valor ?? ''])));
@@ -556,6 +585,8 @@ export default function NFe({ onFechar }) {
   const apagar = (r0) => setConfirma({ texto: `Deseja realmente apagar a NF ${r0.nfe_numero || r0.id}?`, ok: () => acao(async () => { await api.del(`/nfe/${r0.id}`); await filtrar(false); }) });
   const acoesLinha = useRef({}); acoesLinha.current = { clonar, apagar };
   const clonarLinha = useCallback((r) => acoesLinha.current.clonar(r), []);
+  const [zapEnvio, setZapEnvio] = useState(null);
+  const zapLinha = useCallback((r) => setZapEnvio({ id: r.id }), []);
   const apagarLinha = useCallback((r) => acoesLinha.current.apagar(r), []);
   const enviaEmail = (destino) => () => {
     const ids = [...alvo]; if (!ids.length) { setLog(['Selecione a NFe desejada.']); return; }
@@ -786,6 +817,9 @@ export default function NFe({ onFechar }) {
                   <small>Envio</small>
                   <button type="button" role="menuitem" onClick={enviaEmail('cliente')}>✉ Enviar e-mail ao cliente</button>
                   <button type="button" role="menuitem" onClick={enviaEmail('contabilidade')}>📧 Enviar à Contabilidade</button>
+                  <button type="button" role="menuitem" onClick={() => (nota ? setZapEnvio({ id: nota.id }) : setLog(['Selecione a NFe desejada.']))}>📲 Enviar por WhatsApp</button>
+                  <small>Outras opções</small>
+                  <button type="button" role="menuitem" onClick={() => (nota ? clonar(nota) : setLog(['Selecione a NFe a clonar.']))} disabled={ocupado} title="Cria uma cópia PENDENTE da nota selecionada, sem XML, PDF, chave, protocolo e recibo">⧉ Clonar NFe selecionada</button>
                   <small>Documento</small>
                   <button type="button" role="menuitem" onClick={naoMigrado('Pré Danfe')}>👁 Pré Danfe <em>em breve</em></button>
                   <button type="button" role="menuitem" onClick={naoMigrado('Danfe Simples')}>🖨 Danfe Simples <em>em breve</em></button>
@@ -961,7 +995,7 @@ export default function NFe({ onFechar }) {
                       <thead><tr><th className="ind" /><th className="nf2-chk"><input type="checkbox" checked={todosMarcados} onChange={marcarTodas} disabled={!linhas?.length} aria-label="Marcar todas" title="Marcar / desmarcar todas" /></th><th className="nf2-ic"><button type="button" className="nf2-colbt" title="Escolher as colunas da grade" onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); setMenuCols((m) => (m ? null : { x: r.left, y: r.bottom + 2 })); }}>☰</button><button type="button" className={`nf2-colbt${aba === 'cfg' ? ' on' : ''}`} title="Emitente, ambiente e certificado (clique de novo para voltar às notas)" onClick={() => setAba(aba === 'cfg' ? 'nfe' : 'cfg')}>⚙</button><button type="button" className={`nf2-colbt${aba === 'resp' ? ' on' : ''}`} title="Última requisição/resposta da API (clique de novo para voltar às notas)" onClick={() => setAba(aba === 'resp' ? 'nfe' : 'resp')}>📡</button></th>{cols.map(([k, r, t, w]) => <th key={k} style={{ minWidth: w }} className={t === 'm' ? 'ord n' : 'ord'} aria-sort={ordem?.k === k ? (ordem.dir === 'asc' ? 'ascending' : 'descending') : 'none'} title="Clique para ordenar (clique de novo inverte; terceiro clique volta à ordem original)" onClick={() => ordenaPor(k)}>{r}{ordem?.k === k ? (ordem.dir === 'asc' ? ' ▲' : ' ▼') : ''}<button type="button" className={`nf2-fc${filtrosCol[k] ? ' on' : ''}`} title={filtrosCol[k] ? 'Filtro ativo nesta coluna' : 'Filtro rápido: escolher os valores desta coluna'} onClick={(e) => { e.stopPropagation(); const b = e.currentTarget.getBoundingClientRect(); setMenuFiltro((m) => (m?.k === k ? null : { k, x: Math.min(b.left, window.innerWidth - 260), y: b.bottom + 2, busca: '' })); }}>▾</button></th>)}</tr></thead>
                       <tbody>
                         {jn.acima > 0 && <tr className="cd-esp" style={{ height: jn.acima }}><td colSpan={cols.length + 2} /></tr>}
-                        {(linhas ?? []).slice(jn.ini, jn.fim).map((r, k) => <LinhaNota key={r.id} cols={cols} r={r} i={jn.ini + k} sel={marcados.has(r.id) || foco === r.id} marc={marcados.has(r.id)} foco={foco === r.id} onClick={clicar} onMarcar={marcar} onModal={abreModal} onClonar={clonarLinha} onApagar={apagarLinha} onEmail={emailLinha} onDanfe={danfeLinha} />)}
+                        {(linhas ?? []).slice(jn.ini, jn.fim).map((r, k) => <LinhaNota key={r.id} cols={cols} r={r} i={jn.ini + k} sel={marcados.has(r.id) || foco === r.id} marc={marcados.has(r.id)} foco={foco === r.id} onClick={clicar} onMarcar={marcar} onModal={abreModal} onZap={zapLinha} onApagar={apagarLinha} onEmail={emailLinha} onDanfe={danfeLinha} />)}
                         {jn.abaixo > 0 && <tr className="cd-esp" style={{ height: jn.abaixo }}><td colSpan={cols.length + 2} /></tr>}
                         {linhas && linhas.length === 0 && <tr className="semlinha"><td colSpan={cols.length + 3} className="vazio">&lt;Não há notas para este filtro&gt;</td></tr>}
                       </tbody>
@@ -1385,6 +1419,7 @@ export default function NFe({ onFechar }) {
       )}
       {fiscal && <NfeFiscal nota={nota} eventos={eventos} aba={fiscal} ambiente={cfg?.nfe_configuracoes_webservice_ambiente} notificar={notificar} setLog={setLog}
         onFechar={() => setFiscal(null)} onAjustou={(id) => filtrar(true, id)} onMudou={async (idNovo) => { if (idNovo) { setF((x) => ({ ...x, st: { ...x.st, PENDENTE: true }, nfe1: '', nfe2: '' })); await filtrar(false); setFoco(idNovo); } else await filtrar(true); }} />}
+      {zapEnvio && <EnvioWhatsapp id={zapEnvio.id} onFechar={() => setZapEnvio(null)} onFim={(m) => { notificar('ok', m); setZapEnvio(null); }} />}
       {emailEnvio && <EnvioEmail ids={emailEnvio.ids} destino={emailEnvio.destino} onFechar={() => setEmailEnvio(null)}
         onEnviado={async (r) => { setLog(r.resultados.map((x) => x.log)); if (r.enviadas) notificar('ok', `${r.enviadas} e-mail(s) enviado(s).`); await filtrar(true); }} />}
       {dialogo && <Entrada {...dialogo} onOk={dialogo.ok} onFechar={() => setDialogo(null)} />}

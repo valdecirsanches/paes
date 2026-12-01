@@ -9,7 +9,7 @@ const router = Router();
 const arred = (n) => Math.round(n * 100) / 100;
 
 router.get('/clientes', async (_req, res) => {
-  const [r] = await pool.query('select id, codigo, razao_social, percentual_desc from tb_clientes order by razao_social');
+  const [r] = await pool.query("select id, codigo, razao_social, percentual_desc from tb_clientes where ativo = 'ATIVO' order by razao_social");
   res.json(r);
 });
 

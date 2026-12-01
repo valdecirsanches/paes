@@ -18,6 +18,7 @@ import { enriquece, arquivoDoEvento } from '../services/eventosNfe.js';
 import { baseGravacao, paraBanco, paraLocal, caminhoXmlLegado, ehCaminhoLegado } from '../services/caminhosNfe.js';
 import { acharArquivoNota, lerArquivoNota, baseArquivos } from '../services/arquivosApi.js';
 import { aplicaReducaoIbs, montaJsonNfe, validaParaAutorizar, dataHoraBr, regimeDoCrt, ehDevolucao } from '../services/nfeJson.js';
+import * as wa from '../services/whatsapp.js';
 import { audita, registra } from '../services/auditoria.js';
 import { limpaIncompletas, listaIncompletas } from '../services/nfeResiduos.js';
 import { limpa as limpaTributo } from './tributos.js';
@@ -717,6 +718,46 @@ router.post('/email', async (req, res) => {
     }
   }
   res.json({ ok: resultados.every((r) => r.ok), enviadas: resultados.filter((r) => r.ok).length, resultados });
+});
+// ---- envio por WhatsApp (DANFE em PDF + XML). O número fica lembrado em tb_clientes.whatsapp ----
+let colunaZap = false;
+async function garanteColunaZap() {
+  if (colunaZap) return;
+  const [c] = await pool.query("show columns from tb_clientes like 'whatsapp'");
+  if (!c.length) await pool.query('alter table tb_clientes add column whatsapp varchar(20) null');
+  colunaZap = true;
+}
+/** Número sugerido: o lembrado (whatsapp) → fone do cliente → telefone da unidade → em branco. */
+async function numeroSugerido(nfe) {
+  await garanteColunaZap();
+  const [[r]] = await pool.query('select (select whatsapp from tb_clientes where id = ?) as zap, (select fone from tb_clientes where id = ?) as fone, (select telefone from tb_unidades where id = ?) as tel', [nfe.id_cliente ?? 0, nfe.id_cliente ?? 0, nfe.id_unidade ?? 0]);
+  const dig = (v) => String(v ?? '').replace(/\D/g, '');
+  if (dig(r?.zap)) return { numero: dig(r.zap), origem: 'lembrado' };
+  const fone = dig(r?.fone).split('').length >= 10 ? dig(r?.fone) : '';
+  if (fone) return { numero: fone, origem: 'cadastro do cliente' };
+  if (dig(r?.tel).length >= 10) return { numero: dig(r.tel), origem: 'telefone da unidade' };
+  return { numero: '', origem: '' };
+}
+router.get('/:id/whatsapp', async (req, res) => {
+  const nfe = await getNfe(idValido(req.params.id)); const s = await numeroSugerido(nfe); const w = await wa.getConfig();
+  res.json({ ...s, ativo: !!w.ativo, nota: { numero: nfe.nfe_numero, serie: nfe.nfe_serie, status: nfe.status_e, cliente: nfe.cliente_razao_social ?? '' }, pode: nfe.status_e === 'AUTORIZADA' || nfe.status_e === 'DEVOLVIDO' });
+});
+router.post('/:id/whatsapp', async (req, res) => {
+  const id = idValido(req.params.id); const nfe = await getNfe(id); const cfg = await getCfg();
+  if (!['AUTORIZADA', 'DEVOLVIDO'].includes(nfe.status_e)) throw invalid('Só NFe AUTORIZADA pode ser enviada por WhatsApp.');
+  const numero = wa.normalizaNumero(req.body?.numero);
+  const anexos = await anexosDaNota(nfe, cfg);
+  const serie = Number(nfe.nfe_serie) || nfe.nfe_serie || 1;
+  const texto = `Olá! Segue a Nota Fiscal Eletrônica nº ${nfe.nfe_numero} (série ${serie}) de ${cfg.fantasia || cfg.razao || 'nossa empresa'}, no valor de ${Number(nfe.nf_valor_total ?? 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}.\n\nChave de acesso: ${nfe.nfe_chave}${(await wa.getConfig()).mensagem_final ? `\n\n${(await wa.getConfig()).mensagem_final}` : ''}`;
+  await wa.enviarTexto(numero, texto);
+  const enviados = [];
+  for (const a of anexos.filter((x) => req.body?.enviarXml !== false || x.contentType === 'application/pdf')) {
+    try { await wa.enviarArquivo(numero, a.content, a.filename, a.contentType, a.filename.endsWith('.pdf') ? `DANFE NFe ${nfe.nfe_numero}` : `XML NFe ${nfe.nfe_numero}`); enviados.push(a.filename); } catch (e) { enviados.push(`${a.filename} (falhou: ${e.message})`); }
+  }
+  await garanteColunaZap(); if (nfe.id_cliente) await pool.query('update tb_clientes set whatsapp = ? where id = ?', [numero.replace(/^55/, '').slice(0, 20), nfe.id_cliente]).catch(() => {});
+  await evento(pool, id, 'EMAIL', { resposta: `WhatsApp: ${numero}`, obs: `NFe enviada por WhatsApp`, retorno: JSON.stringify({ via: 'whatsapp', numero, enviados }) }).catch(() => {});
+  audita(res, { efeito: `NFe ${nfe.nfe_numero} enviada por WhatsApp a ${numero}` });
+  res.json({ ok: true, numero, enviados });
 });
 /** Testa o SMTP gravado (verify) e, se informado, manda uma mensagem de teste. */
 router.post('/config/email-teste', async (req, res) => {
