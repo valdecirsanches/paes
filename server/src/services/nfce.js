@@ -1,6 +1,6 @@
 import { pool } from '../db.js';
 import { AppError, invalid } from '../errors.js';
-import { montaJsonNfe, ieLimpa } from './nfeJson.js';
+import { montaJsonNfe, ieLimpa, aplicaReducaoIbs } from './nfeJson.js';
 import { ncmDoTributo } from './ncm.js';
 import * as api from './nfeApi.js';
 import { impostos } from './geraFatura.js';
@@ -156,6 +156,8 @@ export function montaJsonNfce({ emi, cfg, numero, itens, cpf, nome, pagamentos, 
     }
   }
   if (homolog && j.itens[0]) j.itens[0].descricao = HOMOLOG_DESCRICAO;
+  // SEFAZ 1033: CST IBS/CBS com redução (200/210) exige o grupo de redução de alíquota — igual à NF-e.
+  if (j.itens.some((i) => i.ibsCbs && ['200', '210'].includes(i.ibsCbs.cst))) aplicaReducaoIbs(j, []);
   const doc = dig(cpf);
   if (doc) j.destinatario = { documento: doc, nome: homolog ? HOMOLOG_NOME : (String(nome || '').trim() || undefined), indicadorIe: 9 }; else delete j.destinatario;
   j.pagamentos = pagamentos;

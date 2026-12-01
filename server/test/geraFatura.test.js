@@ -156,3 +156,15 @@ test('nfce: valor unitário fecha com quantidade × unitário = valor do item (S
     assert.equal(it.valorBruto, valor);
   }
 });
+
+test('nfce: IBS/CBS com redução (CST 200, class. 200003) envia o grupo de redução (SEFAZ 1033)', async () => {
+  const { montaJsonNfce } = await import('../src/services/nfce.js');
+  const cfg = { ambiente: 'homologacao', serie: 1, cfop: '5102', natureza: 'V', csc_homologacao: 'A', id_csc_homologacao: '1' };
+  const emi = { cnpj: '11222333000181', razao: 'P', ie: '123456789', uf: 'SP', cidade: 'SAO PAULO', cep: '01001000', endereco: 'R', bairro: 'C', nfe_crt: '3' };
+  const trib = { sit_trib: '20', red_b_c_icms: 33.33, aliq_icms: 18, cst: '200', cClassTrib: '200003', pIBS: 0.1, pCBS: 0.9 };
+  const j = montaJsonNfce({ emi, cfg, numero: 1, cpf: '', nome: '', pagamentos: [{ meio: '01', valor: 10 }], usuario: 'X', data: '2026-12-01',
+    itens: [{ produto_codigo: '1', descricao: 'PAO', ncm_final: '19052090', qtde: 10, preco: 1, cada: 1, valor: 10, trib }] });
+  const g = j.itens[0].ibsCbs;
+  assert.equal(g.reducaoAliquotaIbsUf, 100); assert.equal(g.reducaoAliquotaCbs, 100);
+  assert.equal(g.aliquotaEfetivaIbsUf, 0); assert.equal(g.aliquotaEfetivaCbs, 0);
+});
