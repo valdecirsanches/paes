@@ -9,6 +9,12 @@ const soAdmin = (req, _res, next) => (ehAdmin(req) ? next() : next(new AppError(
 
 router.get('/config', async (_req, res) => res.json(w.publica(await w.getConfig())));
 router.put('/config', soAdmin, async (req, res) => { const c = await w.salvaConfig(req.body ?? {}); audita(res, { efeito: `Configuração do WhatsApp alterada (${c.provedor}, sessão ${c.sessao})` }); res.json(w.publica(c)); });
+// Para o ícone do topo: nunca dá erro; { ativo, estado }.
+router.get('/estado', async (_req, res) => {
+  const c = await w.getConfig();
+  if (!c.ativo || !c.url) return res.json({ ativo: false, estado: 'desativado' });
+  try { res.json({ ativo: true, estado: (await w.status()).estado }); } catch { res.json({ ativo: true, estado: 'erro' }); }
+});
 router.get('/status', async (_req, res) => res.json(await w.status()));
 router.post('/sessao', soAdmin, async (_req, res) => { const s = await w.criarSessao(); audita(res, { efeito: `WhatsApp: sessão criada/iniciada (${s.estado})` }); res.json(s); });
 router.post('/reiniciar', soAdmin, async (_req, res) => { const s = await w.reiniciar(); audita(res, { efeito: `WhatsApp: sessão reiniciada (${s.estado})` }); res.json(s); });

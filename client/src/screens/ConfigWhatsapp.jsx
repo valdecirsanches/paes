@@ -17,6 +17,7 @@ export default function ConfigWhatsapp() {
   useEffect(() => { carrega(); }, [carrega]);
   useEffect(() => { if (c?.url) confere(); }, [c?.url, confere]);
   useEffect(() => { if (st?.estado !== 'aguardando_qr' && st?.estado !== 'iniciando') return undefined; const t = setInterval(confere, 5000); return () => clearInterval(t); }, [st?.estado, confere]);
+  useEffect(() => { if (st) window.dispatchEvent(new Event('whatsapp-alterado')); }, [st?.estado]); // atualiza o ícone do topo
   const set = (k, v) => setF((x) => ({ ...x, [k]: v }));
   const exec = async (fn, ok) => { setOcupado(true); try { const r = await fn(); if (ok) mensagem('ok', ok); return r; } catch (e) { erro(e); return null; } finally { setOcupado(false); } };
   const salva = () => exec(async () => { const r = await api.put('/whatsapp/config', f); setC(r); set('apikey', ''); }, 'Configuração do WhatsApp salva.');

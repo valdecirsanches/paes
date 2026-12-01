@@ -164,6 +164,13 @@ export default function App() {
     ler(); window.addEventListener('ambiente-alterado', ler);
     return () => window.removeEventListener('ambiente-alterado', ler);
   }, [usuario]);
+  const [zapEstado, setZapEstado] = useState(null);
+  useEffect(() => { // WhatsApp: ícone no topo (verde conectado / vermelho desconectado); só aparece quando a configuração está ativa
+    if (!usuario || usuario.fabrica) { setZapEstado(null); return undefined; }
+    const ler = () => api.get('/whatsapp/estado').then((r) => setZapEstado(r.ativo ? r.estado : null)).catch(() => {});
+    ler(); const t = setInterval(ler, 30000); window.addEventListener('whatsapp-alterado', ler);
+    return () => { clearInterval(t); window.removeEventListener('whatsapp-alterado', ler); };
+  }, [usuario]);
   useEffect(() => { // ambiente de impressão: agente local online/offline e quantos documentos estão ligados a ele
     if (!usuario) { setImpr(null); return undefined; }
     const ler = () => statusAgente().then((s) => setImpr({ on: true, via: s.via, destinos: s.destinos, ligados: Object.keys(lerMapa()).length })).catch(() => setImpr({ on: false, ligados: 0 }));
@@ -218,6 +225,11 @@ export default function App() {
         })}
         {MENUS_FUTUROS.map(([r, ic]) => <span key={r} className="menu-bt desab" title="Próximas fases"><span className="mi" aria-hidden="true">{ic}</span>{r}</span>)}
         <span className="menu-espaco" />
+        {usuario && !usuario.fabrica && zapEstado && (
+          <button type="button" className={`menu-bt zap-st ${zapEstado === 'conectado' ? 'on' : 'off'}`} onClick={() => abrir('configwhatsapp')}
+            title={zapEstado === 'conectado' ? 'WhatsApp conectado — clique para abrir a configuração' : 'WhatsApp DESCONECTADO — clique para configurar/reconectar'} aria-label={zapEstado === 'conectado' ? 'WhatsApp conectado' : 'WhatsApp desconectado'}>
+            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm5.2 14.2c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .2-3.3-.7-2.8-1.2-4.600-4-4.700-4.200-.1-.2-1.100-1.500-1.100-2.800s.7-2 1-2.300c.2-.3.500-.3.700-.3h.5c.2 0 .4 0 .6.500l.8 2c.1.200.1.400 0 .5l-.3.500-.4.400c-.1.200-.3.300-.1.600.2.300.8 1.300 1.700 2.100 1.100 1 2.100 1.300 2.400 1.500.3.100.5.100.6-.1l.9-1.100c.2-.3.400-.2.600-.1l1.900.9c.3.100.5.200.5.300.1.200.1.800-.1 1.400Z" /></svg>
+          </button>)}
         {usuario && ambas && !usuario.fabrica && <button type="button" className="menu-bt" title="Abrir a janela da Fábrica (este dispositivo está liberado para Faturamento e Fábrica)" onClick={() => alterna(true)}><span className="mi" aria-hidden="true">🏭</span>Fábrica</button>}
         {usuario && ambiente !== null && (
           <button type="button" className={`amb-selo ${ambiente === 1 ? 'prod' : ambiente === 2 ? 'hom' : 'unk'}`} title="Ambiente de emissão de NFe — clique para configurar" onClick={() => abrir('nfe')}>

@@ -2501,3 +2501,5 @@ button.lk-versao{background:none!important;border:0!important;box-shadow:none!im
 @media (max-width: 800px) { .pdv-corpo { grid-template-columns: 1fr; overflow: auto; } }
 
 .pdv-itens tr.pdv-sel td { background: #fff3d6; }
+
+.zap-st { padding: 0 8px; } .zap-st.on { color: #25d366; } .zap-st.off { color: #e53935; } .zap-st.off svg { animation: zapPisca 1.6s ease-in-out infinite; } @keyframes zapPisca { 50% { opacity: .45; } } @media (prefers-reduced-motion: reduce) { .zap-st.off svg { animation: none; } }
