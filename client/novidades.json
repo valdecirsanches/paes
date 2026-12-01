@@ -1,4 +1,5 @@
 [
+  {"fase": 424, "itens": ["NFC-e: corrigido o erro de CST 20 (redução de base do ICMS) — a nota agora envia base, alíquotas e valores de ICMS/PIS/COFINS como a NF-e."]},
   {"fase": 423, "itens": ["NFC-e: quando a API de emissão devolve erro 500, a mensagem passa a mostrar a resposta dela e a versão da API (NFC-e exige 1.2.0 ou mais)."]},
   {"fase": 422, "itens": ["NFC-e: corrigido o erro 'Unknown column pagamentos' ao emitir (a tabela é completada automaticamente)."]},
   {"fase": 421, "itens": ["NFC-e ▸ Configurar: o texto cinza do ID do CSC é só exemplo (ex.: 1), com ajuda explicando; campos do CSC não ficam mais cortados."]},

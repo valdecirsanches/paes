@@ -3,6 +3,7 @@ import { AppError, invalid } from '../errors.js';
 import { montaJsonNfe, ieLimpa } from './nfeJson.js';
 import { ncmDoTributo } from './ncm.js';
 import * as api from './nfeApi.js';
+import { impostos } from './geraFatura.js';
 
 /**
  * NFC-e (modelo 65) da Programação diária, modelada no app Facil (loja física): sai pela MESMA API de emissão da NF-e
@@ -128,6 +129,13 @@ export function normalizaPagamentos(lista, total, cfg) {
 }
 
 /** Corpo para a API: o mesmo da NF-e (montaJsonNfe) com os ajustes de NFC-e do Facil. */
+/** Base, alíquotas e valores de ICMS/PIS/COFINS do item (mesma fórmula da NF-e); sem isso o CST 20 (redução de base) é recusado pela API. */
+function impostosDoItem(i) {
+  const t = i.trib; if (!t) return {};
+  const x = impostos(Number(i.valor) || 0, t); const n = (v) => Number(v) || 0;
+  return { red_aliq: n(t.red_aliq) > 0 ? n(t.red_aliq) : n(t.red_b_c_icms), icms_base_calculo: r2(x.bIcms), icms_aliquota: n(t.aliq_icms), icms_valor: r2(x.icms),
+    valor_bc_pis_cofins: r2(x.bc), pis_aliquota: n(t.aliq_pis), pis_valor: r2(x.pis), cofins_aliquota: n(t.aliq_cofins), cofins_valor: r2(x.cofins) };
+}
 export function montaJsonNfce({ emi, cfg, numero, itens, cpf, nome, pagamentos, usuario, data, agora = new Date() }) {
   const homolog = cfg.ambiente !== 'producao';
   const amb = homolog ? 2 : 1;
@@ -135,7 +143,7 @@ export function montaJsonNfce({ emi, cfg, numero, itens, cpf, nome, pagamentos, 
     frete_tipo: '9', forma_pagamento: pagamentos[0]?.meio ?? '01', movimento_es: '1', texto_corpo: '' };
   const its = itens.map((i) => ({ produto_codigo: i.produto_codigo, produto_descricao: i.descricao, produto_ncm: i.ncm_final, un: 'UN', qtde: i.qtde, preco: r2(i.preco / i.cada),
     preco_total: i.valor, cfop_codigo: cfg.cfop, situacao_tributaria: i.trib?.sit_trib, cfop_cst_icms: i.trib?.sit_trib, cBenef: i.trib?.cBenef,
-    cst: i.trib?.cst, cClassTrib: i.trib?.cClassTrib, pIBS: i.trib?.pIBS, pCBS: i.trib?.pCBS }));
+    cst: i.trib?.cst, cClassTrib: i.trib?.cClassTrib, pIBS: i.trib?.pIBS, pCBS: i.trib?.pCBS, ...impostosDoItem(i) }));
   const j = montaJsonNfe(nfe, its, { ...emi, nfe_configuracoes_webservice_ambiente: amb }, { numero, agora });
   j.modelo = 65; j.indicadorPresenca = 1; j.destinoOperacao = 1; j.modalidadeFrete = 9; j.consumidorFinal = true;
   for (const k of ['valorFrete', 'transportadora', 'veiculo', 'quantidadeVolumes', 'especie', 'marca', 'pesoLiquido', 'pesoBruto', 'duplicatas']) delete j[k];

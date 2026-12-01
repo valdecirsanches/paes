@@ -1020,6 +1020,9 @@ O campo numérico da Diária/Programação fixa (Extra, Preço, Cada, Qtde…) p
 ## Fase 220 — Diária: abas na lateral esquerda, na vertical
 As abas **Programação diária / Programação fixa / Reclamações** saíram da linha acima da grade e ficam na **lateral esquerda, na vertical** (texto de baixo para cima, como no sistema antigo), ganhando uma linha inteira para a edição e a grade.
 
+## Fase 424 — NFC-e: envia base/alíquotas de ICMS, PIS e COFINS (CST 20)
+A API recusava o item com CST 20 ("baseCalculoIcms (0) deve ser menor que o valor do item"). A NFC-e agora calcula e envia redução de base, base e valor de ICMS/PIS/COFINS pela mesma fórmula da NF-e. Reiniciar a API.
+
 ## Fase 423 — NFC-e: erro 500 da API mostra a resposta e a versão
 Em HTTP 5xx a mensagem traz o corpo da resposta da API e a versão (/health; NFC-e exige 1.2.0+). O JSON enviado (CSC mascarado) fica gravado em tb_nfce.resposta para diagnóstico.
 

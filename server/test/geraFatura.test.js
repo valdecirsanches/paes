@@ -131,3 +131,15 @@ test('nfce: completa colunas que faltam em tb_nfce já existente', async () => {
     assert.ok(!alters.some((a) => a.includes('add column numero')));
   } finally { pool.query = orig; }
 });
+
+test('nfce: CST 20 envia percentual de redução e base do ICMS', async () => {
+  const { montaJsonNfce } = await import('../src/services/nfce.js');
+  const cfg = { ambiente: 'homologacao', serie: 1, cfop: '5102', natureza: 'V', csc_homologacao: 'A', id_csc_homologacao: '1' };
+  const emi = { cnpj: '11222333000181', razao: 'P', ie: '123456789', uf: 'SP', cidade: 'SAO PAULO', cep: '01001000', endereco: 'R', bairro: 'C', nfe_crt: '3' };
+  const trib = { sit_trib: '20', red_b_c_icms: 33.33, aliq_icms: 18, aliq_pis: 1.65, aliq_cofins: 7.6 };
+  const j = montaJsonNfce({ emi, cfg, numero: 1, cpf: '', nome: '', pagamentos: [{ meio: '01', valor: 169.79 }], usuario: 'X', data: '2026-12-01',
+    itens: [{ produto_codigo: '343.01', descricao: 'PAO FRANCES KG', ncm_final: '19052090', qtde: 235, preco: 0.72, cada: 1, valor: 169.79, trib }] });
+  const it = j.itens[0];
+  assert.equal(it.cstIcms, '20'); assert.equal(it.percentualReducaoBcIcms, 33.33);
+  assert.ok(it.baseCalculoIcms > 0 && it.baseCalculoIcms < 169.79); assert.equal(it.aliquotaIcms, 18);
+});
