@@ -3,6 +3,7 @@ import { api } from '../api.js';
 import { confirmar, entrada, mensagem } from './toast.jsx';
 import { imprimirDocumento, temDestino, cupomHtmlComoPng } from '../lib/impressora.js';
 import { montaCupomNfce } from '../lib/cupomNfce.js';
+import { juntaAbertura } from '../lib/aberturaWhatsapp.js';
 
 const moeda = (n) => Number(n || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const fmtDoc = (v) => { const d = String(v).replace(/\D/g, '').slice(0, 14); if (d.length <= 11) return d.replace(/(\d{3})(\d)/, '$1.$2').replace(/(\d{3})(\d)/, '$1.$2').replace(/(\d{3})(\d{1,2})$/, '$1-$2'); return d.replace(/^(\d{2})(\d)/, '$1.$2').replace(/^(\d{2})\.(\d{3})(\d)/, '$1.$2.$3').replace(/\.(\d{3})(\d)/, '.$1/$2').replace(/(\d{4})(\d)/, '$1-$2'); };
@@ -35,9 +36,9 @@ export const abreCupom = async (id) => {
 /** Envia o cupom da NFC-e por WhatsApp (imagem do cupom + resumo). `rota` = POST que recebe { numero, imagem }. */
 export async function enviaCupomWhatsapp(nfceId, rota, numeroInicial = '') {
   const n = await entrada('WhatsApp do cliente (DDD + número):', numeroInicial); if (n === null) return false;
-  let imagem;
-  try { imagem = await cupomHtmlComoPng(await montaCupomNfce(await api.get(`/nfce/${nfceId}/cupom`))); } catch (e) { mensagem('aviso', `Não consegui desenhar o cupom (${e.message}); vai só o resumo em texto.`); }
-  const r = await api.post(rota ?? `/nfce/${nfceId}/whatsapp`, { numero: n, imagem });
+  let imagem; let semAbertura = false;
+  try { ({ imagem, semAbertura } = await juntaAbertura(await cupomHtmlComoPng(await montaCupomNfce(await api.get(`/nfce/${nfceId}/cupom`))))); } catch (e) { mensagem('aviso', `Não consegui desenhar o cupom (${e.message}); vai só o resumo em texto.`); }
+  const r = await api.post(rota ?? `/nfce/${nfceId}/whatsapp`, { numero: n, imagem, semAbertura });
   mensagem('ok', r.cupom ? 'Cupom da NFC-e enviado por WhatsApp.' : 'Resumo enviado por WhatsApp (sem imagem do cupom).');
   return true;
 }

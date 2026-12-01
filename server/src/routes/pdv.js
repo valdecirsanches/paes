@@ -57,7 +57,7 @@ router.post('/vendas/:id/whatsapp', async (req, res) => {
   const numero = req.body?.numero; const c = await wa.getConfig();
   const cupom = venda.id_nfce ? await nf.cupomDados(venda.id_nfce).catch(() => null) : null;
   const m = /^data:image\/png;base64,([A-Za-z0-9+/=]+)$/.exec(String(req.body?.imagem ?? ''));
-  if (m) await wa.enviarImagem(numero, Buffer.from(m[1], 'base64'), `NFC-e-${cupom?.numero ?? venda.id}.png`, wa.textoRecibo({ venda, cupom, final: c.mensagem_final }));
+  if (m) await wa.enviarImagem(numero, Buffer.from(m[1], 'base64'), `NFC-e-${cupom?.numero ?? venda.id}.png`, wa.textoRecibo({ venda, cupom, final: c.mensagem_final }), { abertura: !req.body?.semAbertura });
   else await wa.enviarTexto(numero, wa.textoRecibo({ venda, cupom, final: c.mensagem_final }));
   audita(res, { efeito: `PDV: venda ${venda.id} enviada por WhatsApp${m ? ' com o cupom da NFC-e' : ''}` });
   res.json({ ok: true, cupom: !!m });

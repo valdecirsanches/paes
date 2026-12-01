@@ -159,16 +159,18 @@ test('Relatório de NFC-e: consulta por período, CSV, PDF e ZIP de XMLs válido
   assert.equal(crc32(Buffer.from('123456789')), 0xCBF43926);
 });
 
-test('WhatsApp: a imagem de abertura vai ANTES do texto; sem imagem só o texto; arquivos não repetem a abertura', async () => {
+test('WhatsApp: a imagem de abertura vai junto do texto (legenda) ou antes dele; sem imagem só o texto; arquivos não repetem a abertura', async () => {
   const w = await import('../src/services/whatsapp.js');
   const { pool } = await import('../src/db.js'); const orig = pool.query; const f = globalThis.fetch; const ch = []; let temImg = true;
   const cfg = { ativo: true, provedor: 'waha', url: 'http://wa:3000', apikey: 'k', sessao: 'Levpao' };
   pool.query = async (s) => { const t = String(s); if (/from tb_config_app/.test(t)) return [[{ valor: JSON.stringify(cfg) }]]; if (/from tb_whatsapp_imagem/.test(t)) return [[temImg ? { nome: 'logo.png', tipo: 'image/png', dados: Buffer.from('PNG'), bytes: 3 } : undefined]]; return [[]]; };
   globalThis.fetch = async (u) => { ch.push(u.replace('http://wa:3000', '')); return { status: 201, text: async () => '{}' }; };
   try {
-    await w.enviarTexto('11912345678', 'oi'); assert.deepEqual(ch, ['/api/sendImage', '/api/sendText']);
+    await w.enviarTexto('11912345678', 'oi'); assert.deepEqual(ch, ['/api/sendImage']); // imagem + texto grudado (legenda): 1 mensagem
+    ch.length = 0; await w.enviarTexto('11912345678', 'x'.repeat(1200)); assert.deepEqual(ch, ['/api/sendImage', '/api/sendText']); // texto longo demais para legenda
     ch.length = 0; await w.enviarArquivo('11912345678', Buffer.from('x'), 'a.pdf', 'application/pdf', 'c'); assert.deepEqual(ch, ['/api/sendFile']);
     ch.length = 0; await w.enviarImagem('11912345678', Buffer.from('png'), 'c.png', 'leg'); assert.deepEqual(ch, ['/api/sendImage', '/api/sendImage']);
+    ch.length = 0; await w.enviarImagem('11912345678', Buffer.from('png'), 'c.png', 'leg', { abertura: false }); assert.deepEqual(ch, ['/api/sendImage']);
     ch.length = 0; temImg = false; await w.enviarTexto('11912345678', 'oi'); assert.deepEqual(ch, ['/api/sendText']);
     await assert.rejects(w.gravaImagem(Buffer.from('nao e imagem'), 'x.png', 'image/png'), /não parece/);
     await assert.rejects(w.gravaImagem(Buffer.from([1, 2, 3]), 'x.gif', 'image/gif'), /PNG ou JPEG/);

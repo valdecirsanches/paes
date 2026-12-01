@@ -33,16 +33,20 @@ export async function gravaImagem(buffer, nome, tipo) {
 }
 export async function removeImagem() { await lerImagem(); await pool.query('delete from tb_whatsapp_imagem where id = 1'); }
 
-/** Envia a imagem de abertura (se houver). Falha nela não impede a mensagem principal. */
-async function enviaAbertura(c, n) {
+/**
+ * Envia a imagem de abertura (se houver). Com `legenda` (até 1000 caracteres) ela leva o texto GRUDADO, numa mensagem só.
+ * Devolve true quando a legenda já foi enviada junto. Falha na imagem não impede a mensagem principal.
+ */
+async function enviaAbertura(c, n, legenda = '') {
   try {
-    const img = await lerImagem(true); if (!img) return;
-    const data = Buffer.from(img.dados).toString('base64');
+    const img = await lerImagem(true); if (!img) return false;
+    const data = Buffer.from(img.dados).toString('base64'); const cap = legenda && legenda.length <= 1000 ? legenda : undefined;
     const r = c.provedor === 'waha'
-      ? await chama(c, 'POST', '/api/sendImage', { session: c.sessao, chatId: `${n}@c.us`, file: { mimetype: img.tipo, filename: img.nome, data } })
-      : await chama(c, 'POST', `/message/sendMedia/${encodeURIComponent(c.sessao)}`, { number: n, mediatype: 'image', mimetype: img.tipo, fileName: img.nome, media: data });
-    if (r.status >= 400) console.warn(`[WhatsApp] imagem de abertura recusada (HTTP ${r.status}): ${motivo(r)}`);
-  } catch (e) { console.warn(`[WhatsApp] imagem de abertura não enviada: ${e.message}`); }
+      ? await chama(c, 'POST', '/api/sendImage', { session: c.sessao, chatId: `${n}@c.us`, file: { mimetype: img.tipo, filename: img.nome, data }, caption: cap })
+      : await chama(c, 'POST', `/message/sendMedia/${encodeURIComponent(c.sessao)}`, { number: n, mediatype: 'image', mimetype: img.tipo, fileName: img.nome, media: data, caption: cap });
+    if (r.status >= 400) { console.warn(`[WhatsApp] imagem de abertura recusada (HTTP ${r.status}): ${motivo(r)}`); return false; }
+    return Boolean(cap);
+  } catch (e) { console.warn(`[WhatsApp] imagem de abertura não enviada: ${e.message}`); return false; }
 }
 export async function salvaConfig(b) {
   const atual = await getConfig();
@@ -167,7 +171,7 @@ export async function trocarNumero() {
 
 export async function enviarTexto(numero, texto, { abertura = true } = {}) {
   const c = await exige(); const n = normalizaNumero(numero);
-  if (abertura) await enviaAbertura(c, n);
+  if (abertura && await enviaAbertura(c, n, texto)) return { ok: true, numero: n, junto: true }; // imagem + texto numa mensagem só
   const r = c.provedor === 'waha' ? await chama(c, 'POST', '/api/sendText', { session: c.sessao, chatId: `${n}@c.us`, text: texto })
     : await chama(c, 'POST', `/message/sendText/${encodeURIComponent(c.sessao)}`, { number: n, text: texto });
   if (r.status >= 400) throw new AppError(502, `O WhatsApp recusou a mensagem (HTTP ${r.status}): ${motivo(r)}`);

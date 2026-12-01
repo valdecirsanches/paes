@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../api.js';
 import { confirmar, entrada, mensagem } from '../components/toast.jsx';
 import { cupomHtmlComoPng } from '../lib/impressora.js';
+import { juntaAbertura } from '../lib/aberturaWhatsapp.js';
 import { montaCupomNfce } from '../lib/cupomNfce.js';
 import { imprimeCupom, abreCupom } from '../components/NfceDialog.jsx';
 
@@ -111,8 +112,8 @@ export default function CupomFiscal({ ativa = true }) {
   const zap = async (id, nfceId) => {
     const n = await entrada('WhatsApp do cliente (DDD + número):'); if (n === null) return;
     setOcupado(true); try {
-      let imagem; if (nfceId) { try { imagem = await cupomHtmlComoPng(await montaCupomNfce(await api.get(`/nfce/${nfceId}/cupom`))); } catch (e) { mensagem('aviso', `Não consegui desenhar o cupom (${e.message}); vai só o recibo em texto.`); } }
-      const r = await api.post(`/pdv/vendas/${id}/whatsapp`, { numero: n, imagem }); mensagem('ok', r.cupom ? 'Cupom da NFC-e enviado por WhatsApp.' : 'Recibo enviado por WhatsApp (sem imagem do cupom).'); } catch (e) { mensagem('erro', e.message); } finally { setOcupado(false); }
+      let imagem; let semAbertura = false; if (nfceId) { try { ({ imagem, semAbertura } = await juntaAbertura(await cupomHtmlComoPng(await montaCupomNfce(await api.get(`/nfce/${nfceId}/cupom`))))); } catch (e) { mensagem('aviso', `Não consegui desenhar o cupom (${e.message}); vai só o recibo em texto.`); } }
+      const r = await api.post(`/pdv/vendas/${id}/whatsapp`, { numero: n, imagem, semAbertura }); mensagem('ok', r.cupom ? 'Cupom da NFC-e enviado por WhatsApp.' : 'Recibo enviado por WhatsApp (sem imagem do cupom).'); } catch (e) { mensagem('erro', e.message); } finally { setOcupado(false); }
   };
   const reemite = async (id) => { setOcupado(true); try { const r = await api.post(`/pdv/vendas/${id}/emitir`, {}); if (r.status === 'SEM_NFCE') mensagem('erro', `NFC-e não saiu: ${r.erro}`); else { mensagem('ok', 'NFC-e autorizada.'); if (feita?.id === id) setFeita((f) => ({ ...f, ...r })); } carregaCaixa(); if (vendas) abreVendas(); } catch (e) { mensagem('erro', e.message); } finally { setOcupado(false); } };
   const abreVendas = () => api.get(`/pdv/vendas?de=${hoje()}&ate=${hoje()}`).then(async (v) => setVendas({ lista: v, rel: await api.get(`/pdv/relatorio?de=${hoje()}&ate=${hoje()}`) })).catch((e) => mensagem('erro', e.message));

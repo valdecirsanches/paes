@@ -1020,6 +1020,9 @@ O campo numérico da Diária/Programação fixa (Extra, Preço, Cada, Qtde…) p
 ## Fase 220 — Diária: abas na lateral esquerda, na vertical
 As abas **Programação diária / Programação fixa / Reclamações** saíram da linha acima da grade e ficam na **lateral esquerda, na vertical** (texto de baixo para cima, como no sistema antigo), ganhando uma linha inteira para a edição e a grade.
 
+## Fase 453 — WhatsApp com menos mensagens
+`enviaAbertura(c, n, legenda)`: imagem + texto (≤ 1000 caracteres) numa mensagem só; texto maior vai em duas. Cupom da NFC-e: o navegador cola a abertura no topo do PNG do cupom (`lib/aberturaWhatsapp.js`) e manda `semAbertura:true`, então vai 1 imagem com a legenda. NFe passa de 4 para 3 mensagens (imagem+texto, DANFE, XML).
+
 ## Fase 452 — imagem de abertura do WhatsApp; número por unidade; calendários recolhidos
 `tb_whatsapp_imagem` (id 1, mediumblob) + `GET/PUT/DELETE /api/whatsapp/imagem` (PUT/DELETE só admin; PNG/JPEG conferidos pelos bytes iniciais, ≤ 3 MB). `enviarTexto` e `enviarImagem` mandam a imagem ANTES (`abertura:false` desliga); arquivos (DANFE/XML) não repetem; falha na imagem não impede a mensagem. NFe: `numeroSugerido` — com unidade na nota: `tb_unidades.whatsapp` → telefone da unidade → fone do cliente (cadastrado); sem unidade: `tb_clientes.whatsapp` → fone; o número digitado é lembrado só na unidade (ou no cliente, se a nota não tem unidade). Valores lembrados no cliente pela fase 451 só aparecem em notas SEM unidade.
 
