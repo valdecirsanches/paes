@@ -136,6 +136,16 @@ export async function enviarPdf(numero, buffer, nomeArquivo, legenda) {
   return { ok: true, numero: n };
 }
 
+/** Imagem PNG (ex.: o cupom da NFC-e desenhado no navegador). */
+export async function enviarImagem(numero, buffer, nomeArquivo, legenda) {
+  const c = await exige(); const n = normalizaNumero(numero); const data = buffer.toString('base64');
+  const r = c.provedor === 'waha'
+    ? await chama(c, 'POST', '/api/sendImage', { session: c.sessao, chatId: `${n}@c.us`, file: { mimetype: 'image/png', filename: nomeArquivo, data }, caption: legenda })
+    : await chama(c, 'POST', `/message/sendMedia/${encodeURIComponent(c.sessao)}`, { number: n, mediatype: 'image', mimetype: 'image/png', fileName: nomeArquivo, caption: legenda, media: data });
+  if (r.status >= 400) throw new AppError(502, `O WhatsApp recusou a imagem (HTTP ${r.status}): ${motivo(r)}`);
+  return { ok: true, numero: n };
+}
+
 const moeda = (v) => `R$ ${Number(v || 0).toFixed(2).replace('.', ',')}`;
 /** Texto do recibo da venda (usa os dados da NFC-e autorizada quando houver; senão, os itens da venda). */
 export function textoRecibo({ venda, cupom, final }) {

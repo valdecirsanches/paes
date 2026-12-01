@@ -1,4 +1,5 @@
 [
+  {"fase": 443, "itens": ["WhatsApp no PDV: agora envia o CUPOM DA NFC-e (imagem igual ao cupom impresso, com QR Code) e não mais o DANFE A4 da NF-e."]},
   {"fase": 442, "itens": ["Ícone do WhatsApp no topo: verde = conectado, vermelho = desconectado; clique abre a Configuração WhatsApp."]},
   {"fase": 441, "itens": ["Configuração WhatsApp: ↻ Reiniciar sessão e 📱 Trocar número (desconecta o atual e mostra novo QR Code)."]},
   {"fase": 440, "itens": ["Novo: Outros ▸ Configuração WhatsApp (WAHA ou Evolution API, sessão padrão “Levpao”, QR Code, status e teste) e, no Cupom Fiscal (PDV), o botão 📲 WhatsApp que envia o recibo e o cupom em PDF ao cliente."]},

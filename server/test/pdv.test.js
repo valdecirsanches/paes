@@ -86,3 +86,17 @@ test('WhatsApp: reiniciar e trocar número chamam as rotas de cada provedor', as
     ch.length = 0; await w.trocarNumero(); assert.equal(ch[0], 'DELETE /instance/logout/Levpao');
   } finally { pool.query = orig; globalThis.fetch = f; }
 });
+
+test('WhatsApp: cupom da NFC-e vai como imagem (WAHA sendImage; Evolution sendMedia image)', async () => {
+  const w = await import('../src/services/whatsapp.js');
+  const { pool } = await import('../src/db.js'); const orig = pool.query; const f = globalThis.fetch; const ch = [];
+  let cfg = { ativo: true, provedor: 'waha', url: 'http://wa:3000', apikey: 'k', sessao: 'Levpao' };
+  pool.query = async (s) => (/from tb_config_app/.test(String(s)) ? [[{ valor: JSON.stringify(cfg) }]] : [[]]);
+  globalThis.fetch = async (u, o) => { ch.push([u, JSON.parse(o.body)]); return { status: 201, text: async () => '{}' }; };
+  try {
+    await w.enviarImagem('11912345678', Buffer.from('png'), 'c.png', 'legenda');
+    assert.equal(ch[0][0], 'http://wa:3000/api/sendImage'); assert.equal(ch[0][1].file.mimetype, 'image/png'); assert.equal(ch[0][1].caption, 'legenda');
+    cfg = { ...cfg, provedor: 'evolution' }; await w.enviarImagem('11912345678', Buffer.from('png'), 'c.png', 'l');
+    assert.equal(ch[1][1].mediatype, 'image');
+  } finally { pool.query = orig; globalThis.fetch = f; }
+});

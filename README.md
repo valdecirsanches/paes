@@ -1020,6 +1020,9 @@ O campo numérico da Diária/Programação fixa (Extra, Preço, Cada, Qtde…) p
 ## Fase 220 — Diária: abas na lateral esquerda, na vertical
 As abas **Programação diária / Programação fixa / Reclamações** saíram da linha acima da grade e ficam na **lateral esquerda, na vertical** (texto de baixo para cima, como no sistema antigo), ganhando uma linha inteira para a edição e a grade.
 
+## Fase 443 — WhatsApp envia o cupom da NFC-e
+O navegador desenha o cupom térmico (mesmo HTML da impressão) em PNG e manda em `POST /api/pdv/vendas/:id/whatsapp {numero, imagem}`; o servidor envia com `enviarImagem` (WAHA `/api/sendImage`, Evolution `sendMedia` image). Sem imagem, vai só o texto. O DANFE A4 não é mais enviado.
+
 ## Fase 442 — Ícone de status do WhatsApp no topo
 `GET /api/whatsapp/estado` (nunca falha) consultado a cada 30 s; aparece só com o WhatsApp ativo na configuração.
 

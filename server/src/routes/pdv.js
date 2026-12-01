@@ -49,16 +49,16 @@ router.post('/vendas/:id/cancelar', async (req, res) => {
   audita(res, { efeito: `PDV: venda ${r.id} CANCELADA` });
   res.json(r);
 });
+// Envia o recibo em texto e o CUPOM DA NFC-e como imagem (desenhada pelo navegador, igual ao cupom impresso). O DANFE A4 da NF-e não é enviado.
 router.post('/vendas/:id/whatsapp', async (req, res) => {
   const venda = await p.detalheVenda(Number(req.params.id));
   const numero = req.body?.numero; const c = await wa.getConfig();
-  let cupom = null; let pdf = null;
-  if (venda.id_nfce) { cupom = await nf.cupomDados(venda.id_nfce).catch(() => null); pdf = await nf.cupomPdf(venda.id_nfce).catch(() => null); }
-  await wa.enviarTexto(numero, wa.textoRecibo({ venda, cupom, final: c.mensagem_final }));
-  let anexo = false;
-  if (pdf) { try { await wa.enviarPdf(numero, pdf, `NFC-e-${cupom?.numero ?? venda.id}.pdf`, 'Cupom fiscal (NFC-e)'); anexo = true; } catch { /* o texto já foi */ } }
-  audita(res, { efeito: `PDV: venda ${venda.id} enviada por WhatsApp${anexo ? ' com PDF' : ''}` });
-  res.json({ ok: true, pdf: anexo });
+  const cupom = venda.id_nfce ? await nf.cupomDados(venda.id_nfce).catch(() => null) : null;
+  const m = /^data:image\/png;base64,([A-Za-z0-9+/=]+)$/.exec(String(req.body?.imagem ?? ''));
+  if (m) await wa.enviarImagem(numero, Buffer.from(m[1], 'base64'), `NFC-e-${cupom?.numero ?? venda.id}.png`, wa.textoRecibo({ venda, cupom, final: c.mensagem_final }));
+  else await wa.enviarTexto(numero, wa.textoRecibo({ venda, cupom, final: c.mensagem_final }));
+  audita(res, { efeito: `PDV: venda ${venda.id} enviada por WhatsApp${m ? ' com o cupom da NFC-e' : ''}` });
+  res.json({ ok: true, cupom: !!m });
 });
 router.get('/relatorio', async (req, res) => res.json(await p.relatorio(req.query)));
 export default router;

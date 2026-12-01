@@ -106,6 +106,12 @@ export async function htmlParaCanvas(corpo, css, larguraMm, alturaMm, dpi = 203)
   }
   return out;
 }
+/** Cupom HTML (corpo + css, ex.: NFC-e 80 mm) como imagem PNG (data URL), para enviar por WhatsApp. */
+export async function cupomHtmlComoPng(doc, larguraMm = 80, dpi = 250) {
+  const am = alturaHtmlMm(doc.corpo, doc.css, larguraMm);
+  const [c] = await htmlParaCanvas(doc.corpo, doc.css, larguraMm, am, dpi);
+  return c.toDataURL('image/png');
+}
 const pngB64 = (c) => c.toDataURL('image/png').split(',')[1];
 
 /** Cupom de texto (comanda/demonstrativo) desenhado como UMA imagem contínua, para destinos que não são ESC/POS (ex.: driver do Windows). */
