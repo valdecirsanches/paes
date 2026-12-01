@@ -1,4 +1,5 @@
 [
+  {"fase": 422, "itens": ["NFC-e: corrigido o erro 'Unknown column pagamentos' ao emitir (a tabela é completada automaticamente)."]},
   {"fase": 421, "itens": ["NFC-e ▸ Configurar: o texto cinza do ID do CSC é só exemplo (ex.: 1), com ajuda explicando; campos do CSC não ficam mais cortados."]},
   {"fase": 420, "itens": ["NFC-e ▸ Configurar: mostra o ID do CSC que está SALVO ao lado do campo e avisa quando há alterações não salvas (o aviso 'Falta configurar' só some depois de clicar em Salvar)."]},
   {"fase": 419, "itens": ["NFC-e (Programação diária) refeita copiando o app Facil: sai pela mesma API da NF-e (modelo 65, mesmo endpoint e certificado), configuração por ambiente (série, próximo nº, CSC e ID do CSC de homologação/produção, natureza, CFOP), obrigações fiscais (CPF a partir de R$, maquininhas, dados do cartão), caixa/cupom, e emissão com vários pagamentos (credenciadora/bandeira/autorização). Teste primeiro em HOMOLOGAÇÃO."]},

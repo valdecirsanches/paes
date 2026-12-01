@@ -113,3 +113,21 @@ test('nfce: documento, pagamentos e JSON da NFC-e', async () => {
   assert.equal(j.configuracao.ambiente, 2); assert.equal(j.configuracao.csc, 'ABC'); assert.equal(j.idCsc, '000001');
   assert.match(j.itens[0].descricao, /HOMOLOGACAO/); assert.match(j.informacoesComplementares, /Volte sempre/);
 });
+
+test('nfce: completa colunas que faltam em tb_nfce já existente', async () => {
+  const { pool } = await import('../src/db.js');
+  const orig = pool.query; const alters = [];
+  pool.query = async (sql) => {
+    const q = String(sql);
+    if (q.startsWith('show columns')) return [[{ Field: 'id' }, { Field: 'id_status' }, { Field: 'numero' }]];
+    if (q.startsWith('alter table')) { alters.push(q); return [{}]; }
+    if (q.includes('select valor from tb_config_app')) return [[]];
+    return [[], []];
+  };
+  try {
+    const m = await import('../src/services/nfce.js');
+    await m.getConfig();
+    assert.ok(alters.some((a) => a.includes('add column pagamentos')));
+    assert.ok(!alters.some((a) => a.includes('add column numero')));
+  } finally { pool.query = orig; }
+});

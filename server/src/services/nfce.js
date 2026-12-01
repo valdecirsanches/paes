@@ -30,6 +30,11 @@ const garante = () => (pronta ??= (async () => {
     id int auto_increment primary key, id_status int null, id_unidade int null, data date null, numero int null, serie int null, ambiente varchar(12) null,
     status varchar(20) null, chave varchar(60) null, protocolo varchar(40) null, documento_id varchar(60) null, cpf varchar(14) null,
     total decimal(12,2) null, itens text null, pagamentos text null, resposta text null, erro text null, usuario varchar(60) null, criado_em datetime null, key (id_status)) engine=InnoDB`);
+  // Tabela criada por fase anterior pode não ter todas as colunas: completa as que faltam.
+  const COLS = { id_status: 'int null', id_unidade: 'int null', data: 'date null', numero: 'int null', serie: 'int null', ambiente: 'varchar(12) null', status: 'varchar(20) null', chave: 'varchar(60) null', protocolo: 'varchar(40) null', documento_id: 'varchar(60) null', cpf: 'varchar(14) null', total: 'decimal(12,2) null', itens: 'text null', pagamentos: 'text null', resposta: 'text null', erro: 'text null', usuario: 'varchar(60) null', criado_em: 'datetime null' };
+  const [ex] = await pool.query('show columns from tb_nfce');
+  const tem = new Set(ex.map((c) => String(c.Field).toLowerCase()));
+  for (const [c, t] of Object.entries(COLS)) if (!tem.has(c)) await pool.query(`alter table tb_nfce add column ${c} ${t}`);
 })().catch((e) => { pronta = null; throw e; }));
 
 export async function getConfig() {

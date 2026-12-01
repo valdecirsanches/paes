@@ -1020,6 +1020,9 @@ O campo numérico da Diária/Programação fixa (Extra, Preço, Cada, Qtde…) p
 ## Fase 220 — Diária: abas na lateral esquerda, na vertical
 As abas **Programação diária / Programação fixa / Reclamações** saíram da linha acima da grade e ficam na **lateral esquerda, na vertical** (texto de baixo para cima, como no sistema antigo), ganhando uma linha inteira para a edição e a grade.
 
+## Fase 422 — NFC-e: corrige "Unknown column 'pagamentos'"
+A tabela tb_nfce criada por fase anterior não tinha todas as colunas; agora o servidor completa as que faltam (ALTER TABLE) ao iniciar a NFC-e. Reiniciar a API.
+
 ## Fase 421 — NFC-e: campo ID do CSC deixa claro que o cinza é exemplo
 Placeholder passou a "ex.: 1" (antes "000001" parecia valor salvo), texto de ajuda explica o ID, e os campos do CSC não estouram mais a largura da janela.
 
