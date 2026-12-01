@@ -151,12 +151,12 @@ export default function NfceDialog({ status, onFechar, onAviso, abrirConfig = fa
               </div>
               <div style={{ background: '#f3efe8', borderRadius: 8, padding: 10, display: 'grid', gap: 8 }}>
                 <b style={{ fontSize: 13 }}>CSC — Código de Segurança do Contribuinte</b>
-                <small style={S.nota}>Gerado no site da SEFAZ do seu estado (um para homologação e outro para produção). Usado no QR Code da NFC-e. O valor fica só no servidor.</small>
-                <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) 120px', gap: 8 }}>
+                <small style={S.nota}>Gerado no site da SEFAZ do seu estado (um para homologação e outro para produção). Usado no QR Code da NFC-e. O valor fica só no servidor. O <b>ID do CSC</b> é o número (ex.: 1) que a SEFAZ mostra junto do código — o cinza no campo é só exemplo, digite o seu e clique em Salvar.</small>
+                <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) minmax(0,120px)', gap: 8 }} className="nfce-csc">
                   <label style={S.campo}>CSC de homologação{cfg.tem_csc_homologacao && <small style={S.nota}>já cadastrado — preencha só para trocar</small>}<input type="password" autoComplete="new-password" value={cscs.h} onChange={(e) => setCscs((c) => ({ ...c, h: e.target.value }))} placeholder={cfg.tem_csc_homologacao ? '••••••••' : ''} /></label>
-                  <label style={S.campo}>ID do CSC<small style={{ ...S.nota, color: cfg.id_csc_homologacao ? '#2f6b1f' : '#a2531b' }}>{cfg.id_csc_homologacao ? `salvo: ${cfg.id_csc_homologacao}` : 'nada salvo ainda'}</small>{inp('id_csc_homologacao', { inputMode: 'numeric', placeholder: '000001', maxLength: 6 })}</label>
+                  <label style={S.campo}>ID do CSC<small style={{ ...S.nota, color: cfg.id_csc_homologacao ? '#2f6b1f' : '#a2531b' }}>{cfg.id_csc_homologacao ? `salvo: ${cfg.id_csc_homologacao}` : 'nada salvo ainda'}</small>{inp('id_csc_homologacao', { inputMode: 'numeric', placeholder: 'ex.: 1', maxLength: 6 })}</label>
                   <label style={S.campo}>CSC de produção{cfg.tem_csc_producao && <small style={S.nota}>já cadastrado — preencha só para trocar</small>}<input type="password" autoComplete="new-password" value={cscs.p} onChange={(e) => setCscs((c) => ({ ...c, p: e.target.value }))} placeholder={cfg.tem_csc_producao ? '••••••••' : ''} /></label>
-                  <label style={S.campo}>ID do CSC<small style={{ ...S.nota, color: cfg.id_csc_producao ? '#2f6b1f' : '#a2531b' }}>{cfg.id_csc_producao ? `salvo: ${cfg.id_csc_producao}` : 'nada salvo ainda'}</small>{inp('id_csc_producao', { inputMode: 'numeric', placeholder: '000001', maxLength: 6 })}</label>
+                  <label style={S.campo}>ID do CSC<small style={{ ...S.nota, color: cfg.id_csc_producao ? '#2f6b1f' : '#a2531b' }}>{cfg.id_csc_producao ? `salvo: ${cfg.id_csc_producao}` : 'nada salvo ainda'}</small>{inp('id_csc_producao', { inputMode: 'numeric', placeholder: 'ex.: 1', maxLength: 6 })}</label>
                 </div>
               </div>
               <div style={S.linha}>

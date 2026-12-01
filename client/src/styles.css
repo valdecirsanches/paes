@@ -2421,3 +2421,8 @@ button.lk-versao{background:none!important;border:0!important;box-shadow:none!im
 .dr2-lado>.dr2-card.dr2-cab:not(.dr2-lista){flex:1 1 300px;width:auto;max-width:none;min-width:260px}
 .dr2-dia .dr2-mais{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .dr2-dia .dr2-mais .dr2-b{white-space:nowrap}
+
+/* NFC-e: campos do CSC não podem estourar a janela */
+.nfce-csc input{width:100%;min-width:0;box-sizing:border-box}
+.nfce-csc label{min-width:0}
+.nfce-csc input::placeholder{color:#b5a98f;font-style:italic}
