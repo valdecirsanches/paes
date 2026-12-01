@@ -23,7 +23,8 @@ export default function ConfigWhatsapp() {
   const set = (k, v) => setF((x) => ({ ...x, [k]: v }));
   const exec = async (fn, ok) => { setOcupado(true); try { const r = await fn(); if (ok) mensagem('ok', ok); return r; } catch (e) { erro(e); return null; } finally { setOcupado(false); } };
   const salva = () => exec(async () => { const r = await api.put('/whatsapp/config', f); setC(r); set('apikey', ''); }, 'Configuração do WhatsApp salva.');
-  const cria = async () => { await salva(); await exec(async () => { recebe(await api.post('/whatsapp/sessao', {})); }, null); };
+  const sujo = c && (f.ativo !== c.ativo || f.provedor !== c.provedor || (f.url ?? '') !== (c.url ?? '') || (f.sessao ?? '') !== (c.sessao ?? '') || (f.mensagem_final ?? '') !== (c.mensagem_final ?? '') || f.apikey);
+  const cria = async () => { if (sujo) await salva(); await exec(async () => { recebe(await api.post('/whatsapp/sessao', {})); }, null); };
   const teste = async () => { const n = await entrada('Número para o teste (DDD + número):'); if (n === null) return; exec(() => api.post('/whatsapp/teste', { numero: n }), 'Mensagem de teste enviada.'); };
   const reinicia = () => exec(async () => { recebe(await api.post('/whatsapp/reiniciar', {})); }, 'Sessão reiniciada.');
   const troca = async () => { if (!(await confirmar('Trocar o número? O WhatsApp atual será desconectado e aparecerá um novo QR Code para ler com o outro celular.'))) return; exec(async () => { recebe(await api.post('/whatsapp/trocar-numero', {})); }, 'Número desconectado — leia o novo QR Code.'); };
@@ -34,7 +35,7 @@ export default function ConfigWhatsapp() {
   return (
     <div style={{ padding: 14, display: 'grid', gap: 12, maxWidth: 720, overflow: 'auto', height: '100%', boxSizing: 'border-box' }}>
       <h2 style={{ margin: 0 }}>💬 Configuração do WhatsApp</h2>
-      <p style={{ margin: 0, fontSize: 13, opacity: .8 }}>Usa o seu servidor <b>WAHA</b> ou <b>Evolution API</b>. A sessão padrão se chama <b>Levpao</b>. No PDV, “📲 WhatsApp” envia o recibo e o cupom em PDF ao cliente.</p>
+      <p style={{ margin: 0, fontSize: 13, opacity: .8 }}>Qualquer usuário pode conectar, reiniciar e trocar o número (QR Code); só o administrador altera servidor, chave e nome da sessão. Usa o servidor <b>WAHA</b> ou <b>Evolution API</b>. A sessão padrão se chama <b>Levpao</b>. No PDV, “📲 WhatsApp” envia o recibo e o cupom em PDF ao cliente.</p>
       <label style={{ display: 'flex', gap: 8, alignItems: 'center' }}><input type="checkbox" checked={!!f.ativo} onChange={(e) => set('ativo', e.target.checked)} /> Enviar pelo WhatsApp (ativo)</label>
       <div style={{ display: 'grid', gap: 10, gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))' }}>
         <label style={L}>Servidor<select value={f.provedor} onChange={(e) => set('provedor', e.target.value)}><option value="waha">WAHA</option><option value="evolution">Evolution API</option></select></label>
