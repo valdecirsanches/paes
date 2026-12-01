@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { confirmar } from './toast.jsx';
 import { api } from '../api.js';
 
 /** Itinerário (Faturamento) ▸ 🔑 Senha da Fábrica: define a senha que a Fábrica digita para abrir o Itinerário. O 👁 mostra a senha atual e o que foi digitado, para conferir. */
@@ -26,7 +27,7 @@ export default function SenhaFabricaDialog({ onFechar, onAviso }) {
     try { await api.put('/itinerario/acesso', { senha }); onAviso?.('Senha da Fábrica gravada.'); onFechar(); } catch (e) { setErro(e.message); } finally { setGravando(false); }
   };
   const remove = async () => {
-    if (!window.confirm('Remover a senha? Sem senha, a Fábrica NÃO consegue abrir o Itinerário.')) return;
+    if (!(await confirmar('Remover a senha? Sem senha, a Fábrica NÃO consegue abrir o Itinerário.'))) return;
     try { await api.del('/itinerario/acesso'); onAviso?.('Senha da Fábrica removida.'); onFechar(); } catch (e) { setErro(e.message); }
   };
   const campo = (rot, v, set, enter) => (

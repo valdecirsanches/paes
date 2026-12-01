@@ -15,7 +15,10 @@ router.put('/config', async (req, res) => {
   audita(res, { efeito: 'Configuração da NFC-e alterada' });
   res.json({ config: n.publica(c), pendencias: await n.pendencias(c) });
 });
-router.get('/status/:id/itens', async (req, res) => res.json({ itens: await n.itensDaDiaria(Number(req.params.id)), notas: await n.listaNfce(Number(req.params.id)) }));
+router.get('/status/:id/itens', async (req, res) => {
+  const id = Number(req.params.id); const emit = await n.itensEmitidos(id);
+  res.json({ itens: (await n.itensDaDiaria(id)).map((i) => ({ ...i, emitida: emit.get(i.id) ?? null })), notas: await n.listaNfce(id) });
+});
 router.post('/status/:id/emitir', async (req, res) => {
   const ids = Array.isArray(req.body?.ids) ? req.body.ids.map(Number).filter(Boolean) : [];
   const r = await n.emitirNfce({ idStatus: Number(req.params.id), ids, cpf: req.body?.cpf, nome: req.body?.nome, pagamentos: req.body?.pagamentos, usuario: req.user?.usuario });

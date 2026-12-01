@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../api.js';
 import { DOCS, AGENTE, destinosAgente, gravarMapa, lerMapa, statusAgente, testarDestino, testeLetrasCupom } from '../lib/impressora.js';
-import { mensagem } from '../components/toast.jsx';
+import { mensagem, confirmar } from '../components/toast.jsx';
 import EditorEtiqueta from '../components/EditorEtiqueta.jsx';
 import { temAjuste } from '../lib/ajustes.js';
 
@@ -46,13 +46,13 @@ function PonteServidor({ onMudou }) {
   useEffect(() => { carrega(); const t = setInterval(carrega, 5000); return () => clearInterval(t); }, [carrega]);
   const copiar = async () => { try { await navigator.clipboard.writeText(cfg.token); setRes({ ok: true, m: 'Token copiado.' }); } catch { setRes({ ok: false, m: 'Não consegui copiar; selecione o token e copie manualmente.' }); } };
   const reiniciar = async () => {
-    if (!window.confirm('Reiniciar o agente de impressão do computador das impressoras? Ele fica indisponível por alguns segundos e reconecta sozinho.')) return;
+    if (!(await confirmar('Reiniciar o agente de impressão do computador das impressoras? Ele fica indisponível por alguns segundos e reconecta sozinho.'))) return;
     setOcupado(true);
     try { await api.post('/impressao/reiniciar', {}); setRes({ ok: true, m: 'Reinício enviado. O agente volta em alguns segundos (o selo acima muda para "Conectado").' }); setTimeout(() => onMudou?.(), 6000); } catch (e) { setRes({ ok: false, m: `Não consegui reiniciar: ${e.message}. Se o agente é anterior à v1.3.0, rode o instalador de novo uma vez no computador das impressoras.` }); }
     setOcupado(false);
   };
   const novo = async () => {
-    if (!window.confirm('Gerar um novo token desliga o agente atual até ele receber o novo (rode o instalador de novo ou cole o token na página do agente). Continuar?')) return;
+    if (!(await confirmar('Gerar um novo token desliga o agente atual até ele receber o novo (rode o instalador de novo ou cole o token na página do agente). Continuar?'))) return;
     setOcupado(true);
     try { setCfg(await api.post('/impressao/config/novo-token', {})); setRes({ ok: true, m: 'Novo token gerado. Atualize o agente (rode o instalador de novo).' }); onMudou?.(); } catch (e) { setRes({ ok: false, m: e.message }); } finally { setOcupado(false); }
   };

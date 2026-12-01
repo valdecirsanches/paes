@@ -184,3 +184,24 @@ test('nfce: cupomPdf só para nota autorizada e usa o documento da API', async (
     try { const b = await m.cupomPdf(1); assert.match(url, /\/api\/nfe\/doc-1\/danfe\.pdf/); assert.equal(b.toString(), '%PDF-1.4'); } finally { globalThis.fetch = origFetch; }
   } finally { pool.query = orig; }
 });
+
+test('nfce: itens já em NFC-e autorizada não são emitidos de novo (409)', async () => {
+  const { pool } = await import('../src/db.js');
+  const m = await import('../src/services/nfce.js');
+  const orig = pool.query;
+  pool.query = async (sql) => {
+    const q = String(sql);
+    if (q.includes("from tb_nfce where id_status = ? and status = 'AUTORIZADA'")) return [[{ id: 9, numero: 5, serie: 1, itens: '[11,12]' }]];
+    if (q.includes('from tb_status where id = ?')) return [[{ id: 1, id_unidade: 1, data: '2026-12-01' }]];
+    if (q.includes('from tb_diaria d')) return [[{ id: 11, produto_codigo: '10.04', descricao: 'PAO', hora: '05:00', qtde: 10, preco: 1, cada: 1 }, { id: 13, produto_codigo: '10.05', descricao: 'X', hora: '05:00', qtde: 1, preco: 1, cada: 1 }]];
+    if (q.includes('select valor from tb_config_app')) return [[{ valor: JSON.stringify({ ativo: true, csc_homologacao: 'A', id_csc_homologacao: '1' }) }]];
+    if (q.startsWith('show columns')) return [[]];
+    if (q.includes('tb_nfe_config')) return [[{ cnpj: '11222333000181', ie: '1', uf: 'SP' }]];
+    return [[]];
+  };
+  try {
+    const e = await m.itensEmitidos(1); assert.equal(e.get(11).numero, 5); assert.equal(e.has(13), false);
+    process.env.NFE_API_URL ??= 'http://api.local'; process.env.NFE_API_TOKEN ??= 'x';
+    await assert.rejects(m.emitirNfce({ idStatus: 1, ids: [11], pagamentos: [{ meio: '01', valor: 10 }] }), (err) => err.status === 409 && /AUTORIZADA/.test(err.message));
+  } finally { pool.query = orig; }
+});

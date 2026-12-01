@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../api.js';
-import { Toast, copiaTexto } from '../components/toast.jsx';
+import { Toast, copiaTexto, confirmar } from '../components/toast.jsx';
 
 const dh = (v) => (v ? new Date(v).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : '—');
 /** Resume o navegador/sistema a partir do user-agent. */
@@ -20,11 +20,11 @@ export default function Dispositivos({ onFechar }) {
   const carrega = useCallback(() => api.get('/dispositivos').then((d) => { setDados(d); setErro(''); }).catch((e) => setErro(e.message)), []);
   useEffect(() => { carrega(); const t = setInterval(carrega, 15000); return () => clearInterval(t); }, [carrega]);
   const salva = async (it, campos) => { try { await api.put(`/dispositivos/${it.id}`, campos); setDados((d) => ({ ...d, itens: d.itens.map((x) => (x.id === it.id ? { ...x, ...campos } : x)) })); } catch (e) { setAviso({ tipo: 'erro', m: e.message }); } };
-  const exclui = async (it) => { if (!window.confirm(`Excluir o dispositivo ${it.codigo}${it.descricao ? ` (${it.descricao})` : ''}? Se ele acessar de novo, volta como pendente.`)) return; try { await api.del(`/dispositivos/${it.id}`); carrega(); } catch (e) { setAviso({ tipo: 'erro', m: e.message }); } };
+  const exclui = async (it) => { if (!(await confirmar(`Excluir o dispositivo ${it.codigo}${it.descricao ? ` (${it.descricao})` : ''}? Se ele acessar de novo, volta como pendente.`))) return; try { await api.del(`/dispositivos/${it.id}`); carrega(); } catch (e) { setAviso({ tipo: 'erro', m: e.message }); } };
   // Dispositivo cujo número mudou (cookie apagado): passa a liberação do número antigo para o novo.
   const assume = async (novo, origemId) => {
     const o = dados.itens.find((x) => String(x.id) === String(origemId)); if (!o) return;
-    if (!window.confirm(`O número ${novo.codigo} passa a ter a liberação de ${o.descricao || o.codigo} (${o.codigo}), e o número antigo é excluído. Confirmar?`)) return;
+    if (!(await confirmar(`O número ${novo.codigo} passa a ter a liberação de ${o.descricao || o.codigo} (${o.codigo}), e o número antigo é excluído. Confirmar?`))) return;
     try { await api.post(`/dispositivos/${novo.id}/assume`, { origem: o.id }); carrega(); } catch (e) { setAviso({ tipo: 'erro', m: e.message }); }
   };
   const provavel = (i) => (dados?.itens ?? []).find((x) => x.ativo && x.id !== i.id && x.ultimo_ip && x.ultimo_ip === i.ultimo_ip && x.navegador === i.navegador);

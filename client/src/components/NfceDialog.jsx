@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { api, imagemApi } from '../api.js';
+import { confirmar, entrada, mensagem } from './toast.jsx';
 
 const moeda = (n) => Number(n || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const fmtDoc = (v) => { const d = String(v).replace(/\D/g, '').slice(0, 14); if (d.length <= 11) return d.replace(/(\d{3})(\d)/, '$1.$2').replace(/(\d{3})(\d)/, '$1.$2').replace(/(\d{3})(\d{1,2})$/, '$1-$2'); return d.replace(/^(\d{2})(\d)/, '$1.$2').replace(/^(\d{2})\.(\d{3})(\d)/, '$1.$2.$3').replace(/\.(\d{3})(\d)/, '.$1/$2').replace(/(\d{4})(\d)/, '$1-$2'); };
@@ -32,15 +33,14 @@ export default function NfceDialog({ status, onFechar, onAviso, abrirConfig = fa
   const [doc, setDoc] = useState('');
   const [nome, setNome] = useState('');
   const [pags, setPags] = useState([{ meio: '01', valor: '' }]);
-  const [erro, setErro] = useState('');
+  const setErro = (m) => { if (m) mensagem('erro', m); };
   const [ocupado, setOcupado] = useState(false);
   const [rasc, setRasc] = useState({});
   const [cscs, setCscs] = useState({ h: '', p: '' });
-  const [ultima, setUltima] = useState(null);
   const imprimir = async (id) => { setErro(''); try { await imprimeCupom(id); } catch (e) { setErro(e.message); } };
   const abrir = async (id) => { setErro(''); try { await abreCupom(id); } catch (e) { setErro(e.message); } };
 
-  const carregaItens = () => (status.id ? api.get(`/nfce/status/${status.id}/itens`).then((r) => { setItens(r.itens); setNotas(r.notas); setMarc(new Set(r.itens.map((i) => i.id))); }) : Promise.resolve()).catch((e) => setErro(e.message));
+  const carregaItens = () => (status.id ? api.get(`/nfce/status/${status.id}/itens`).then((r) => { setItens(r.itens); setNotas(r.notas); setMarc(new Set(r.itens.filter((i) => !i.emitida).map((i) => i.id))); }) : Promise.resolve()).catch((e) => setErro(e.message));
   useEffect(() => { api.get('/nfce/config').then((r) => { setCfg(r.config); setFormas(r.formas); setPend(r.pendencias); }).catch((e) => setErro(e.message)); carregaItens(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { const f = (e) => { if (e.key === 'Escape') onFechar(); }; window.addEventListener('keydown', f); return () => window.removeEventListener('keydown', f); }, [onFechar]);
 
@@ -49,6 +49,8 @@ export default function NfceDialog({ status, onFechar, onAviso, abrirConfig = fa
   const mud = (k, val) => setRasc((d) => ({ ...d, [k]: val }));
   const prod = v.ambiente === 'producao';
   const sujo = Object.keys(rasc).length > 0 || cscs.h !== '' || cscs.p !== '';
+  const autorizadas = notas.filter((n) => n.status === 'AUTORIZADA');
+  const tudoEmitido = !!itens?.length && itens.every((i) => i.emitida);
   const podeEmitir = !ocupado && marc.size > 0 && !!cfg?.ativo && pend.length === 0;
   const maq = v.maquininhas ?? [];
   const setPag = (i, k, val) => setPags((l) => l.map((p, n) => (n === i ? { ...p, [k]: val } : p)));
@@ -57,12 +59,11 @@ export default function NfceDialog({ status, onFechar, onAviso, abrirConfig = fa
     if (ocupado) return;
     setErro('');
     const lista = pags.map((p) => ({ ...p, valor: p.valor === '' ? (pags.length === 1 ? total : 0) : Number(String(p.valor).replace(',', '.')) })).filter((p) => p.valor > 0);
-    if (!window.confirm(`Emitir a NFC-e de ${moeda(total)} (${marc.size} item(ns)) em ${cfg?.ambiente === 'producao' ? 'PRODUÇÃO (valor fiscal)' : 'HOMOLOGAÇÃO (testes)'}?`)) return;
+    if (!(await confirmar(`Emitir a NFC-e de ${moeda(total)} (${marc.size} item(ns)) em ${cfg?.ambiente === 'producao' ? 'PRODUÇÃO (valor fiscal)' : 'HOMOLOGAÇÃO (testes)'}?`))) return;
     setOcupado(true);
     try {
       const r = await api.post(`/nfce/status/${status.id}/emitir`, { ids: [...marc], cpf: doc.replace(/\D/g, ''), nome, pagamentos: lista });
       onAviso?.(`NFC-e ${r.serie}/${r.numero} autorizada — ${moeda(r.total)}.`);
-      setUltima(r);
       if (cfg?.imprimir_automatico) imprimir(r.id);
       setDoc(''); setNome(''); setPags([{ meio: '01', valor: '' }]); await carregaItens();
     } catch (e) { setErro(e.message); await carregaItens(); } finally { setOcupado(false); }
@@ -72,8 +73,8 @@ export default function NfceDialog({ status, onFechar, onAviso, abrirConfig = fa
     try {
       const corpo = { ...rasc, ...(cscs.h ? { csc_homologacao: cscs.h } : {}), ...(cscs.p ? { csc_producao: cscs.p } : {}) };
       if (rasc.ambiente === 'producao' && cfg.ambiente !== 'producao') {
-        const c = window.prompt('Em produção as NFC-e têm valor fiscal. Para confirmar, digite PRODUCAO:');
-        if (c !== 'PRODUCAO') { setOcupado(false); return; }
+        const c = await entrada('Em produção as NFC-e têm valor fiscal. Para confirmar, digite PRODUCAO:');
+        if (c !== 'PRODUCAO') { setOcupado(false); if (c !== null) mensagem('aviso', 'Confirmação diferente de PRODUCAO: ambiente NÃO alterado.'); return; }
         corpo.confirmacao = c;
       }
       const r = await api.put('/nfce/config', corpo);
@@ -96,33 +97,36 @@ export default function NfceDialog({ status, onFechar, onAviso, abrirConfig = fa
         </header>
         <nav style={{ flex: 'none', display: 'flex', gap: 4, padding: '8px 14px 0', borderBottom: '2px solid #e2d8c5', background: '#f3ecdd' }}>
           {[['emitir', '🧾 Emitir', !status?.id], ['cfg', '⚙ Configurar', false]].map(([k, rot, off]) => (
-            <button key={k} type="button" disabled={off} onClick={() => { if (k === 'emitir' && sujo && !window.confirm('Há alterações não salvas na configuração. Sair sem salvar?')) return; setAba(k); }}
+            <button key={k} type="button" disabled={off} onClick={async () => { if (k === 'emitir' && sujo && !(await confirmar('Há alterações não salvas na configuração. Sair sem salvar?'))) return; setAba(k); }}
               style={{ padding: '8px 16px', border: 0, borderBottom: aba === k ? '3px solid #5a3a1a' : '3px solid transparent', background: aba === k ? '#faf6ee' : 'transparent', fontWeight: aba === k ? 700 : 500, cursor: off ? 'not-allowed' : 'pointer', borderRadius: '6px 6px 0 0', marginBottom: -2, opacity: off ? .5 : 1 }}>{rot}</button>
           ))}
         </nav>
         <div style={{ flex: 1, minHeight: 0, overflow: 'auto', padding: 14, display: 'grid', gap: 10, alignContent: 'start' }}>
-          {erro && <div role="alert" style={{ color: '#b00020', whiteSpace: 'pre-line', background: '#fdecea', border: '1px solid #f5b5ae', borderRadius: 8, padding: 10, fontSize: 13, wordBreak: 'break-word' }}>{erro}</div>}
 
           {aba === 'emitir' && (
             <>
               {cfg && !cfg.ativo && <div style={{ border: '1px solid #e8c36a', background: '#fff7df', borderRadius: 8, padding: 10, fontSize: 13 }}>A emissão de NFC-e está desativada — ative em ⚙ Configurar.</div>}
               {cfg?.ativo && pend.length > 0 && <div style={{ border: '1px solid #e8c36a', background: '#fff7df', borderRadius: 8, padding: 10, fontSize: 13 }}><b>Falta configurar:</b> {pend.join(' · ')} <button type="button" className="trb2-btn" style={{ marginLeft: 8 }} onClick={() => setAba('cfg')}>Abrir configuração</button></div>}
-              {ultima && (
-                <div style={{ border: '1px solid #9ccc8a', background: '#eef8e9', borderRadius: 8, padding: 12, display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
-                  <div style={{ flex: '1 1 240px', minWidth: 0 }}><b>✔ NFC-e {ultima.serie}/{ultima.numero} autorizada — {moeda(ultima.total)}</b><div style={{ fontSize: 11, wordBreak: 'break-all', color: '#4a6b3a' }}>{ultima.chave}</div></div>
-                  <button type="button" className="trb2-btn" style={{ fontWeight: 700, padding: '8px 16px' }} onClick={() => imprimir(ultima.id)}>🖨 Imprimir cupom</button>
-                  <button type="button" className="trb2-btn" onClick={() => abrir(ultima.id)}>Abrir PDF</button>
-                  <button type="button" className="trb2-btn" onClick={() => setUltima(null)}>OK</button>
+              {autorizadas.length > 0 && (
+                <div style={{ border: '1px solid #9ccc8a', background: '#eef8e9', borderRadius: 8, padding: 12, display: 'grid', gap: 8 }}>
+                  <b>✔ {tudoEmitido ? 'NFC-e já autorizada para todos os itens deste dia — só imprimir' : 'NFC-e autorizada(s) deste dia'}</b>
+                  {autorizadas.map((n) => (
+                    <div key={n.id} style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+                      <div style={{ flex: '1 1 260px', minWidth: 0 }}><b>NFC-e {n.serie}/{n.numero} — {moeda(n.total)}{n.ambiente === 'homologacao' ? ' (homologação)' : ''}</b><div style={{ fontSize: 11, wordBreak: 'break-all', color: '#4a6b3a' }}>{n.chave}</div></div>
+                      <button type="button" className="trb2-btn" style={{ fontWeight: 700, padding: '8px 16px' }} onClick={() => imprimir(n.id)}>🖨 Imprimir cupom</button>
+                      <button type="button" className="trb2-btn" onClick={() => abrir(n.id)}>Abrir PDF</button>
+                    </div>
+                  ))}
                 </div>
               )}
               <div className="rolagem" style={{ maxHeight: 'min(34vh, 300px)', border: '1px solid #e2d8c5', borderRadius: 6, background: '#fff' }}>
                 <table className="grade">
-                  <thead><tr><th style={{ width: 28 }}><input type="checkbox" aria-label="Marcar todos" checked={!!itens?.length && marc.size === itens.length} onChange={(e) => setMarc(e.target.checked ? new Set((itens ?? []).map((i) => i.id)) : new Set())} /></th><th>Hora</th><th>Produto</th><th>Qtde</th><th>Preço</th><th>Valor</th></tr></thead>
+                  <thead><tr><th style={{ width: 28 }}><input type="checkbox" aria-label="Marcar todos" checked={marc.size > 0 && marc.size === itens.filter((i) => !i.emitida).length} onChange={(e) => setMarc(e.target.checked ? new Set((itens ?? []).filter((i) => !i.emitida).map((i) => i.id)) : new Set())} /></th><th>Hora</th><th>Produto</th><th>Qtde</th><th>Preço</th><th>Valor</th></tr></thead>
                   <tbody>
                     {(itens ?? []).map((i) => (
-                      <tr key={i.id} className="clicavel" onClick={() => alterna(i.id)}>
-                        <td><input type="checkbox" checked={marc.has(i.id)} onChange={() => alterna(i.id)} /></td>
-                        <td>{String(i.hora).slice(0, 5)}</td><td>{i.produto_codigo} — {i.descricao}</td><td style={{ textAlign: 'right' }}>{i.qtde}</td>
+                      <tr key={i.id} className={i.emitida ? undefined : 'clicavel'} style={i.emitida ? { opacity: .6 } : undefined} onClick={() => !i.emitida && alterna(i.id)}>
+                        <td><input type="checkbox" disabled={!!i.emitida} checked={marc.has(i.id)} onChange={() => alterna(i.id)} /></td>
+                        <td>{String(i.hora).slice(0, 5)}</td><td>{i.produto_codigo} — {i.descricao}{i.emitida && <b style={{ marginLeft: 8, color: '#2f7a1f', fontSize: 11 }}>✔ NFC-e {i.emitida.serie}/{i.emitida.numero}</b>}</td><td style={{ textAlign: 'right' }}>{i.qtde}</td>
                         <td style={{ textAlign: 'right' }}>{moeda(i.preco / i.cada)}</td><td style={{ textAlign: 'right' }}>{moeda(i.valor)}</td>
                       </tr>
                     ))}
@@ -224,11 +228,13 @@ export default function NfceDialog({ status, onFechar, onAviso, abrirConfig = fa
         <footer style={{ flex: 'none', display: 'flex', gap: 10, alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', padding: '10px 14px', borderTop: '2px solid #e2d8c5', background: '#f3ecdd' }}>
           {aba === 'emitir' ? (
             <>
-              <span style={{ fontSize: 13 }}>{marc.size} item(ns) marcado(s)</span>
+              <span style={{ fontSize: 13 }}>{tudoEmitido ? 'Todos os itens já têm NFC-e autorizada' : `${marc.size} item(ns) marcado(s)`}</span>
               <span style={{ display: 'flex', gap: 12, alignItems: 'center', marginLeft: 'auto' }}>
-                <b style={{ fontSize: 20 }}>Total {moeda(total)}</b>
+                {!tudoEmitido && <b style={{ fontSize: 20 }}>Total {moeda(total)}</b>}
                 <button type="button" className="trb2-btn" onClick={onFechar}>Fechar</button>
-                <button type="button" disabled={!podeEmitir} onClick={emitir} style={{ padding: '10px 22px', fontSize: 15, fontWeight: 700, border: 0, borderRadius: 8, background: podeEmitir ? '#2f7a1f' : '#b9b09c', color: '#fff', cursor: podeEmitir ? 'pointer' : 'not-allowed' }}>{ocupado ? 'Emitindo…' : '🧾 Emitir NFC-e'}</button>
+                {tudoEmitido && autorizadas.length > 0
+                  ? <button type="button" onClick={() => imprimir(autorizadas[autorizadas.length - 1].id)} style={{ padding: '10px 22px', fontSize: 15, fontWeight: 700, border: 0, borderRadius: 8, background: '#2f7a1f', color: '#fff', cursor: 'pointer' }}>🖨 Imprimir cupom</button>
+                  : <button type="button" disabled={!podeEmitir} onClick={emitir} style={{ padding: '10px 22px', fontSize: 15, fontWeight: 700, border: 0, borderRadius: 8, background: podeEmitir ? '#2f7a1f' : '#b9b09c', color: '#fff', cursor: podeEmitir ? 'pointer' : 'not-allowed' }}>{ocupado ? 'Emitindo…' : '🧾 Emitir NFC-e'}</button>}
               </span>
             </>
           ) : (

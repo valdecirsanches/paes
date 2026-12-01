@@ -112,6 +112,15 @@ export async function itensDaDiaria(idStatus, c = pool) {
   return rows.map((x) => ({ ...x, qtde: Number(x.qtde), preco: Number(x.preco), valor: r2(x.qtde * (x.preco / x.cada)) })).filter((x) => x.qtde > 0 && x.preco > 0);
 }
 
+/** Itens da programação que já constam em NFC-e AUTORIZADA: Map(id do item → { id, numero, serie }). Tentativas com erro/rejeição não contam. */
+export async function itensEmitidos(idStatus, c = pool) {
+  await garante();
+  const [rows] = await c.query("select id, numero, serie, itens from tb_nfce where id_status = ? and status = 'AUTORIZADA' order by id", [idStatus]);
+  const m = new Map();
+  for (const n of rows) { let ids = []; try { ids = JSON.parse(n.itens || '[]'); } catch { ids = []; } for (const i of ids) m.set(Number(i), { id: n.id, numero: n.numero, serie: n.serie }); }
+  return m;
+}
+
 /** Pagamentos como o Facil envia: valores líquidos que fecham o total; cartão/PIX levam credenciadora, bandeira e autorização. */
 export function normalizaPagamentos(lista, total, cfg) {
   const base = (Array.isArray(lista) && lista.length ? lista : [{ meio: '01', valor: total }]).map((p) => ({ ...p, meio: String(p.meio || '01').padStart(2, '0'), valor: r2(p.valor) }));
@@ -187,7 +196,14 @@ export function emitirNfce({ idStatus, ids, cpf, nome, pagamentos, usuario }) {
     const [[st]] = await pool.query('select id, id_unidade, data from tb_status where id = ?', [idStatus]);
     if (!st) throw new AppError(404, 'Programação não encontrada.');
     const todos = await itensDaDiaria(idStatus);
-    const lista = ids?.length ? todos.filter((i) => ids.includes(i.id)) : todos;
+    const jaEmitidos = await itensEmitidos(idStatus);
+    const pedidos = ids?.length ? todos.filter((i) => ids.includes(i.id)) : todos;
+    const repetido = pedidos.filter((i) => jaEmitidos.has(i.id));
+    if (repetido.length) {
+      const e = jaEmitidos.get(repetido[0].id);
+      throw new AppError(409, `${repetido.length === 1 ? `O item ${repetido[0].produto_codigo} já consta` : `${repetido.length} itens já constam`} na NFC-e ${e.serie}/${e.numero}, que está AUTORIZADA. Não é preciso emitir de novo — use 🖨 Imprimir cupom.`, { code: 'JA_EMITIDA', id_nfce: e.id });
+    }
+    const lista = pedidos;
     if (!lista.length) throw invalid('Não há itens com quantidade e preço para emitir a NFC-e.');
     const total = r2(lista.reduce((s, i) => s + i.valor, 0));
     if (cfg.valor_exige_documento > 0 && total >= cfg.valor_exige_documento && !dig(cpf)) throw invalid(`Venda a partir de R$ ${cfg.valor_exige_documento.toFixed(2)} exige CPF/CNPJ do consumidor.`);

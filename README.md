@@ -1020,6 +1020,9 @@ O campo numérico da Diária/Programação fixa (Extra, Preço, Cada, Qtde…) p
 ## Fase 220 — Diária: abas na lateral esquerda, na vertical
 As abas **Programação diária / Programação fixa / Reclamações** saíram da linha acima da grade e ficam na **lateral esquerda, na vertical** (texto de baixo para cima, como no sistema antigo), ganhando uma linha inteira para a edição e a grade.
 
+## Fase 429 — NFC-e: nota autorizada não é emitida de novo; sem alert/confirm
+Itens que já constam em NFC-e AUTORIZADA ficam travados (✔ NFC-e s/n), o servidor recusa reemissão (409 JA_EMITIDA) e, com tudo emitido, o botão principal vira 🖨 Imprimir cupom. Erros e perguntas da NFC-e usam toastr; os outros window.confirm do sistema (Fábrica senha, Impressoras, Dispositivos, Tela principal, Usuários) também. Teste novo (client/src/lib/semAlert.test.js) barra alert/confirm/prompt. Reiniciar a API.
+
 ## Fase 428 — NFC-e: tela reorganizada + impressão do cupom
 Cabeçalho/abas fixos, corpo com rolagem e rodapé fixo (Total + Emitir; Salvar na configuração) — botões sempre ao alcance. Após autorizar: painel com 🖨 Imprimir cupom / Abrir PDF (e impressão automática se marcada em Configurar). Novo GET /api/nfce/:id/cupom.pdf (DANFE NFC-e baixado da API de emissão). Lista de tentativas ganhou 🖨/PDF por nota autorizada. Reiniciar a API.
 

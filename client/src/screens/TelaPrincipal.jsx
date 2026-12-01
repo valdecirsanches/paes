@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, imagemApi } from '../api.js';
-import { Toast } from '../components/toast.jsx';
+import { Toast, confirmar } from '../components/toast.jsx';
 
 const MAX_LADO = 2560;
 /** Lê o arquivo; reduz (JPEG) se for grande, para caber no limite e carregar rápido. */
@@ -39,7 +39,7 @@ export default function TelaPrincipal() {
     } catch (er) { setPrevia(null); setAviso({ tipo: 'erro', m: er.message }); } finally { setOcupado(false); }
   };
   const padrao = async () => {
-    if (!window.confirm('Voltar à imagem padrão da tela principal?')) return;
+    if (!(await confirmar('Voltar à imagem padrão da tela principal?'))) return;
     setOcupado(true);
     try { await api.del('/tela-principal'); setPrevia(null); setAviso({ tipo: 'ok', m: 'Imagem padrão restaurada.' }); window.dispatchEvent(new Event('tela-principal-alterada')); carrega(); } catch (er) { setAviso({ tipo: 'erro', m: er.message }); } finally { setOcupado(false); }
   };

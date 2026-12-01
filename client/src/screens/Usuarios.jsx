@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../api.js';
-import { Toast } from '../components/toast.jsx';
+import { Toast, confirmar } from '../components/toast.jsx';
 
 const VAZIO = { id: null, usuario: '', nome: '', senha: '' };
 
@@ -24,7 +24,7 @@ export default function Usuarios() {
     } catch (er) { setAviso({ tipo: 'erro', m: er.message }); }
   };
   const exclui = async () => {
-    if (novo || !window.confirm(`Excluir o usuário ${sel.usuario}?`)) return;
+    if (novo || !(await confirmar(`Excluir o usuário ${sel.usuario}?`))) return;
     try { await api.del(`/cadastros/usuarios/${sel.id}`); setAviso({ tipo: 'ok', m: 'Usuário excluído.' }); setSel(VAZIO); carrega(); } catch (er) { setAviso({ tipo: 'erro', m: er.message }); }
   };
   const vis = lista.filter((u) => `${u.usuario} ${u.nome}`.toLowerCase().includes(filtro.toLowerCase()));
