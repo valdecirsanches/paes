@@ -1,4 +1,5 @@
 [
+  {"fase": 446, "itens": ["PDV: consulta de CNPJ agora usa seis bases públicas ao mesmo tempo (como no Facil), com cache de 24 h, e quando falha mostra o motivo de cada uma (sem internet/DNS, limite, fora do ar)."]},
   {"fase": 445, "itens": ["PDV: ao digitar CPF/CNPJ o sistema busca o nome (vendas anteriores, cadastro de clientes e, para CNPJ, BrasilAPI/Receita), pede para confirmar e permite alterar; o nome vai na NFC-e."]},
   {"fase": 444, "itens": ["WhatsApp: Trocar número / Reiniciar / Criar sessão agora esperam a sessão subir, pedem o QR Code ao servidor (a Evolution só gera ao conectar) e mostram o QR na tela, atualizando até conectar."]},
   {"fase": 443, "itens": ["WhatsApp no PDV: agora envia o CUPOM DA NFC-e (imagem igual ao cupom impresso, com QR Code) e não mais o DANFE A4 da NF-e."]},

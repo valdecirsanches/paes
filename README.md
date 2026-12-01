@@ -1020,6 +1020,9 @@ O campo numérico da Diária/Programação fixa (Extra, Preço, Cada, Qtde…) p
 ## Fase 220 — Diária: abas na lateral esquerda, na vertical
 As abas **Programação diária / Programação fixa / Reclamações** saíram da linha acima da grade e ficam na **lateral esquerda, na vertical** (texto de baixo para cima, como no sistema antigo), ganhando uma linha inteira para a edição e a grade.
 
+## Fase 446 — consulta de CNPJ em seis bases + motivo da falha
+`consultaCnpjPublico` em `services/consumidor.js`: BrasilAPI, Minha Receita, OpenCNPJ, CNPJá, CNPJ.ws e ReceitaWS em paralelo (User-Agent próprio, timeout 8 s, cache 24 h); o aviso lista o motivo de cada tentativa. O autorizador de NF-e (`nfeApi`) só tem `/api/empresas/por-cnpj` (empresas cadastradas nele), não consulta Receita.
+
 ## Fase 445 — PDV: nome do consumidor pelo CPF/CNPJ
 `services/consumidor.js` (`GET /api/pdv/consumidor/:doc`): vendas anteriores → `tb_clientes` → BrasilAPI (só CNPJ; CPF não tem consulta pública gratuita). Nunca falha. A tela pede confirmação/edição do nome; Cancelar mantém o encontrado.
 

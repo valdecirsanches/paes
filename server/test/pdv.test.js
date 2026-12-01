@@ -101,17 +101,19 @@ test('WhatsApp: cupom da NFC-e vai como imagem (WAHA sendImage; Evolution sendMe
   } finally { pool.query = orig; globalThis.fetch = f; }
 });
 
-test('Consumidor: CNPJ cai na BrasilAPI, nome de venda anterior tem prioridade e CPF desconhecido não quebra', async () => {
+test('Consumidor: nome de venda anterior tem prioridade, CNPJ usa as bases públicas em paralelo e falhas explicam o motivo; CPF desconhecido não quebra', async () => {
   const { nomeDoDocumento } = await import('../src/services/consumidor.js');
   const { pool } = await import('../src/db.js'); const orig = pool.query; let achado = null;
   pool.query = async (s) => (/tb_pdv_venda/.test(String(s)) ? [[achado ? { consumidor: achado } : undefined]] : [[undefined]]);
-  const cnpj = '11222333000181';
   try {
     assert.equal((await nomeDoDocumento('123', async () => { throw new Error('x'); })).valido, false);
-    const f = async (u) => { assert.match(u, /cnpj\/v1\/11222333000181/); return { ok: true, json: async () => ({ razao_social: 'EMPRESA X LTDA', nome_fantasia: 'X', descricao_situacao_cadastral: 'ATIVA' }) }; };
-    assert.equal((await nomeDoDocumento(cnpj, f)).nome, 'EMPRESA X LTDA');
-    achado = 'JOAO DA SILVA'; assert.equal((await nomeDoDocumento(cnpj, f)).fonte, 'vendas anteriores'); achado = null;
-    const off = await nomeDoDocumento(cnpj, async () => { throw new Error('sem rede'); }); assert.equal(off.nome, ''); assert.equal(off.valido, true);
+    const vistos = [];
+    const f = async (u, o) => { vistos.push([u, o.headers['User-Agent']]); if (/brasilapi/.test(u)) return { ok: false, status: 429 }; if (/cnpj\.ws/.test(u)) return { ok: true, status: 200, json: async () => ({ razao_social: 'EMPRESA X LTDA', estabelecimento: { nome_fantasia: 'X', situacao_cadastral: 'Ativa' } }) }; return { ok: false, status: 500 }; };
+    const r = await nomeDoDocumento('11222333000181', f);
+    assert.equal(r.nome, 'EMPRESA X LTDA'); assert.equal(r.fonte, 'CNPJ.ws'); assert.equal(vistos.length, 6); assert.ok(vistos.every((v) => v[1]));
+    achado = 'JOAO DA SILVA'; assert.equal((await nomeDoDocumento('11222333000181', f)).fonte, 'vendas anteriores'); achado = null;
+    const off = await nomeDoDocumento('00000000000191', async () => { throw Object.assign(new Error('fetch failed'), { cause: { code: 'ENOTFOUND' } }); });
+    assert.equal(off.nome, ''); assert.equal(off.valido, true); assert.match(off.aviso, /sem acesso à internet\/DNS/); assert.equal(off.falhas.length, 6);
     const cpf = await nomeDoDocumento('52998224725', async () => { throw new Error('não deve chamar'); }); assert.equal(cpf.nome, ''); assert.match(cpf.aviso, /CPF/);
   } finally { pool.query = orig; }
 });
