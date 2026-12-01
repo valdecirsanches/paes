@@ -305,3 +305,32 @@ test('SMB: entradas perigosas são recusadas antes de chamar smbclient/lpadmin',
   await assert.rejects(() => adicionaSmb({ nome: '-x', host: '1.2.3.4', compartilhamento: 'HP' }), /Nome da fila/);
   await assert.rejects(() => adicionaSmb({ nome: 'ok', host: '1.2.3.4', compartilhamento: 'a/b' }), /compartilhamento/);
 });
+
+test('rustdesk: parseId e toml', async () => {
+  const { parseId, montaToml, criaRustdesk } = await import('../src/rustdesk.js');
+  assert.equal(parseId('aviso\r\n123456789\r\n'), '123456789');
+  assert.equal(parseId('sem id'), '');
+  assert.equal(montaToml({}), '');
+  assert.match(montaToml({ servidor: 'rd.exemplo.com', chave: "k'ey" }), /key = 'key'/);
+  assert.equal((await criaRustdesk({ plataforma: 'darwin' }).status()).suportado, false);
+});
+test('rustdesk: rotas /rustdesk via agente (fake)', async () => {
+  const rustdesk = { status: async () => ({ suportado: true, instalado: true, id: '123456789' }), configura: async (b) => { if (b.senha.length < 8) throw new Error('curta'); return { ok: true, id: '123456789', log: [] }; } };
+  const { s, call } = await monta({ deps: { rustdesk } });
+  assert.equal((await call('GET', '/rustdesk', null, H)).json.id, '123456789');
+  assert.equal((await call('POST', '/rustdesk/configurar', { senha: 'x' }, { origin: H.origin })).status, 400);
+  assert.equal((await call('POST', '/rustdesk/configurar', { senha: 'x' }, H)).status, 500);
+  assert.equal((await call('POST', '/rustdesk/configurar', { senha: 'abcdefgh' }, H)).json.ok, true);
+  s.close();
+});
+test('rustdesk: configura instala no linux e lê o ID', async () => {
+  const { criaRustdesk } = await import('../src/rustdesk.js');
+  let instalado = false; const cmds = [];
+  const rd = criaRustdesk({ plataforma: 'linux', existe: () => instalado, esperaMs: 1, baixa: async () => {}, fetchImpl: async () => ({ ok: true, json: async () => ({ assets: [{ name: 'rustdesk-1.x-x86_64.deb', browser_download_url: 'http://x/rustdesk-1.x-x86_64.deb' }] }) }),
+    cria: async () => {}, escreve: async () => {}, tmp: os.tmpdir(),
+    executa: async (c, a) => { cmds.push([c, ...a].join(' ')); if (/apt-get/.test(c + a.join(' '))) instalado = true; return { erro: null, saida: a[0] === '--get-id' ? '987654321\n' : '' }; } });
+  const r = await rd.configura({ servidor: 'rd.exemplo.com', chave: 'k', senha: 'senha-forte-1' });
+  assert.equal(r.id, '987654321');
+  assert.ok(cmds.some((c) => /apt-get install -y/.test(c)));
+  assert.ok(cmds.some((c) => /--password senha-forte-1/.test(c)));
+});

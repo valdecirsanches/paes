@@ -176,3 +176,16 @@ test('WhatsApp: a imagem de abertura vai junto do texto (legenda) ou antes dele;
     await assert.rejects(w.gravaImagem(Buffer.from([1, 2, 3]), 'x.gif', 'image/gif'), /PNG ou JPEG/);
   } finally { pool.query = orig; globalThis.fetch = f; }
 });
+
+test('acesso remoto: validação, senha e link', async () => {
+  const a = await import('../src/services/acessoRemoto.js');
+  assert.deepEqual(a.validaEntrada({}), { servidor: '', relay: '', chave: '' });
+  assert.equal(a.validaEntrada({ servidor: 'https://rd.exemplo.com.br/', chave: 'A'.repeat(43) + '=' }).servidor, 'rd.exemplo.com.br');
+  assert.throws(() => a.validaEntrada({ servidor: 'rd exemplo' }), /Servidor inválido/);
+  assert.throws(() => a.validaEntrada({ servidor: 'rd.exemplo.com' }), /chave pública/);
+  assert.throws(() => a.validaEntrada({ chave: 'curta' }), /Chave pública inválida/);
+  assert.ok(a.geraSenha().length >= 16);
+  assert.equal(a.link({ id: '123456789', senha: 'a b' }), 'rustdesk://connection/new/123456789?password=a%20b');
+  assert.equal(a.link({ id: '', senha: 'x' }), '');
+  assert.equal(JSON.stringify(a.publica({ senha: 'x', id: '1' })).includes('"senha"'), false);
+});
