@@ -5,6 +5,10 @@ $ErrorActionPreference = 'Stop'
 $node = (Get-Command node -ErrorAction SilentlyContinue).Source
 if (-not $node) { Write-Host 'Node.js nao encontrado. Instale em https://nodejs.org e execute de novo.' -ForegroundColor Red; exit 1 }
 $dest = 'C:\PaesAgenteImpressao'
+# Para a versao antiga ANTES de copiar: um agente ainda rodando segura a porta 9101 e o codigo antigo, e o novo sai em silencio.
+Stop-ScheduledTask -TaskName 'PaesAgenteImpressao' -ErrorAction SilentlyContinue
+Get-CimInstance Win32_Process -Filter "Name='node.exe'" -ErrorAction SilentlyContinue | Where-Object { $_.CommandLine -like '*PaesAgenteImpressao*' -and $_.CommandLine -like '*server.js*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+Start-Sleep -Seconds 2
 New-Item -ItemType Directory -Force $dest | Out-Null
 Copy-Item -Recurse -Force (Join-Path $PSScriptRoot 'src') $dest
 Copy-Item -Force (Join-Path $PSScriptRoot 'package.json') $dest
