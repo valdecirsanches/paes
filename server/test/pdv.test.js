@@ -100,3 +100,18 @@ test('WhatsApp: cupom da NFC-e vai como imagem (WAHA sendImage; Evolution sendMe
     assert.equal(ch[1][1].mediatype, 'image');
   } finally { pool.query = orig; globalThis.fetch = f; }
 });
+
+test('Consumidor: CNPJ cai na BrasilAPI, nome de venda anterior tem prioridade e CPF desconhecido não quebra', async () => {
+  const { nomeDoDocumento } = await import('../src/services/consumidor.js');
+  const { pool } = await import('../src/db.js'); const orig = pool.query; let achado = null;
+  pool.query = async (s) => (/tb_pdv_venda/.test(String(s)) ? [[achado ? { consumidor: achado } : undefined]] : [[undefined]]);
+  const cnpj = '11222333000181';
+  try {
+    assert.equal((await nomeDoDocumento('123', async () => { throw new Error('x'); })).valido, false);
+    const f = async (u) => { assert.match(u, /cnpj\/v1\/11222333000181/); return { ok: true, json: async () => ({ razao_social: 'EMPRESA X LTDA', nome_fantasia: 'X', descricao_situacao_cadastral: 'ATIVA' }) }; };
+    assert.equal((await nomeDoDocumento(cnpj, f)).nome, 'EMPRESA X LTDA');
+    achado = 'JOAO DA SILVA'; assert.equal((await nomeDoDocumento(cnpj, f)).fonte, 'vendas anteriores'); achado = null;
+    const off = await nomeDoDocumento(cnpj, async () => { throw new Error('sem rede'); }); assert.equal(off.nome, ''); assert.equal(off.valido, true);
+    const cpf = await nomeDoDocumento('52998224725', async () => { throw new Error('não deve chamar'); }); assert.equal(cpf.nome, ''); assert.match(cpf.aviso, /CPF/);
+  } finally { pool.query = orig; }
+});

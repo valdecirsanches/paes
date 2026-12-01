@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { pool } from '../db.js';
 import * as p from '../services/pdv.js';
 import * as nf from '../services/nfce.js';
+import { nomeDoDocumento } from '../services/consumidor.js';
 import * as wa from '../services/whatsapp.js';
 import { audita } from '../services/auditoria.js';
 
@@ -11,6 +12,7 @@ const op = (req) => String(req.user?.usuario ?? 'operador');
 
 router.get('/produtos', async (req, res) => res.json(await p.buscaProdutos(req.query.q)));
 router.get('/vendedores', async (_req, res) => { const [r] = await pool.query("select id, coalesce(nullif(apelido, ''), nome) as nome from tb_funcionarios where ativo = 'True' order by nome"); res.json(r); });
+router.get('/consumidor/:doc', async (req, res) => res.json(await nomeDoDocumento(req.params.doc)));
 router.get('/formas', async (_req, res) => { const c = await nf.getConfig(); res.json({ formas: nf.FORMAS, maquininhas: c.maquininhas ?? [], nfce_ativa: !!c.ativo, ambiente: c.ambiente, pedir_cpf: !!c.pedir_cpf, imprimir_automatico: !!c.imprimir_automatico, exigir_dados_cartao: !!c.exigir_dados_cartao }); });
 
 router.get('/caixa', async (req, res) => { const c = await p.caixaAberto(op(req)); res.json(c ? await p.resumoCaixa(c.id) : null); });
