@@ -1020,6 +1020,9 @@ O campo numérico da Diária/Programação fixa (Extra, Preço, Cada, Qtde…) p
 ## Fase 220 — Diária: abas na lateral esquerda, na vertical
 As abas **Programação diária / Programação fixa / Reclamações** saíram da linha acima da grade e ficam na **lateral esquerda, na vertical** (texto de baixo para cima, como no sistema antigo), ganhando uma linha inteira para a edição e a grade.
 
+## Fase 431 — NFC-e: o cupom sempre corta
+O cupom da NFC-e envia o comando de corte (e avança 4 linhas antes) mesmo quando o destino tem "Cortar após imprimir" desmarcado (caso da impressora compartilhada com as etiquetas). Cada via corta. Só o cliente muda.
+
 ## Fase 430 — NFC-e: cupom térmico (80 mm) com QR Code, em impressora própria
 Novo documento "Cupom da NFC-e (impressora térmica de cupom)" em Ferramentas › Configurar impressoras. O botão 🖨 Imprimir cupom agora desenha o cupom (emitente, itens, pagamento, chave, protocolo e QR Code lidos do XML autorizado) e envia pelo agente à impressora escolhida (ESC/POS, rede, serial ou driver do Windows); sem impressora definida, abre o diálogo do navegador com o MESMO cupom (não mais o DANFE A4). O PDF da API ficou como "PDF (A4)". Novo GET /api/nfce/:id/cupom. **Nova dependência no cliente: qrcode — rode `npm install` em client antes do build.** Reiniciar a API.
 

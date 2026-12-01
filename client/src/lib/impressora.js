@@ -19,7 +19,8 @@ export const DOCS = {
   'danfe': { rotulo: 'DANFE (NF-e) — impressão direta (2 vias)', pagina: true, mm: [210, 297], copias: 2 },
   'cupom-expedicao': { rotulo: 'Cupom da expedição (alterações)', cupom: true },
   // NFC-e é cupom de bobina: desenhado em HTML (com QR Code) e enviado como imagem; a altura vem do conteúdo
-  'nfce': { rotulo: 'Cupom da NFC-e (impressora térmica de cupom)', cupomHtml: true, copias: 1 },
+  // cortar:true — cupom fiscal sempre corta ao final, mesmo no destino que também faz etiquetas (lá "Cortar após imprimir" fica desmarcado)
+  'nfce': { rotulo: 'Cupom da NFC-e (impressora térmica de cupom)', cupomHtml: true, copias: 1, cortar: true, avanco: 4 },
 };
 
 const ler = () => { try { return JSON.parse(localStorage.getItem(CHAVE) ?? '{}') || {}; } catch { return {}; } };
@@ -164,7 +165,7 @@ export async function imprimirDocumento(tipo, doc0, aviso = () => {}) {
           const im = bitsDeRgba(c.getContext('2d').getImageData(0, 0, c.width, c.height).data, c.width, c.height);
           return d.linguagem === 'zpl' ? zplImagem(im, { copias: 1 })
             : d.linguagem === 'tspl' ? tsplImagem(im, { larguraMm: lm, alturaMm: am, copias: 1, invertido: d.invertido !== false })
-              : escposImagem(im, { cortar: k === cs.length - 1 && d.cortar !== false, copias: 1, avanco: k === cs.length - 1 ? 3 : 0 }); // rolo contínuo: corta/avança só ao fim do lote
+              : escposImagem(im, { cortar: def.cortar === true || (k === cs.length - 1 && d.cortar !== false), copias: 1, avanco: def.cortar === true || k === cs.length - 1 ? (def.avanco ?? 3) : 0 }); // cupom: corta cada via // rolo contínuo: corta/avança só ao fim do lote
         });
         for (let i = 0; i < partes.length; i += 20) await enviar(cfg.destino, { tipo: 'raw', dados_b64: paraBase64(concatena(partes.slice(i, i + 20))) });
       }
