@@ -34,7 +34,7 @@ const garante = () => (pronta ??= (async () => {
     status varchar(20) null, chave varchar(60) null, protocolo varchar(40) null, documento_id varchar(60) null, cpf varchar(14) null,
     total decimal(12,2) null, itens text null, pagamentos text null, resposta text null, erro text null, usuario varchar(60) null, criado_em datetime null, key (id_status)) engine=InnoDB`);
   // Tabela criada por fase anterior pode não ter todas as colunas: completa as que faltam.
-  const COLS = { id_status: 'int null', id_unidade: 'int null', data: 'date null', numero: 'int null', serie: 'int null', ambiente: 'varchar(12) null', status: 'varchar(20) null', chave: 'varchar(60) null', protocolo: 'varchar(40) null', documento_id: 'varchar(60) null', cpf: 'varchar(14) null', total: 'decimal(12,2) null', itens: 'text null', pagamentos: 'text null', resposta: 'text null', erro: 'text null', usuario: 'varchar(60) null', criado_em: 'datetime null',
+  const COLS = { id_status: 'int null', id_venda: 'int null', id_unidade: 'int null', data: 'date null', numero: 'int null', serie: 'int null', ambiente: 'varchar(12) null', status: 'varchar(20) null', chave: 'varchar(60) null', protocolo: 'varchar(40) null', documento_id: 'varchar(60) null', cpf: 'varchar(14) null', total: 'decimal(12,2) null', itens: 'text null', pagamentos: 'text null', resposta: 'text null', erro: 'text null', usuario: 'varchar(60) null', criado_em: 'datetime null',
     cancelamento_justificativa: 'varchar(255) null', cancelamento_protocolo: 'varchar(40) null', cancelada_em: 'datetime null', cancelada_por: 'varchar(60) null' };
   const [ex] = await pool.query('show columns from tb_nfce');
   const tem = new Set(ex.map((c) => String(c.Field).toLowerCase()));
@@ -148,7 +148,7 @@ function impostosDoItem(i) {
   return { red_aliq: n(t.red_aliq) > 0 ? n(t.red_aliq) : n(t.red_b_c_icms), icms_base_calculo: r2(x.bIcms), icms_aliquota: n(t.aliq_icms), icms_valor: r2(x.icms),
     valor_bc_pis_cofins: r2(x.bc), pis_aliquota: n(t.aliq_pis), pis_valor: r2(x.pis), cofins_aliquota: n(t.aliq_cofins), cofins_valor: r2(x.cofins) };
 }
-export function montaJsonNfce({ emi, cfg, numero, itens, cpf, nome, pagamentos, usuario, data, agora = new Date() }) {
+export function montaJsonNfce({ emi, cfg, numero, itens, cpf, nome, pagamentos, usuario, data, texto, agora = new Date() }) {
   const homolog = cfg.ambiente !== 'producao';
   const amb = homolog ? 2 : 1;
   const nfe = { nfe_serie: cfg.serie, nfe_modelo: 65, cliente_cnpj: dig(cpf), cliente_razao_social: nome || '', cliente_uf: emi.uf, cfop_codigo: cfg.cfop, cfop_descricao: cfg.natureza,
@@ -173,7 +173,7 @@ export function montaJsonNfce({ emi, cfg, numero, itens, cpf, nome, pagamentos, 
   j.pagamentos = pagamentos;
   const { csc, idCsc } = cscDe(cfg);
   j.configuracao = { ...j.configuracao, csc, idCsc, cscId: idCsc }; j.csc = csc; j.idCsc = idCsc;
-  j.informacoesComplementares = [`Programação diária ${String(data).slice(0, 10).split('-').reverse().join('/')}`, usuario ? `Operador: ${usuario}` : '', cfg.mensagem_cupom].filter(Boolean).join(' | ');
+  j.informacoesComplementares = [texto ?? `Programação diária ${String(data).slice(0, 10).split('-').reverse().join('/')}`, usuario ? `Operador: ${usuario}` : '', cfg.mensagem_cupom].filter(Boolean).join(' | ');
   return JSON.parse(JSON.stringify(j));
 }
 
@@ -187,25 +187,8 @@ async function proximoNumero(cfg) {
   return Math.max(Number(cfg[col]) || 1, (Number(m?.n) || 0) + 1);
 }
 
-export function emitirNfce({ idStatus, ids, cpf, nome, pagamentos, usuario }) {
-  return emFila(async () => {
-    const cfg = await getConfig();
-    if (!cfg.ativo) throw new AppError(422, 'A emissão de NFC-e está desativada. Ative em ⚙ Configurar NFC-e.');
-    const falta = await pendencias(cfg);
-    if (falta.length) throw new AppError(422, `Configure antes de emitir NFC-e:\n• ${falta.join('\n• ')}`);
-    if (!cpfCnpjValido(cpf)) throw invalid('CPF/CNPJ do consumidor inválido.');
-    const [[st]] = await pool.query('select id, id_unidade, data from tb_status where id = ?', [idStatus]);
-    if (!st) throw new AppError(404, 'Programação não encontrada.');
-    const todos = await itensDaDiaria(idStatus);
-    const jaEmitidos = await itensEmitidos(idStatus);
-    const pedidos = ids?.length ? todos.filter((i) => ids.includes(i.id)) : todos;
-    const repetido = pedidos.filter((i) => jaEmitidos.has(i.id));
-    if (repetido.length) {
-      const e = jaEmitidos.get(repetido[0].id);
-      throw new AppError(409, `${repetido.length === 1 ? `O item ${repetido[0].produto_codigo} já consta` : `${repetido.length} itens já constam`} na NFC-e ${e.serie}/${e.numero}, que está AUTORIZADA. Não é preciso emitir de novo — use 🖨 Imprimir cupom.`, { code: 'JA_EMITIDA', id_nfce: e.id });
-    }
-    const lista = pedidos;
-    if (!lista.length) throw invalid('Não há itens com quantidade e preço para emitir a NFC-e.');
+/** Núcleo da emissão: valida, numera, monta o JSON e envia à API. `lista` já traz id, produto_codigo, descricao, qtde, preco, cada, valor, id_tributos e ncm. Roda dentro da fila. */
+async function nucleo({ cfg, st, idStatus = null, idVenda = null, texto, lista, cpf, nome, pagamentos, usuario }) {
     const total = r2(lista.reduce((s, i) => s + i.valor, 0));
     if (cfg.valor_exige_documento > 0 && total >= cfg.valor_exige_documento && !dig(cpf)) throw invalid(`Venda a partir de R$ ${cfg.valor_exige_documento.toFixed(2)} exige CPF/CNPJ do consumidor.`);
     for (const i of lista) {
@@ -219,12 +202,12 @@ export function emitirNfce({ idStatus, ids, cpf, nome, pagamentos, usuario }) {
     const empId = await api.empresaId(emi.cnpj);
     let numero = await proximoNumero(cfg);
     const [cab] = await pool.query(
-      `insert into tb_nfce (id_status, id_unidade, data, numero, serie, ambiente, status, cpf, total, itens, pagamentos, usuario, criado_em) values (?,?,?,?,?,?,?,?,?,?,?,?,now())`,
-      [idStatus, st.id_unidade, st.data, numero, cfg.serie, cfg.ambiente, 'ENVIANDO', dig(cpf) || null, total, JSON.stringify(lista.map((i) => i.id)), JSON.stringify(pags), usuario ?? null]);
+      `insert into tb_nfce (id_status, id_venda, id_unidade, data, numero, serie, ambiente, status, cpf, total, itens, pagamentos, usuario, criado_em) values (?,?,?,?,?,?,?,?,?,?,?,?,?,now())`,
+      [idStatus, idVenda, st.id_unidade, st.data, numero, cfg.serie, cfg.ambiente, 'ENVIANDO', dig(cpf) || null, total, JSON.stringify(lista.map((i) => i.id)), JSON.stringify(pags), usuario ?? null]);
     const id = cab.insertId;
     let r; let json;
     for (let t = 0; t < 3; t++) {
-      json = montaJsonNfce({ emi, cfg, numero, itens: lista, cpf, nome, pagamentos: pags, usuario, data: st.data });
+      json = montaJsonNfce({ emi, cfg, numero, itens: lista, cpf, nome, pagamentos: pags, usuario, data: st.data, texto });
       try { r = await api.emitir(empId, json, `nfce-${cfg.ambiente}-${cfg.serie}-${numero}`); } catch (e) {
         await pool.query('update tb_nfce set status = ?, erro = ? where id = ?', ['ERRO', String(e.message).slice(0, 500), id]); throw e;
       }
@@ -267,6 +250,41 @@ export function emitirNfce({ idStatus, ids, cpf, nome, pagamentos, usuario }) {
     const enviado = { ...json, csc: json.csc ? '***' : undefined, configuracao: { ...json.configuracao, csc: '***' } };
     await pool.query('update tb_nfce set status = ?, erro = ?, resposta = ? where id = ?', [r.status === 422 ? 'REJEITADA' : 'ERRO', msg.slice(0, 1500), JSON.stringify({ resposta: doc, enviado }).slice(0, 60000), id]);
     throw new AppError(502, msg);
+}
+
+export function emitirNfce({ idStatus, ids, cpf, nome, pagamentos, usuario }) {
+  return emFila(async () => {
+    const cfg = await getConfig();
+    if (!cfg.ativo) throw new AppError(422, 'A emissão de NFC-e está desativada. Ative em ⚙ Configurar NFC-e.');
+    const falta = await pendencias(cfg);
+    if (falta.length) throw new AppError(422, `Configure antes de emitir NFC-e:\n• ${falta.join('\n• ')}`);
+    if (!cpfCnpjValido(cpf)) throw invalid('CPF/CNPJ do consumidor inválido.');
+    const [[st]] = await pool.query('select id, id_unidade, data from tb_status where id = ?', [idStatus]);
+    if (!st) throw new AppError(404, 'Programação não encontrada.');
+    const todos = await itensDaDiaria(idStatus);
+    const jaEmitidos = await itensEmitidos(idStatus);
+    const pedidos = ids?.length ? todos.filter((i) => ids.includes(i.id)) : todos;
+    const repetido = pedidos.filter((i) => jaEmitidos.has(i.id));
+    if (repetido.length) {
+      const e = jaEmitidos.get(repetido[0].id);
+      throw new AppError(409, `${repetido.length === 1 ? `O item ${repetido[0].produto_codigo} já consta` : `${repetido.length} itens já constam`} na NFC-e ${e.serie}/${e.numero}, que está AUTORIZADA. Não é preciso emitir de novo — use 🖨 Imprimir cupom.`, { code: 'JA_EMITIDA', id_nfce: e.id });
+    }
+    if (!pedidos.length) throw invalid('Não há itens com quantidade e preço para emitir a NFC-e.');
+    return nucleo({ cfg, st, idStatus, lista: pedidos, cpf, nome, pagamentos, usuario });
+  });
+}
+
+/** NFC-e de venda de balcão (PDV Cupom Fiscal): itens já calculados pelo PDV, sem programação diária. */
+export function emitirNfceVenda({ idVenda, lista, cpf, nome, pagamentos, usuario }) {
+  return emFila(async () => {
+    const cfg = await getConfig();
+    if (!cfg.ativo) throw new AppError(422, 'A emissão de NFC-e está desativada. Ative em Outros ▸ Configuração Fiscal.');
+    const falta = await pendencias(cfg);
+    if (falta.length) throw new AppError(422, `Configure antes de emitir NFC-e:\n• ${falta.join('\n• ')}`);
+    if (!cpfCnpjValido(cpf)) throw invalid('CPF/CNPJ do consumidor inválido.');
+    if (!lista.length) throw invalid('Venda sem itens.');
+    const hoje = new Date(Date.now() - 3 * 3600000).toISOString().slice(0, 10);
+    return nucleo({ cfg, st: { id_unidade: null, data: hoje }, idVenda, texto: `Venda de balcão #${idVenda}`, lista, cpf, nome, pagamentos, usuario });
   });
 }
 

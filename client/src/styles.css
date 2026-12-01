@@ -2475,3 +2475,27 @@ button.lk-versao{background:none!important;border:0!important;box-shadow:none!im
 .nfd-hbt{display:flex;gap:6px}
 .nfd-hbt .nfd-btn{padding:4px 10px}
 @container (max-width:560px){.nfd-item{grid-template-columns:auto minmax(0,1fr) auto}.nfd-hora{display:none}}
+
+/* PDV Cupom Fiscal (fase 438) */
+.pdv { display: flex; flex-direction: column; height: 100%; min-height: 0; background: #faf6ee; color: #3a2a18; }
+.pdv-fechado { align-items: center; justify-content: center; } .pdv-cartao { background: #fff; border: 1px solid #e2d8c5; border-radius: 12px; padding: 24px 32px; display: grid; gap: 12px; text-align: center; max-width: 440px; }
+.pdv-topo { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 8px 12px; background: #5a3a1a; color: #fff; font-size: 13px; } .pdv-topo .dr2-b { height: 28px; }
+.pdv-amb { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 10px; background: #c0392b; color: #fff; } .pdv-amb.hom { background: #e8c36a; color: #4a3a00; }
+.pdv-corpo { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 10px; padding: 10px; }
+.pdv-esq { display: flex; flex-direction: column; min-height: 0; min-width: 0; gap: 8px; }
+.pdv-busca { display: flex; gap: 6px; align-items: center; } .pdv-busca input { flex: 1; min-width: 0; height: 40px; font-size: 16px; padding: 0 12px; border: 2px solid #5a3a1a; border-radius: 8px; }
+.pdv-qtd { font-weight: 800; font-size: 18px; color: #8a4b0f; }
+.pdv-achados { list-style: none; margin: 0; padding: 0; max-height: 220px; overflow: auto; border: 1px solid #d8cdbb; border-radius: 8px; background: #fff; } .pdv-achados button { display: flex; width: 100%; gap: 8px; text-align: left; padding: 8px 10px; border: 0; border-bottom: 1px solid #eee; background: #fff; cursor: pointer; } .pdv-achados button:hover { background: #faf4ea; } .pdv-achados i { margin-left: auto; font-style: normal; font-weight: 700; }
+.pdv-itens { flex: 1; min-height: 0; overflow: auto; background: #fff; border: 1px solid #e2d8c5; border-radius: 8px; }
+.pdv-itens table { width: 100%; border-collapse: collapse; font-size: 14px; } .pdv-itens th { position: sticky; top: 0; background: #f3ecdd; text-align: left; padding: 6px 8px; font-size: 12px; } .pdv-itens td { padding: 6px 8px; border-bottom: 1px solid #f0e8d8; } .pdv-itens .d { text-align: right; white-space: nowrap; }
+.pdv-vazio { text-align: center; color: #8a7a62; padding: 28px !important; } .pdv-canc { opacity: .5; text-decoration: line-through; }
+.pdv-lk { border: 0; background: transparent; color: #8a4b0f; cursor: pointer; font: inherit; text-decoration: underline dotted; } .pdv-x { border: 0; background: transparent; cursor: pointer; font-size: 15px; color: #a33; }
+.pdv-dir { display: flex; flex-direction: column; gap: 8px; min-width: 0; } .pdv-dir .dr2-b { height: auto; min-height: 34px; padding: 6px 10px; text-align: left; }
+.pdv-total { background: #2f2417; color: #fff; border-radius: 10px; padding: 12px 16px; display: grid; gap: 2px; text-align: right; } .pdv-total b { font-size: 34px; } .pdv-total small { opacity: .75; }
+.pdv-c { display: grid; gap: 3px; font-size: 12px; } .pdv-c select { height: 32px; } .pdv-pagar { min-height: 52px !important; font-size: 18px; text-align: center !important; }
+.pdv-modal { position: fixed; inset: 0; z-index: 90; background: rgba(0,0,0,.45); display: grid; place-items: center; padding: 10px; }
+.pdv-dlg { background: #faf6ee; border-radius: 12px; padding: 18px 20px; width: min(460px, 96vw); max-height: 92vh; overflow: auto; display: grid; gap: 10px; box-shadow: 0 8px 30px rgba(0,0,0,.4); } .pdv-dlg.pdv-largo { width: min(860px, 97vw); } .pdv-dlg h3 { margin: 0; display: flex; justify-content: space-between; align-items: center; }
+.pdv-grande { font-size: 34px; font-weight: 800; margin: 0; text-align: center; } .pdv-troco { font-size: 20px; text-align: center; color: #1c6b34; margin: 0; } .pdv-aviso { color: #a33; font-weight: 600; margin: 0; white-space: pre-wrap; } .pdv-rel { margin: 0; font-size: 13px; }
+.pdv-acoes { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; } .pdv-bts { display: flex; gap: 4px; justify-content: flex-end; } .pdv-bts .dr2-b { height: 26px; padding: 0 8px; }
+.pdv-pg { display: grid; grid-template-columns: 1fr 120px auto; gap: 6px; } .pdv-pg select, .pdv-pg input { height: 34px; min-width: 0; } .pdv-cartao-dados { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+@media (max-width: 800px) { .pdv-corpo { grid-template-columns: 1fr; overflow: auto; } }

@@ -1,0 +1,52 @@
+import { Router } from 'express';
+import { pool } from '../db.js';
+import * as p from '../services/pdv.js';
+import * as nf from '../services/nfce.js';
+import { audita } from '../services/auditoria.js';
+
+// PDV "Cupom Fiscal" (venda de balcão). O operador é o usuário logado.
+const router = Router();
+const op = (req) => String(req.user?.usuario ?? 'operador');
+
+router.get('/produtos', async (req, res) => res.json(await p.buscaProdutos(req.query.q)));
+router.get('/vendedores', async (_req, res) => { const [r] = await pool.query("select id, coalesce(nullif(apelido, ''), nome) as nome from tb_funcionarios where ativo = 'True' order by nome"); res.json(r); });
+router.get('/formas', async (_req, res) => { const c = await nf.getConfig(); res.json({ formas: nf.FORMAS, maquininhas: c.maquininhas ?? [], nfce_ativa: !!c.ativo, ambiente: c.ambiente, pedir_cpf: !!c.pedir_cpf, imprimir_automatico: !!c.imprimir_automatico, exigir_dados_cartao: !!c.exigir_dados_cartao }); });
+
+router.get('/caixa', async (req, res) => { const c = await p.caixaAberto(op(req)); res.json(c ? await p.resumoCaixa(c.id) : null); });
+router.post('/caixa/abrir', async (req, res) => {
+  const id = await p.abrirCaixa(op(req), req.body?.valor ?? 0);
+  audita(res, { efeito: `PDV: caixa ${id} aberto (R$ ${Number(req.body?.valor ?? 0).toFixed(2)})` });
+  res.json(await p.resumoCaixa(id));
+});
+router.post('/caixa/movimento', async (req, res) => {
+  const r = await p.movimento(op(req), req.body?.tipo, req.body?.valor, req.body?.motivo);
+  audita(res, { efeito: `PDV: ${req.body?.tipo} de R$ ${Number(req.body?.valor).toFixed(2)}` });
+  res.json(r);
+});
+router.post('/caixa/fechar', async (req, res) => {
+  const r = await p.fecharCaixa(op(req), req.body?.contado, req.body?.observacao);
+  audita(res, { efeito: `PDV: caixa ${r.caixa.id} fechado (diferença R$ ${Number(r.caixa.diferenca).toFixed(2)})` });
+  res.json(r);
+});
+router.get('/caixas', async (req, res) => res.json(await p.listaCaixas(req.query)));
+router.get('/caixas/:id', async (req, res) => res.json(await p.resumoCaixa(Number(req.params.id))));
+
+router.post('/vendas', async (req, res) => {
+  const r = await p.finalizaVenda(op(req), req.body ?? {});
+  audita(res, { efeito: `PDV: venda ${r.id} R$ ${r.total.toFixed(2)} — ${r.status}${r.nfce ? ` NFC-e ${r.nfce.serie}/${r.nfce.numero}` : ''}` });
+  res.json(r);
+});
+router.get('/vendas', async (req, res) => res.json(await p.listaVendas(req.query)));
+router.get('/vendas/:id', async (req, res) => res.json(await p.detalheVenda(Number(req.params.id))));
+router.post('/vendas/:id/emitir', async (req, res) => {
+  const r = await p.reemiteVenda(op(req), Number(req.params.id));
+  audita(res, { efeito: `PDV: NFC-e da venda ${r.id} — ${r.status}` });
+  res.json(r);
+});
+router.post('/vendas/:id/cancelar', async (req, res) => {
+  const r = await p.cancelaVenda(op(req), Number(req.params.id), req.body?.motivo);
+  audita(res, { efeito: `PDV: venda ${r.id} CANCELADA` });
+  res.json(r);
+});
+router.get('/relatorio', async (req, res) => res.json(await p.relatorio(req.query)));
+export default router;

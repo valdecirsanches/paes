@@ -13,7 +13,7 @@ const S = { campo: { display: 'grid', gap: 3, fontSize: 13 }, sec: { border: '1p
 /** Programação diária ▸ 🧾 NFC-e. Emitir: itens do cliente/dia + CPF/CNPJ + pagamentos. ⚙ Configurar: mesma organização do app Facil (loja física). */
 /** Imprime o cupom da NFC-e (bobina 80 mm, com QR Code) na impressora definida em Ferramentas › Configurar impressoras ("Cupom da NFC-e").
  *  Sem impressora definida nesta estação, cai no diálogo do navegador com o MESMO cupom (não no DANFE em A4). */
-async function imprimeCupom(id) {
+export async function imprimeCupom(id) {
   const d = await api.get(`/nfce/${id}/cupom`);
   const doc = await montaCupomNfce(d);
   const como = await imprimirDocumento('nfce', { ...doc, semNavegador: false }, (t, m) => mensagem(t === 'erro' ? 'erro' : 'aviso', m));
