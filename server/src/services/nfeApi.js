@@ -76,7 +76,7 @@ export function onboarding({ cnpj, razaoSocial, uf, regimeTributario, ambientePa
 }
 export const empresaPorCnpjStatus = (cnpj) => chamar('GET', `/api/empresas/por-cnpj/${cnpj}`);
 export const healthApi = async () => { // /health é liberado sem token
-  try { const r = await fetch(`${base()}/health`, { signal: AbortSignal.timeout(8000) }); return { ok: r.ok, status: r.status }; } catch (e) { return { ok: false, erro: e.cause?.code || e.message }; }
+  try { const r = await fetch(`${base()}/health`, { signal: AbortSignal.timeout(8000) }); let j = null; try { j = await r.json(); } catch { /* sem JSON */ } return { ok: r.ok, status: r.status, versao: j?.versao ?? null, commit: j?.commit ?? null }; } catch (e) { return { ok: false, erro: e.cause?.code || e.message }; }
 };
 
 /** Cadastro do A3: só o certificado público (.cer) — sem .pfx e sem PIN. A resposta traz o tokenAgente (uma única vez). */

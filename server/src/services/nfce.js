@@ -208,8 +208,17 @@ export function emitirNfce({ idStatus, ids, cpf, nome, pagamentos, usuario }) {
       await salvaConfig({ [col]: numero + 1 });
       return { id, numero, serie: cfg.serie, total, chave: doc.chaveAcesso, status: 'AUTORIZADA', ambiente: cfg.ambiente };
     }
-    const msg = r.status === 422 ? `${doc.status === 300 ? 'Denegada' : 'Rejeitada'} pela SEFAZ: ${doc.codigoStatusRetorno ?? ''} ${motivoDe(doc)}`.trim() : `Erro da API de emissão (HTTP ${r.status}): ${motivoDe(doc)}`;
-    await pool.query('update tb_nfce set status = ?, erro = ?, resposta = ? where id = ?', [r.status === 422 ? 'REJEITADA' : 'ERRO', msg.slice(0, 500), JSON.stringify(doc).slice(0, 20000), id]);
+    let extra = '';
+    if (r.status >= 500) {
+      const bruto = JSON.stringify(doc).slice(0, 600);
+      const h = await api.healthApi().catch(() => ({}));
+      const [ma, mi] = String(h?.versao ?? '').split('.').map((n) => parseInt(n, 10) || 0);
+      extra = `\nResposta da API: ${bruto}\nVersão da API: ${h?.versao ?? 'não informada'}${h?.versao && (ma < 1 || (ma === 1 && mi < 2)) ? ' — ANTERIOR à 1.2.0, que é a que emite NFC-e (atualize o autorizador).' : ''}`;
+    }
+    const msg0 = r.status === 422 ? `${doc.status === 300 ? 'Denegada' : 'Rejeitada'} pela SEFAZ: ${doc.codigoStatusRetorno ?? ''} ${motivoDe(doc)}`.trim() : `Erro da API de emissão (HTTP ${r.status}): ${motivoDe(doc)}`;
+    const msg = msg0 + extra;
+    const enviado = { ...json, csc: json.csc ? '***' : undefined, configuracao: { ...json.configuracao, csc: '***' } };
+    await pool.query('update tb_nfce set status = ?, erro = ?, resposta = ? where id = ?', [r.status === 422 ? 'REJEITADA' : 'ERRO', msg.slice(0, 1500), JSON.stringify({ resposta: doc, enviado }).slice(0, 60000), id]);
     throw new AppError(502, msg);
   });
 }

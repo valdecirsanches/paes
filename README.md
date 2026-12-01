@@ -1020,6 +1020,9 @@ O campo numérico da Diária/Programação fixa (Extra, Preço, Cada, Qtde…) p
 ## Fase 220 — Diária: abas na lateral esquerda, na vertical
 As abas **Programação diária / Programação fixa / Reclamações** saíram da linha acima da grade e ficam na **lateral esquerda, na vertical** (texto de baixo para cima, como no sistema antigo), ganhando uma linha inteira para a edição e a grade.
 
+## Fase 423 — NFC-e: erro 500 da API mostra a resposta e a versão
+Em HTTP 5xx a mensagem traz o corpo da resposta da API e a versão (/health; NFC-e exige 1.2.0+). O JSON enviado (CSC mascarado) fica gravado em tb_nfce.resposta para diagnóstico.
+
 ## Fase 422 — NFC-e: corrige "Unknown column 'pagamentos'"
 A tabela tb_nfce criada por fase anterior não tinha todas as colunas; agora o servidor completa as que faltam (ALTER TABLE) ao iniciar a NFC-e. Reiniciar a API.
 
