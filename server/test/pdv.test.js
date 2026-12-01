@@ -50,3 +50,25 @@ test('PDV: venda no balcão com NFC-e desativada grava itens/pagamentos e conclu
     assert.equal(gravados[0][5], 6); // total
   } finally { pool.query = orig; }
 });
+
+test('WhatsApp: número normalizado, requisições WAHA e Evolution e texto do recibo', async () => {
+  const w = await import('../src/services/whatsapp.js');
+  assert.equal(w.normalizaNumero('(11) 91234-5678'), '5511912345678'); assert.equal(w.normalizaNumero('+55 11 3333-4444'), '551133334444');
+  assert.throws(() => w.normalizaNumero('123'), /inválido/);
+  const { pool } = await import('../src/db.js'); const orig = pool.query; const f = globalThis.fetch; const chamadas = [];
+  let cfg = { ativo: true, provedor: 'waha', url: 'http://wa:3000', apikey: 'k', sessao: 'Levpao' };
+  pool.query = async (s) => (/from tb_config_app/.test(String(s)) ? [[{ valor: JSON.stringify(cfg) }]] : [[]]);
+  globalThis.fetch = async (u, o) => { chamadas.push([u, o.method, o.headers, JSON.parse(o.body ?? 'null')]); return { status: 200, text: async () => '{"status":"WORKING"}' }; };
+  try {
+    await w.enviarTexto('11912345678', 'oi');
+    assert.equal(chamadas[0][0], 'http://wa:3000/api/sendText'); assert.equal(chamadas[0][2]['X-Api-Key'], 'k'); assert.deepEqual(chamadas[0][3], { session: 'Levpao', chatId: '5511912345678@c.us', text: 'oi' });
+    await w.enviarPdf('11912345678', Buffer.from('x'), 'a.pdf', 'cap'); assert.equal(chamadas[1][3].file.data, 'eA=='); assert.equal(chamadas[1][0], 'http://wa:3000/api/sendFile');
+    assert.equal((await w.status()).estado, 'conectado');
+    cfg = { ...cfg, provedor: 'evolution' };
+    await w.enviarTexto('11912345678', 'oi'); assert.equal(chamadas.at(-1)[0], 'http://wa:3000/message/sendText/Levpao'); assert.equal(chamadas.at(-1)[2].apikey, 'k'); assert.deepEqual(chamadas.at(-1)[3], { number: '5511912345678', text: 'oi' });
+    await w.enviarPdf('11912345678', Buffer.from('x'), 'a.pdf', 'c'); assert.equal(chamadas.at(-1)[3].mediatype, 'document');
+    cfg = { ...cfg, ativo: false }; await assert.rejects(w.enviarTexto('11912345678', 'x'), /desativado/);
+  } finally { pool.query = orig; globalThis.fetch = f; }
+  const t = w.textoRecibo({ venda: { id: 9, total: 6, itens: [{ descricao: 'PAO', qtde: 2, valor: 6 }] }, cupom: null, final: 'Obrigado!' });
+  assert.match(t, /2 × PAO — R\$ 6,00/); assert.match(t, /Total: R\$ 6,00/); assert.match(t, /Obrigado!/);
+});

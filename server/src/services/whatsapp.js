@@ -1,0 +1,132 @@
+import { pool } from '../db.js';
+import { AppError, invalid } from '../errors.js';
+
+/**
+ * WhatsApp pelo WAHA ou pela Evolution API (servidor do próprio cliente). Sessão/instância padrão: "Levpao".
+ * Configuração em tb_config_app (chave whatsapp_config); a chave da API nunca volta para a tela.
+ */
+const CHAVE = 'whatsapp_config';
+export const PADRAO = { ativo: false, provedor: 'waha', url: '', apikey: '', sessao: 'Levpao', mensagem_final: '' };
+
+export async function getConfig() {
+  await pool.query('create table if not exists tb_config_app (chave varchar(60) primary key, valor text null, atualizado_em datetime null)');
+  const [[r]] = await pool.query('select valor from tb_config_app where chave = ?', [CHAVE]);
+  let v = {}; try { v = r?.valor ? JSON.parse(r.valor) : {}; } catch { v = {}; }
+  return { ...PADRAO, ...v };
+}
+export const publica = ({ apikey, ...c }) => ({ ...c, tem_apikey: Boolean(apikey) });
+export async function salvaConfig(b) {
+  const atual = await getConfig();
+  const prov = ['waha', 'evolution'].includes(b.provedor) ? b.provedor : atual.provedor;
+  const url = b.url !== undefined ? String(b.url).trim().replace(/\/+$/, '') : atual.url;
+  if (url && !/^https?:\/\/[^\s]+$/i.test(url)) throw invalid('Endereço do servidor inválido (ex.: http://servidor:3000).');
+  const sessao = b.sessao !== undefined ? String(b.sessao).trim() : atual.sessao;
+  if (!/^[A-Za-z0-9_-]{2,40}$/.test(sessao)) throw invalid('Nome da sessão: 2 a 40 letras, números, _ ou - (padrão: Levpao).');
+  const novo = { ativo: b.ativo !== undefined ? !!b.ativo : atual.ativo, provedor: prov, url, sessao,
+    apikey: b.apikey ? String(b.apikey).trim() : atual.apikey, mensagem_final: b.mensagem_final !== undefined ? String(b.mensagem_final).slice(0, 300) : atual.mensagem_final };
+  await pool.query('insert into tb_config_app (chave, valor, atualizado_em) values (?,?, now()) on duplicate key update valor = values(valor), atualizado_em = now()', [CHAVE, JSON.stringify(novo)]);
+  return novo;
+}
+
+/** Número como o WhatsApp espera: só dígitos, com DDI 55 quando vier com DDD (10 ou 11 dígitos). */
+export function normalizaNumero(v) {
+  let d = String(v ?? '').replace(/\D/g, '').replace(/^0+/, '');
+  if (d.length === 10 || d.length === 11) d = `55${d}`;
+  if (!/^\d{12,15}$/.test(d)) throw invalid('Número de WhatsApp inválido. Informe DDD + número (ex.: 11 91234-5678).');
+  return d;
+}
+
+async function chama(c, method, path, body, extra = {}) {
+  if (!c.url) throw new AppError(422, 'Informe o endereço do servidor do WhatsApp na configuração.');
+  const headers = { 'Content-Type': 'application/json', Accept: 'application/json', ...(c.apikey ? (c.provedor === 'waha' ? { 'X-Api-Key': c.apikey } : { apikey: c.apikey }) : {}), ...extra };
+  let res;
+  try { res = await fetch(`${c.url}${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body), signal: AbortSignal.timeout(25000) }); } catch (e) {
+    throw new AppError(502, `Não consegui falar com o servidor do WhatsApp (${c.url}): ${e.name === 'TimeoutError' ? 'tempo esgotado' : e.message}`);
+  }
+  const txt = await res.text(); let b; try { b = JSON.parse(txt); } catch { b = { texto: txt.slice(0, 300) }; }
+  return { status: res.status, body: b };
+}
+const motivo = (r) => r.body?.message ?? r.body?.error ?? r.body?.response?.message ?? r.body?.texto ?? JSON.stringify(r.body).slice(0, 200);
+const exige = async () => { const c = await getConfig(); if (!c.ativo) throw new AppError(422, 'O WhatsApp está desativado. Ative em Outros ▸ Configuração WhatsApp.'); return c; };
+
+/** Cria a sessão (WAHA) ou instância (Evolution) com o nome configurado e inicia; se já existir, só inicia. */
+export async function criarSessao() {
+  const c = await getConfig();
+  if (c.provedor === 'waha') {
+    const r = await chama(c, 'POST', '/api/sessions', { name: c.sessao, start: true });
+    if (r.status >= 400) { // já existe: inicia
+      const s = await chama(c, 'POST', `/api/sessions/${encodeURIComponent(c.sessao)}/start`, {});
+      if (s.status >= 400 && s.status !== 422) throw new AppError(502, `WAHA recusou criar/iniciar a sessão (HTTP ${r.status}): ${motivo(r)}`);
+    }
+  } else {
+    const r = await chama(c, 'POST', '/instance/create', { instanceName: c.sessao, integration: 'WHATSAPP-BAILEYS', qrcode: true });
+    if (r.status >= 400 && ![403, 409].includes(r.status)) throw new AppError(502, `Evolution recusou criar a instância (HTTP ${r.status}): ${motivo(r)}`);
+  }
+  return status();
+}
+
+/** { estado: 'conectado'|'aguardando_qr'|'iniciando'|'parado'|'inexistente'|'erro', bruto } */
+export async function status() {
+  const c = await getConfig();
+  if (c.provedor === 'waha') {
+    const r = await chama(c, 'GET', `/api/sessions/${encodeURIComponent(c.sessao)}`);
+    if (r.status === 404) return { estado: 'inexistente', provedor: c.provedor, sessao: c.sessao };
+    if (r.status >= 400) throw new AppError(502, `WAHA respondeu HTTP ${r.status}: ${motivo(r)}`);
+    const st = String(r.body?.status ?? '').toUpperCase();
+    return { estado: ({ WORKING: 'conectado', SCAN_QR_CODE: 'aguardando_qr', STARTING: 'iniciando', STOPPED: 'parado', FAILED: 'erro' })[st] ?? 'erro', detalhe: st, provedor: c.provedor, sessao: c.sessao, numero: r.body?.me?.id ?? null };
+  }
+  const r = await chama(c, 'GET', `/instance/connectionState/${encodeURIComponent(c.sessao)}`);
+  if (r.status === 404) return { estado: 'inexistente', provedor: c.provedor, sessao: c.sessao };
+  if (r.status >= 400) throw new AppError(502, `Evolution respondeu HTTP ${r.status}: ${motivo(r)}`);
+  const st = String(r.body?.instance?.state ?? r.body?.state ?? '').toLowerCase();
+  return { estado: ({ open: 'conectado', connecting: 'aguardando_qr', close: 'parado' })[st] ?? 'erro', detalhe: st, provedor: c.provedor, sessao: c.sessao };
+}
+
+/** QR Code para ler no celular (data URL de imagem) ou null se já estiver conectado. */
+export async function qrCode() {
+  const c = await getConfig();
+  if (c.provedor === 'waha') {
+    const r = await chama(c, 'GET', `/api/${encodeURIComponent(c.sessao)}/auth/qr`);
+    if (r.status >= 400) return null;
+    return r.body?.data ? `data:${r.body.mimetype || 'image/png'};base64,${r.body.data}` : null;
+  }
+  const r = await chama(c, 'GET', `/instance/connect/${encodeURIComponent(c.sessao)}`);
+  if (r.status >= 400) throw new AppError(502, `Evolution não entregou o QR Code (HTTP ${r.status}): ${motivo(r)}`);
+  const b64 = r.body?.base64; return b64 ? (String(b64).startsWith('data:') ? b64 : `data:image/png;base64,${b64}`) : null;
+}
+
+export async function desconectar() {
+  const c = await getConfig();
+  const r = c.provedor === 'waha' ? await chama(c, 'POST', `/api/sessions/${encodeURIComponent(c.sessao)}/logout`, {}) : await chama(c, 'DELETE', `/instance/logout/${encodeURIComponent(c.sessao)}`);
+  if (r.status >= 400) throw new AppError(502, `Não foi possível desconectar (HTTP ${r.status}): ${motivo(r)}`);
+}
+
+export async function enviarTexto(numero, texto) {
+  const c = await exige(); const n = normalizaNumero(numero);
+  const r = c.provedor === 'waha' ? await chama(c, 'POST', '/api/sendText', { session: c.sessao, chatId: `${n}@c.us`, text: texto })
+    : await chama(c, 'POST', `/message/sendText/${encodeURIComponent(c.sessao)}`, { number: n, text: texto });
+  if (r.status >= 400) throw new AppError(502, `O WhatsApp recusou a mensagem (HTTP ${r.status}): ${motivo(r)}`);
+  return { ok: true, numero: n };
+}
+
+export async function enviarPdf(numero, buffer, nomeArquivo, legenda) {
+  const c = await exige(); const n = normalizaNumero(numero); const data = buffer.toString('base64');
+  const r = c.provedor === 'waha'
+    ? await chama(c, 'POST', '/api/sendFile', { session: c.sessao, chatId: `${n}@c.us`, file: { mimetype: 'application/pdf', filename: nomeArquivo, data }, caption: legenda })
+    : await chama(c, 'POST', `/message/sendMedia/${encodeURIComponent(c.sessao)}`, { number: n, mediatype: 'document', mimetype: 'application/pdf', fileName: nomeArquivo, caption: legenda, media: data });
+  if (r.status >= 400) throw new AppError(502, `O WhatsApp recusou o arquivo (HTTP ${r.status}): ${motivo(r)}`);
+  return { ok: true, numero: n };
+}
+
+const moeda = (v) => `R$ ${Number(v || 0).toFixed(2).replace('.', ',')}`;
+/** Texto do recibo da venda (usa os dados da NFC-e autorizada quando houver; senão, os itens da venda). */
+export function textoRecibo({ venda, cupom, final }) {
+  const itens = cupom?.itens?.length ? cupom.itens.map((i) => ({ d: i.descricao, q: i.qtde, v: i.total })) : venda.itens.map((i) => ({ d: i.descricao, q: i.qtde, v: i.valor }));
+  const l = [`*${cupom?.emitente?.fantasia || cupom?.emitente?.nome || 'Levpão'}*`, `Venda nº ${venda.id}`, ''];
+  for (const i of itens) l.push(`${String(i.q).replace('.', ',')} × ${i.d} — ${moeda(i.v)}`);
+  l.push('', `*Total: ${moeda(cupom?.total ?? venda.total)}*`);
+  if (cupom?.numero) l.push(`NFC-e ${cupom.serie}/${cupom.numero}${cupom.ambiente === 'homologacao' ? ' (homologação — sem valor fiscal)' : ''}`);
+  if (cupom?.urlChave) l.push(`Consulte: ${cupom.urlChave}`);
+  if (final) l.push('', final);
+  return l.join('\n');
+}

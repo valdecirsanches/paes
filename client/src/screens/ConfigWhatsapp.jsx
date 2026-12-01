@@ -1,0 +1,55 @@
+import { useCallback, useEffect, useState } from 'react';
+import { api } from '../api.js';
+import { entrada, mensagem } from '../components/toast.jsx';
+
+const ROT = { conectado: ['✅ Conectado', '#1c6b34'], aguardando_qr: ['📱 Aguardando leitura do QR Code', '#8a6a00'], iniciando: ['⏳ Iniciando…', '#8a6a00'], parado: ['⛔ Parado / desconectado', '#a33'], inexistente: ['Sessão ainda não criada', '#a33'], erro: ['⚠ Com erro', '#a33'] };
+
+/** Outros ▸ Configuração WhatsApp: servidor WAHA ou Evolution API, sessão "Levpao", QR Code e teste de envio. */
+export default function ConfigWhatsapp() {
+  const [c, setC] = useState(null);
+  const [f, setF] = useState({});
+  const [st, setSt] = useState(null);
+  const [qr, setQr] = useState(null);
+  const [ocupado, setOcupado] = useState(false);
+  const erro = (e) => mensagem('erro', e.message);
+  const carrega = useCallback(() => api.get('/whatsapp/config').then((r) => { setC(r); setF({ ativo: r.ativo, provedor: r.provedor, url: r.url, sessao: r.sessao, mensagem_final: r.mensagem_final, apikey: '' }); }).catch(erro), []);
+  const confere = useCallback(async () => { try { const s = await api.get('/whatsapp/status'); setSt(s); if (s.estado === 'aguardando_qr') setQr((await api.get('/whatsapp/qr')).qr); else setQr(null); return s; } catch (e) { setSt({ estado: 'erro', detalhe: e.message }); setQr(null); return null; } }, []);
+  useEffect(() => { carrega(); }, [carrega]);
+  useEffect(() => { if (c?.url) confere(); }, [c?.url, confere]);
+  useEffect(() => { if (st?.estado !== 'aguardando_qr' && st?.estado !== 'iniciando') return undefined; const t = setInterval(confere, 5000); return () => clearInterval(t); }, [st?.estado, confere]);
+  const set = (k, v) => setF((x) => ({ ...x, [k]: v }));
+  const exec = async (fn, ok) => { setOcupado(true); try { const r = await fn(); if (ok) mensagem('ok', ok); return r; } catch (e) { erro(e); return null; } finally { setOcupado(false); } };
+  const salva = () => exec(async () => { const r = await api.put('/whatsapp/config', f); setC(r); set('apikey', ''); }, 'Configuração do WhatsApp salva.');
+  const cria = async () => { await salva(); await exec(async () => { setSt(await api.post('/whatsapp/sessao', {})); }, null); await confere(); };
+  const teste = async () => { const n = await entrada('Número para o teste (DDD + número):'); if (n === null) return; exec(() => api.post('/whatsapp/teste', { numero: n }), 'Mensagem de teste enviada.'); };
+  const desconecta = () => exec(async () => { await api.post('/whatsapp/desconectar', {}); await confere(); }, 'Sessão desconectada.');
+  if (!c) return <p style={{ padding: 16 }}>Carregando…</p>;
+  const [rot, cor] = ROT[st?.estado] ?? ['Sem verificação', '#666'];
+  const L = { display: 'grid', gap: 3, fontSize: 13 };
+  return (
+    <div style={{ padding: 14, display: 'grid', gap: 12, maxWidth: 720, overflow: 'auto', height: '100%', boxSizing: 'border-box' }}>
+      <h2 style={{ margin: 0 }}>💬 Configuração do WhatsApp</h2>
+      <p style={{ margin: 0, fontSize: 13, opacity: .8 }}>Usa o seu servidor <b>WAHA</b> ou <b>Evolution API</b>. A sessão padrão se chama <b>Levpao</b>. No PDV, “📲 WhatsApp” envia o recibo e o cupom em PDF ao cliente.</p>
+      <label style={{ display: 'flex', gap: 8, alignItems: 'center' }}><input type="checkbox" checked={!!f.ativo} onChange={(e) => set('ativo', e.target.checked)} /> Enviar pelo WhatsApp (ativo)</label>
+      <div style={{ display: 'grid', gap: 10, gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))' }}>
+        <label style={L}>Servidor<select value={f.provedor} onChange={(e) => set('provedor', e.target.value)}><option value="waha">WAHA</option><option value="evolution">Evolution API</option></select></label>
+        <label style={L}>Nome da sessão / instância<input value={f.sessao ?? ''} onChange={(e) => set('sessao', e.target.value)} placeholder="Levpao" /></label>
+        <label style={{ ...L, gridColumn: '1 / -1' }}>Endereço do servidor<input value={f.url ?? ''} onChange={(e) => set('url', e.target.value)} placeholder="ex.: http://192.168.0.10:3000" /></label>
+        <label style={{ ...L, gridColumn: '1 / -1' }}>Chave da API (X-Api-Key / apikey){c.tem_apikey && <small style={{ color: '#1c6b34' }}>salva — deixe em branco para manter</small>}<input type="password" autoComplete="new-password" value={f.apikey ?? ''} onChange={(e) => set('apikey', e.target.value)} /></label>
+        <label style={{ ...L, gridColumn: '1 / -1' }}>Mensagem no fim do recibo (opcional)<input value={f.mensagem_final ?? ''} onChange={(e) => set('mensagem_final', e.target.value)} placeholder="ex.: Obrigado pela preferência!" /></label>
+      </div>
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+        <button type="button" className="dr2-b prim" disabled={ocupado} onClick={salva}>💾 Salvar</button>
+        <button type="button" className="dr2-b" disabled={ocupado || !c.url && !f.url} onClick={cria}>➕ Criar/iniciar sessão “{f.sessao || 'Levpao'}”</button>
+        <button type="button" className="dr2-b" disabled={ocupado} onClick={confere}>🔄 Verificar</button>
+        <button type="button" className="dr2-b" disabled={ocupado || st?.estado !== 'conectado'} onClick={teste}>✉ Enviar teste</button>
+        <button type="button" className="dr2-b" disabled={ocupado || st?.estado !== 'conectado'} onClick={desconecta}>⏏ Desconectar</button>
+      </div>
+      <div style={{ border: '1px solid #e2d8c5', borderRadius: 8, padding: 12, background: '#fff', display: 'grid', gap: 8 }}>
+        <b style={{ color: cor }}>{rot}</b>{st?.detalhe && st.estado === 'erro' && <small style={{ color: '#a33', whiteSpace: 'pre-wrap' }}>{st.detalhe}</small>}
+        {st?.numero && <small>Número: {st.numero}</small>}
+        {qr && <div style={{ display: 'grid', gap: 6, justifyItems: 'center' }}><img src={qr} alt="QR Code do WhatsApp" style={{ width: 260, height: 260, background: '#fff' }} /><small>No celular: WhatsApp ▸ Aparelhos conectados ▸ Conectar um aparelho ▸ leia este código.</small></div>}
+      </div>
+    </div>
+  );
+}

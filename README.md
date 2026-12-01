@@ -1020,6 +1020,9 @@ O campo numérico da Diária/Programação fixa (Extra, Preço, Cada, Qtde…) p
 ## Fase 220 — Diária: abas na lateral esquerda, na vertical
 As abas **Programação diária / Programação fixa / Reclamações** saíram da linha acima da grade e ficam na **lateral esquerda, na vertical** (texto de baixo para cima, como no sistema antigo), ganhando uma linha inteira para a edição e a grade.
 
+## Fase 440 — WhatsApp (WAHA/Evolution) + envio no PDV
+`services/whatsapp.js` + `routes/whatsapp.js` (`/api/whatsapp/*`), configuração em `tb_config_app` (`whatsapp_config`; a chave da API nunca volta à tela). WAHA: `POST /api/sessions`, `/api/sendText`, `/api/sendFile`, `GET /api/{sessao}/auth/qr`; Evolution: `/instance/create`, `/instance/connect`, `/message/sendText|sendMedia`. Tela **Outros ▸ Configuração WhatsApp**. PDV: `POST /api/pdv/vendas/:id/whatsapp {numero}` envia texto e o PDF da NFC-e. Não testado contra um servidor real.
+
 ## Fase 439 — PDV: F3 quantidade, F5 preço unitário
 Item selecionado (clique) ou o último lançado; sem itens, F3 define a quantidade do próximo. O servidor aceita `preco` por item (preço informado pelo operador) e usa o do cadastro quando não vem.
 

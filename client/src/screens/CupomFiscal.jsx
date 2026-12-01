@@ -94,6 +94,10 @@ export default function CupomFiscal({ ativa = true }) {
       else if (r.nfce && cfg?.imprimir_automatico) imprimeCupom(r.nfce.id).catch((e) => mensagem('erro', e.message));
     } catch (e) { mensagem('erro', e.message); } finally { setOcupado(false); }
   };
+  const zap = async (id) => {
+    const n = await entrada('WhatsApp do cliente (DDD + número):'); if (n === null) return;
+    setOcupado(true); try { const r = await api.post(`/pdv/vendas/${id}/whatsapp`, { numero: n }); mensagem('ok', r.pdf ? 'Recibo e cupom em PDF enviados por WhatsApp.' : 'Recibo enviado por WhatsApp (sem PDF).'); } catch (e) { mensagem('erro', e.message); } finally { setOcupado(false); }
+  };
   const reemite = async (id) => { setOcupado(true); try { const r = await api.post(`/pdv/vendas/${id}/emitir`, {}); if (r.status === 'SEM_NFCE') mensagem('erro', `NFC-e não saiu: ${r.erro}`); else { mensagem('ok', 'NFC-e autorizada.'); if (feita?.id === id) setFeita((f) => ({ ...f, ...r })); } carregaCaixa(); if (vendas) abreVendas(); } catch (e) { mensagem('erro', e.message); } finally { setOcupado(false); } };
   const abreVendas = () => api.get(`/pdv/vendas?de=${hoje()}&ate=${hoje()}`).then(async (v) => setVendas({ lista: v, rel: await api.get(`/pdv/relatorio?de=${hoje()}&ate=${hoje()}`) })).catch((e) => mensagem('erro', e.message));
   const cancelaVenda = async (v) => {
@@ -166,6 +170,7 @@ export default function CupomFiscal({ ativa = true }) {
           <div className="pdv-acoes">
             {feita.nfce && <><button type="button" className="dr2-b prim" onClick={() => imprimeCupom(feita.nfce.id).catch((e) => mensagem('erro', e.message))}>🖨 Imprimir cupom</button><button type="button" className="dr2-b" onClick={() => abreCupom(feita.nfce.id).catch((e) => mensagem('erro', e.message))}>PDF A4</button></>}
             {feita.status === 'SEM_NFCE' && <button type="button" className="dr2-b prim" disabled={ocupado} onClick={() => reemite(feita.id)}>↻ Tentar emitir a NFC-e de novo</button>}
+            <button type="button" className="dr2-b" disabled={ocupado} onClick={() => zap(feita.id)}>📲 WhatsApp</button>
             <button type="button" className="dr2-b" onClick={novaVenda}>Nova venda</button>
           </div>
         </div></div>
@@ -177,7 +182,7 @@ export default function CupomFiscal({ ativa = true }) {
           <div className="pdv-itens"><table><thead><tr><th>Nº</th><th>Hora</th><th>Total</th><th>NFC-e</th><th>Situação</th><th /></tr></thead><tbody>
             {vendas.lista.map((v) => (
               <tr key={v.id} className={v.status === 'CANCELADA' ? 'pdv-canc' : ''}><td>{v.id}</td><td>{String(v.criado_em).slice(11, 16)}</td><td>{moeda(v.total)}</td><td>{v.nfce_numero ? `${v.nfce_serie}/${v.nfce_numero}` : '—'}</td><td>{v.status === 'SEM_NFCE' ? '⚠ sem NFC-e' : v.status === 'CANCELADA' ? 'cancelada' : 'concluída'}</td>
-                <td className="pdv-bts">{v.status === 'SEM_NFCE' && <button type="button" className="dr2-b" onClick={() => reemite(v.id)}>↻ NFC-e</button>}{v.id_nfce && v.status !== 'CANCELADA' && <button type="button" className="dr2-b" onClick={() => imprimeCupom(v.id_nfce).catch((e) => mensagem('erro', e.message))}>🖨</button>}{v.status !== 'CANCELADA' && <button type="button" className="dr2-b" onClick={() => cancelaVenda(v)}>✖ Cancelar</button>}</td></tr>))}
+                <td className="pdv-bts">{v.status === 'SEM_NFCE' && <button type="button" className="dr2-b" onClick={() => reemite(v.id)}>↻ NFC-e</button>}{v.id_nfce && v.status !== 'CANCELADA' && <button type="button" className="dr2-b" onClick={() => imprimeCupom(v.id_nfce).catch((e) => mensagem('erro', e.message))}>🖨</button>}{v.status !== 'CANCELADA' && <button type="button" className="dr2-b" onClick={() => zap(v.id)} title="Enviar por WhatsApp">📲</button>}{v.status !== 'CANCELADA' && <button type="button" className="dr2-b" onClick={() => cancelaVenda(v)}>✖ Cancelar</button>}</td></tr>))}
             {!vendas.lista.length && <tr><td colSpan={6} className="pdv-vazio">Nenhuma venda hoje.</td></tr>}</tbody></table></div>
         </div></div>
       )}

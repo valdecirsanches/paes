@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { pool } from '../db.js';
 import * as p from '../services/pdv.js';
 import * as nf from '../services/nfce.js';
+import * as wa from '../services/whatsapp.js';
 import { audita } from '../services/auditoria.js';
 
 // PDV "Cupom Fiscal" (venda de balcão). O operador é o usuário logado.
@@ -47,6 +48,17 @@ router.post('/vendas/:id/cancelar', async (req, res) => {
   const r = await p.cancelaVenda(op(req), Number(req.params.id), req.body?.motivo);
   audita(res, { efeito: `PDV: venda ${r.id} CANCELADA` });
   res.json(r);
+});
+router.post('/vendas/:id/whatsapp', async (req, res) => {
+  const venda = await p.detalheVenda(Number(req.params.id));
+  const numero = req.body?.numero; const c = await wa.getConfig();
+  let cupom = null; let pdf = null;
+  if (venda.id_nfce) { cupom = await nf.cupomDados(venda.id_nfce).catch(() => null); pdf = await nf.cupomPdf(venda.id_nfce).catch(() => null); }
+  await wa.enviarTexto(numero, wa.textoRecibo({ venda, cupom, final: c.mensagem_final }));
+  let anexo = false;
+  if (pdf) { try { await wa.enviarPdf(numero, pdf, `NFC-e-${cupom?.numero ?? venda.id}.pdf`, 'Cupom fiscal (NFC-e)'); anexo = true; } catch { /* o texto já foi */ } }
+  audita(res, { efeito: `PDV: venda ${venda.id} enviada por WhatsApp${anexo ? ' com PDF' : ''}` });
+  res.json({ ok: true, pdf: anexo });
 });
 router.get('/relatorio', async (req, res) => res.json(await p.relatorio(req.query)));
 export default router;
