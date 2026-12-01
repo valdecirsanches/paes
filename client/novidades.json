@@ -1,4 +1,5 @@
 [
+  {"fase": 426, "itens": ["NFC-e: nas rejeições da SEFAZ (6xx) a mensagem mostra quantidade × unitário = valor enviados em cada item."]},
   {"fase": 425, "itens": ["NFC-e: corrigida a rejeição 629 da SEFAZ (valor do produto diferente de unitário × quantidade)."]},
   {"fase": 424, "itens": ["NFC-e: corrigido o erro de CST 20 (redução de base do ICMS) — a nota agora envia base, alíquotas e valores de ICMS/PIS/COFINS como a NF-e."]},
   {"fase": 423, "itens": ["NFC-e: quando a API de emissão devolve erro 500, a mensagem passa a mostrar a resposta dela e a versão da API (NFC-e exige 1.2.0 ou mais)."]},

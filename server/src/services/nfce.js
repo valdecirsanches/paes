@@ -231,6 +231,9 @@ export function emitirNfce({ idStatus, ids, cpf, nome, pagamentos, usuario }) {
       extra = `\nResposta da API: ${bruto}\nVersão da API: ${h?.versao ?? 'não informada'}${h?.versao && (ma < 1 || (ma === 1 && mi < 2)) ? ' — ANTERIOR à 1.2.0, que é a que emite NFC-e (atualize o autorizador).' : ''}`;
     }
     const msg0 = r.status === 422 ? `${doc.status === 300 ? 'Denegada' : 'Rejeitada'} pela SEFAZ: ${doc.codigoStatusRetorno ?? ''} ${motivoDe(doc)}`.trim() : `Erro da API de emissão (HTTP ${r.status}): ${motivoDe(doc)}`;
+    if (r.status === 422 && /^6[0-9]{2}$/.test(String(doc.codigoStatusRetorno ?? ''))) {
+      extra += `\nEnviado (fase ${process.env.APP_FASE ?? '425+'}): ` + (json.itens ?? []).slice(0, 6).map((it) => `${it.codigo}: ${it.quantidade} × ${it.valorUnitario} = ${it.valorBruto}`).join(' | ');
+    }
     const msg = msg0 + extra;
     const enviado = { ...json, csc: json.csc ? '***' : undefined, configuracao: { ...json.configuracao, csc: '***' } };
     await pool.query('update tb_nfce set status = ?, erro = ?, resposta = ? where id = ?', [r.status === 422 ? 'REJEITADA' : 'ERRO', msg.slice(0, 1500), JSON.stringify({ resposta: doc, enviado }).slice(0, 60000), id]);
