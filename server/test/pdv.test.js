@@ -132,3 +132,29 @@ test('NFC-e da programação: documento e nome vêm da unidade (ou do cliente) e
     linha = { u_cnpj: '', u_razao: '', u_nome: 'Y', c_cnpj: '', c_razao: 'Z' }; assert.match((await consumidorDoStatus(1)).aviso, /não tem CPF\/CNPJ/);
   } finally { pool.query = orig; }
 });
+
+test('Relatório de NFC-e: consulta por período, CSV, PDF e ZIP de XMLs válido', async () => {
+  const { relatorioNfce, csvRelatorio, pdfRelatorio, zipArquivos, crc32 } = await import('../src/services/nfceRelatorio.js');
+  const { inflateRawSync } = await import('node:zlib');
+  const { pool } = await import('../src/db.js'); const orig = pool.query; let sqlVisto = '';
+  pool.query = async (s, a) => {
+    if (/from tb_nfce n left join/.test(String(s))) { sqlVisto = `${s} ${a}`; return [[
+      { id: 1, criado_em: '2026-12-01 10:00:00', serie: 1, numero: 5, ambiente: 'producao', status: 'AUTORIZADA', chave: '3512'.padEnd(44, '1'), protocolo: '1', cpf: '', total: '12.50', id_venda: 9, unidade: null },
+      { id: 2, criado_em: '2026-12-01 11:00:00', serie: 1, numero: 6, ambiente: 'producao', status: 'CANCELADA', chave: '3512'.padEnd(44, '2'), protocolo: '2', cpf: '11222333000181', total: '7.50', id_status: 3, unidade: 'ESCOLA A', cancelamento_justificativa: 'erro de digitacao "x"' }]]; }
+    return [[]];
+  };
+  try {
+    await assert.rejects(relatorioNfce({ de: '2026-12-02', ate: '2026-12-01' }), /maior que a final/);
+    const r = await relatorioNfce({ de: '2026-12-01', ate: '2026-12-31', ambiente: 'producao' });
+    assert.match(sqlVisto, /n\.ambiente = \?/); assert.equal(r.resumo.autorizadas.qtd, 1); assert.equal(r.resumo.autorizadas.valor, 12.5); assert.equal(r.resumo.canceladas.valor, 7.5); assert.equal(r.resumo.liquido, 12.5);
+    assert.equal(r.notas[0].origem, 'PDV — venda 9'); assert.equal(r.notas[1].origem, 'Programação — ESCOLA A');
+    const csv = csvRelatorio(r).toString('utf8'); assert.match(csv, /^﻿"Data\/hora";/); assert.match(csv, /"12,50"/); assert.match(csv, /""x""/);
+    const pdf = await pdfRelatorio(r, 'LEVPAO'); assert.equal(pdf.subarray(0, 5).toString(), '%PDF-');
+  } finally { pool.query = orig; }
+  const xml = Buffer.from('<nfe>ação</nfe>'.repeat(50)); const zip = zipArquivos([{ nome: 'a-nfce.xml', conteudo: xml }, { nome: 'b-nfce.xml', conteudo: Buffer.from('x') }]);
+  const eocd = zip.length - 22; assert.equal(zip.readUInt32LE(eocd), 0x06054b50); assert.equal(zip.readUInt16LE(eocd + 10), 2);
+  const cd = zip.readUInt32LE(eocd + 16); assert.equal(zip.readUInt32LE(cd), 0x02014b50);
+  const lo = zip.readUInt32LE(cd + 42); const csz = zip.readUInt32LE(cd + 20); const nl = zip.readUInt16LE(lo + 26);
+  const dados = inflateRawSync(zip.subarray(lo + 30 + nl, lo + 30 + nl + csz)); assert.ok(dados.equals(xml)); assert.equal(zip.readUInt32LE(cd + 16), crc32(xml));
+  assert.equal(crc32(Buffer.from('123456789')), 0xCBF43926);
+});

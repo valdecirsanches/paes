@@ -1020,6 +1020,9 @@ O campo numérico da Diária/Programação fixa (Extra, Preço, Cada, Qtde…) p
 ## Fase 220 — Diária: abas na lateral esquerda, na vertical
 As abas **Programação diária / Programação fixa / Reclamações** saíram da linha acima da grade e ficam na **lateral esquerda, na vertical** (texto de baixo para cima, como no sistema antigo), ganhando uma linha inteira para a edição e a grade.
 
+## Fase 450 — Relatório de NFC-e por período + e-mail à contabilidade
+`services/nfceRelatorio.js` e rotas em `routes/nfce.js`: `GET /api/nfce/relatorio` (+ `.csv`, `.pdf`), `GET /relatorio/email` (propõe PARA = `tb_nfe_config.nfe_email_contabilidade`, CC = `email_cc`, assunto e mensagem) e `POST /relatorio/email` (usa o SMTP de `tb_nfe_config` via `emailNfe.js`; anexos PDF/CSV/XML-zip). O ZIP é gerado sem dependência nova (deflate + CRC32) e foi conferido com `zipfile` do Python. Período pela data de emissão (`tb_nfce.criado_em`); origem = programação (unidade) ou PDV (venda). Máximo de 400 XMLs por e-mail.
+
 ## Fase 449 — consumidor da diária pelo cliente da programação
 `consumidorDoStatus` agora junta o cliente por `coalesce(tb_status.id_cliente, tb_unidades.id_cliente)` e devolve `aviso` quando o documento falta ou é inválido (mostrado em toast ao abrir a emissão).
 

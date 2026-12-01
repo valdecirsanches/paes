@@ -1,6 +1,9 @@
 import { Router } from 'express';
-import { AppError } from '../errors.js';
+import { AppError, invalid } from '../errors.js';
 import * as n from '../services/nfce.js';
+import { pool } from '../db.js';
+import { listaEmails, criaTransporte, enviaEmail } from '../services/emailNfe.js';
+import * as rel from '../services/nfceRelatorio.js';
 import * as wa from '../services/whatsapp.js';
 import { audita } from '../services/auditoria.js';
 
@@ -25,6 +28,40 @@ router.post('/status/:id/emitir', async (req, res) => {
   const r = await n.emitirNfce({ idStatus: Number(req.params.id), ids, cpf: req.body?.cpf, nome: req.body?.nome, pagamentos: req.body?.pagamentos, usuario: req.user?.usuario });
   audita(res, { efeito: `NFC-e ${r.serie}/${r.numero} ${r.ambiente} autorizada (R$ ${r.total})` });
   res.json(r);
+});
+// ---- Relatório de NFC-e do período (tela, PDF, CSV e e-mail para a contabilidade) ----
+const filtroRel = (q) => ({ de: q.de, ate: q.ate, ambiente: q.ambiente, status: q.status });
+router.get('/relatorio', async (req, res) => res.json(await rel.relatorioNfce(filtroRel(req.query))));
+router.get('/relatorio.csv', async (req, res) => {
+  const r = await rel.relatorioNfce(filtroRel(req.query));
+  res.setHeader('Content-Type', 'text/csv; charset=utf-8'); res.setHeader('Content-Disposition', `attachment; filename="nfce-${r.de}-a-${r.ate}.csv"`); res.send(rel.csvRelatorio(r));
+});
+router.get('/relatorio.pdf', async (req, res) => {
+  const r = await rel.relatorioNfce(filtroRel(req.query)); const [[e]] = await pool.query('select razao, fantasia from tb_nfe_config limit 1').catch(() => [[{}]]);
+  res.setHeader('Content-Type', 'application/pdf'); res.setHeader('Content-Disposition', `inline; filename="nfce-${r.de}-a-${r.ate}.pdf"`); res.send(await rel.pdfRelatorio(r, e?.fantasia || e?.razao || ''));
+});
+// Destinatários propostos: PARA = e-mails da contabilidade; CC = cópia (e-mail de cópia da configuração da NF-e).
+router.get('/relatorio/email', async (req, res) => {
+  const [[cfg]] = await pool.query('select * from tb_nfe_config limit 1').catch(() => [[null]]);
+  const c = cfg ?? {};
+  const r = req.query.de && req.query.ate ? await rel.relatorioNfce(filtroRel(req.query)).catch(() => null) : null;
+  const emp = c.fantasia || c.razao || '';
+  res.json({ smtp: !!String(c.email_servidor ?? '').trim(), para: listaEmails(c.nfe_email_contabilidade).ok, cc: listaEmails(c.email_cc).ok,
+    assunto: `Relatório de NFC-e${req.query.de ? ` ${String(req.query.de).split('-').reverse().join('/')} a ${String(req.query.ate).split('-').reverse().join('/')}` : ''}${emp ? ` - ${emp}` : ''}`,
+    mensagem: `Prezados,\n\nSegue o relatório das NFC-e emitidas no período${r ? `: ${r.resumo.autorizadas.qtd} autorizada(s) no valor de ${Number(r.resumo.autorizadas.valor).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })} e ${r.resumo.canceladas.qtd} cancelada(s)` : ''}.\n\nAtenciosamente,\n${emp}`.trim() });
+});
+router.post('/relatorio/email', async (req, res) => {
+  const b = req.body ?? {}; const para = listaEmails((b.para ?? []).join?.(';') ?? b.para); const cc = listaEmails((b.cc ?? []).join?.(';') ?? b.cc);
+  if (para.invalidos.length || cc.invalidos.length) throw invalid(`E-mail inválido: ${[...para.invalidos, ...cc.invalidos].join(', ')}`);
+  if (!para.ok.length) throw invalid('Informe ao menos um e-mail de destino.');
+  const r = await rel.relatorioNfce(filtroRel(b)); const [[cfg]] = await pool.query('select * from tb_nfe_config limit 1');
+  const transporte = criaTransporte(cfg); const nome = `nfce-${r.de}-a-${r.ate}`; const anexos = []; const avisos = [];
+  if (b.anexarPdf !== false) anexos.push({ filename: `${nome}.pdf`, content: await rel.pdfRelatorio(r, cfg.fantasia || cfg.razao || ''), contentType: 'application/pdf' });
+  if (b.anexarCsv) anexos.push({ filename: `${nome}.csv`, content: rel.csvRelatorio(r), contentType: 'text/csv; charset=utf-8' });
+  if (b.anexarXml) { const { arqs, falhas } = await rel.xmlsDoRelatorio(r); if (arqs.length) anexos.push({ filename: `${nome}-xml.zip`, content: rel.zipArquivos(arqs), contentType: 'application/zip' }); if (falhas.length) avisos.push(`XML não obtido de: ${falhas.slice(0, 10).join('; ')}`); }
+  const env = await enviaEmail(cfg, { para: para.ok, cc: cc.ok, assunto: String(b.assunto ?? '').trim() || `Relatório de NFC-e ${r.de} a ${r.ate}`, mensagem: String(b.mensagem ?? '').trim() || 'Segue o relatório de NFC-e em anexo.', anexos }, transporte);
+  audita(res, { efeito: `Relatório de NFC-e ${r.de} a ${r.ate} enviado por e-mail a ${para.ok.join('; ')}` });
+  res.json({ ok: true, para: para.ok, cc: cc.ok, anexos: anexos.map((a) => a.filename), avisos, ...env });
 });
 router.get('/:id/cupom', async (req, res) => res.json(await n.cupomDados(Number(req.params.id))));
 // Envia o CUPOM da NFC-e (imagem desenhada pelo navegador) + resumo em texto por WhatsApp.

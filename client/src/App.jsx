@@ -31,6 +31,7 @@ import Cargas from './screens/Cargas.jsx';
 import Login from './screens/Login.jsx';
 import { setFabrica } from './lib/perfil.js';
 import FabricaApp from './fabrica/FabricaApp.jsx';
+import RelatorioNfce from './screens/RelatorioNfce.jsx';
 import CupomFiscal from './screens/CupomFiscal.jsx';
 import ConfigWhatsapp from './screens/ConfigWhatsapp.jsx';
 import ConfigFiscal from './screens/ConfigFiscal.jsx';
@@ -73,6 +74,7 @@ const TELAS = {
   aparencia: { titulo: 'Aparência', Tela: Aparencia },
   funcionarios: { titulo: 'Cadastro de funcionários', Tela: Funcionarios },
   relnfes: { titulo: 'Relatório de NFEs', Tela: RelatorioNfes },
+  relnfce: { titulo: 'Relatório de NFC-e', Tela: RelatorioNfce },
   cupomfiscal: { titulo: 'Cupom Fiscal (PDV)', Tela: CupomFiscal },
   configwhatsapp: { titulo: 'Configuração WhatsApp', Tela: ConfigWhatsapp },
   configfiscal: { titulo: 'Configuração Fiscal', Tela: ConfigFiscal },
@@ -81,7 +83,7 @@ const TELAS = {
 // Menus do sistema antigo. Itens sem tela em TELAS ainda são de próximas fases (aparecem esmaecidos).
 const MENUS = [
   { id: 'prog', rotulo: 'Programação', icone: '🗓️', itens: [['dashboard', 'Dashboard', '📊'], ['diaria', 'Fixa/Diária', '📋'], ['conflitos', 'Verificar problemas de programação', '🔎'], ['mercadorias', 'Mercadorias', '🛒'], ['producao', 'Produção', '🥖'], ['itinerario', 'Itinerário', '🧭'], ['cargas', 'Cargas', '🚚'], ['reclamacoes', 'Reclamações', '💬']] },
-  { id: 'fat', rotulo: 'Faturamento', icone: '💳', itens: [['faturamento', 'Faturamento', '💳'], ['comandas', 'Controle de comandas', '🧾'], ['cupomfiscal', 'Cupom Fiscal (PDV)', '🧾'], ['nfe', 'NFe', '📑'], ['tributos', 'Tributos', '🏷️'], ['quitacao', 'Quitação', '💰']] },
+  { id: 'fat', rotulo: 'Faturamento', icone: '💳', itens: [['faturamento', 'Faturamento', '💳'], ['comandas', 'Controle de comandas', '🧾'], ['cupomfiscal', 'Cupom Fiscal (PDV)', '🧾'], ['relnfce', 'Relatório de NFC-e', '📊'], ['nfe', 'NFe', '📑'], ['tributos', 'Tributos', '🏷️'], ['quitacao', 'Quitação', '💰']] },
   { id: 'cad', rotulo: 'Cadastros', icone: '👥', itens: [['clientes', 'Clientes', '🏢'], ['produtos', 'Produtos', '🍞'], ['funcionarios', 'Funcionários', '🧑‍🍳'], ['usuarios', 'Usuários', '🔑']] },
   { id: 'outros', rotulo: 'Outros', icone: '📦', itens: [['extrasbaixa', 'Pedidos extras', '🛍'], ['relnfes', 'Relatório de NFEs', '📊'], ['nfsconf', 'Leitura de NFs confirmadas', '📥'], ['configfiscal', 'Configuração Fiscal', '⚙️'], ['configwhatsapp', 'Configuração WhatsApp', '💬']] },
   { id: 'ferr', rotulo: 'Ferramentas', icone: '🛠️', itens: [['impressoras', 'Configurar impressoras', '🖨️'], ['instalar', 'Instalar agente de impressão', '⬇️'], ['dispositivos', 'Dispositivos autorizados', '🖥'], ['auditoria', 'Auditoria', '🕵️'], ['telaprincipal', 'Imagem da tela principal', '🖼'], ['vozassistente', 'Voz do assistente', '🔊'], ['aparencia', 'Aparência (cores)', '🎨']] },
