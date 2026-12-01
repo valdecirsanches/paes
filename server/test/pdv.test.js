@@ -72,3 +72,17 @@ test('WhatsApp: número normalizado, requisições WAHA e Evolution e texto do r
   const t = w.textoRecibo({ venda: { id: 9, total: 6, itens: [{ descricao: 'PAO', qtde: 2, valor: 6 }] }, cupom: null, final: 'Obrigado!' });
   assert.match(t, /2 × PAO — R\$ 6,00/); assert.match(t, /Total: R\$ 6,00/); assert.match(t, /Obrigado!/);
 });
+
+test('WhatsApp: reiniciar e trocar número chamam as rotas de cada provedor', async () => {
+  const w = await import('../src/services/whatsapp.js');
+  const { pool } = await import('../src/db.js'); const orig = pool.query; const f = globalThis.fetch; const ch = [];
+  let cfg = { ativo: true, provedor: 'waha', url: 'http://wa:3000', apikey: 'k', sessao: 'Levpao' };
+  pool.query = async (s) => (/from tb_config_app/.test(String(s)) ? [[{ valor: JSON.stringify(cfg) }]] : [[]]);
+  globalThis.fetch = async (u, o) => { ch.push(`${o.method} ${u.replace('http://wa:3000', '')}`); return { status: 200, text: async () => '{"status":"SCAN_QR_CODE"}' }; };
+  try {
+    await w.reiniciar(); assert.ok(ch.includes('POST /api/sessions/Levpao/restart'));
+    ch.length = 0; await w.trocarNumero(); assert.deepEqual(ch.slice(0, 3), ['POST /api/sessions/Levpao/logout', 'POST /api/sessions/Levpao/start', 'POST /api/sessions']);
+    cfg = { ...cfg, provedor: 'evolution' }; ch.length = 0; await w.reiniciar(); assert.ok(ch.includes('PUT /instance/restart/Levpao'));
+    ch.length = 0; await w.trocarNumero(); assert.equal(ch[0], 'DELETE /instance/logout/Levpao');
+  } finally { pool.query = orig; globalThis.fetch = f; }
+});

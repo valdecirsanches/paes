@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../api.js';
-import { entrada, mensagem } from '../components/toast.jsx';
+import { confirmar, entrada, mensagem } from '../components/toast.jsx';
 
 const ROT = { conectado: ['✅ Conectado', '#1c6b34'], aguardando_qr: ['📱 Aguardando leitura do QR Code', '#8a6a00'], iniciando: ['⏳ Iniciando…', '#8a6a00'], parado: ['⛔ Parado / desconectado', '#a33'], inexistente: ['Sessão ainda não criada', '#a33'], erro: ['⚠ Com erro', '#a33'] };
 
@@ -22,6 +22,8 @@ export default function ConfigWhatsapp() {
   const salva = () => exec(async () => { const r = await api.put('/whatsapp/config', f); setC(r); set('apikey', ''); }, 'Configuração do WhatsApp salva.');
   const cria = async () => { await salva(); await exec(async () => { setSt(await api.post('/whatsapp/sessao', {})); }, null); await confere(); };
   const teste = async () => { const n = await entrada('Número para o teste (DDD + número):'); if (n === null) return; exec(() => api.post('/whatsapp/teste', { numero: n }), 'Mensagem de teste enviada.'); };
+  const reinicia = () => exec(async () => { setSt(await api.post('/whatsapp/reiniciar', {})); await confere(); }, 'Sessão reiniciada.');
+  const troca = async () => { if (!(await confirmar('Trocar o número? O WhatsApp atual será desconectado e aparecerá um novo QR Code para ler com o outro celular.'))) return; exec(async () => { setSt(await api.post('/whatsapp/trocar-numero', {})); await confere(); }, 'Número desconectado — leia o novo QR Code.'); };
   const desconecta = () => exec(async () => { await api.post('/whatsapp/desconectar', {}); await confere(); }, 'Sessão desconectada.');
   if (!c) return <p style={{ padding: 16 }}>Carregando…</p>;
   const [rot, cor] = ROT[st?.estado] ?? ['Sem verificação', '#666'];
@@ -43,6 +45,8 @@ export default function ConfigWhatsapp() {
         <button type="button" className="dr2-b" disabled={ocupado || !c.url && !f.url} onClick={cria}>➕ Criar/iniciar sessão “{f.sessao || 'Levpao'}”</button>
         <button type="button" className="dr2-b" disabled={ocupado} onClick={confere}>🔄 Verificar</button>
         <button type="button" className="dr2-b" disabled={ocupado || st?.estado !== 'conectado'} onClick={teste}>✉ Enviar teste</button>
+        <button type="button" className="dr2-b" disabled={ocupado || !c.url} onClick={reinicia}>↻ Reiniciar sessão</button>
+        <button type="button" className="dr2-b" disabled={ocupado || !c.url} onClick={troca}>📱 Trocar número</button>
         <button type="button" className="dr2-b" disabled={ocupado || st?.estado !== 'conectado'} onClick={desconecta}>⏏ Desconectar</button>
       </div>
       <div style={{ border: '1px solid #e2d8c5', borderRadius: 8, padding: 12, background: '#fff', display: 'grid', gap: 8 }}>

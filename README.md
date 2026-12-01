@@ -1020,6 +1020,9 @@ O campo numérico da Diária/Programação fixa (Extra, Preço, Cada, Qtde…) p
 ## Fase 220 — Diária: abas na lateral esquerda, na vertical
 As abas **Programação diária / Programação fixa / Reclamações** saíram da linha acima da grade e ficam na **lateral esquerda, na vertical** (texto de baixo para cima, como no sistema antigo), ganhando uma linha inteira para a edição e a grade.
 
+## Fase 441 — WhatsApp: reiniciar sessão e trocar número
+`POST /api/whatsapp/reiniciar` e `/trocar-numero` (logout + start + QR novo), só administrador.
+
 ## Fase 440 — WhatsApp (WAHA/Evolution) + envio no PDV
 `services/whatsapp.js` + `routes/whatsapp.js` (`/api/whatsapp/*`), configuração em `tb_config_app` (`whatsapp_config`; a chave da API nunca volta à tela). WAHA: `POST /api/sessions`, `/api/sendText`, `/api/sendFile`, `GET /api/{sessao}/auth/qr`; Evolution: `/instance/create`, `/instance/connect`, `/message/sendText|sendMedia`. Tela **Outros ▸ Configuração WhatsApp**. PDV: `POST /api/pdv/vendas/:id/whatsapp {numero}` envia texto e o PDF da NFC-e. Não testado contra um servidor real.
 

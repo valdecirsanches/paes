@@ -1,4 +1,5 @@
 [
+  {"fase": 441, "itens": ["Configuração WhatsApp: ↻ Reiniciar sessão e 📱 Trocar número (desconecta o atual e mostra novo QR Code)."]},
   {"fase": 440, "itens": ["Novo: Outros ▸ Configuração WhatsApp (WAHA ou Evolution API, sessão padrão “Levpao”, QR Code, status e teste) e, no Cupom Fiscal (PDV), o botão 📲 WhatsApp que envia o recibo e o cupom em PDF ao cliente."]},
   {"fase": 439, "itens": ["Cupom Fiscal (PDV): F3 altera a quantidade e F5 o preço unitário do item selecionado (clique na linha; sem seleção vale o último lançado). Preço alterado vale na nota."]},
   {"fase": 438, "itens": ["Novo: Faturamento ▸ Cupom Fiscal (PDV) — venda de balcão com abertura/fechamento de caixa, sangria e suprimento, busca por código/nome (3*código), desconto no item e na venda, CPF/CNPJ, vendedor, vários pagamentos com troco, NFC-e e cupom térmico, vendas do dia com reemissão e cancelamento."]},

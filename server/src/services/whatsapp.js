@@ -101,6 +101,24 @@ export async function desconectar() {
   if (r.status >= 400) throw new AppError(502, `Não foi possível desconectar (HTTP ${r.status}): ${motivo(r)}`);
 }
 
+/** Reinicia a sessão (WAHA: restart; Evolution: restart da instância) sem apagar o pareamento. */
+export async function reiniciar() {
+  const c = await getConfig(); const n = encodeURIComponent(c.sessao);
+  const r = c.provedor === 'waha' ? await chama(c, 'POST', `/api/sessions/${n}/restart`, {}) : await chama(c, 'PUT', `/instance/restart/${n}`, {});
+  if (r.status === 404) return criarSessao();
+  if (r.status >= 400) throw new AppError(502, `Não foi possível reiniciar a sessão (HTTP ${r.status}): ${motivo(r)}`);
+  return status();
+}
+
+/** Trocar o número: desloga o WhatsApp atual e reinicia a sessão para gerar um novo QR Code. */
+export async function trocarNumero() {
+  const c = await getConfig(); const n = encodeURIComponent(c.sessao);
+  const r = c.provedor === 'waha' ? await chama(c, 'POST', `/api/sessions/${n}/logout`, {}) : await chama(c, 'DELETE', `/instance/logout/${n}`);
+  if (r.status >= 400 && r.status !== 404 && r.status !== 422 && r.status !== 400) throw new AppError(502, `Não foi possível desconectar o número atual (HTTP ${r.status}): ${motivo(r)}`);
+  if (c.provedor === 'waha') await chama(c, 'POST', `/api/sessions/${n}/start`, {}); // após o logout a sessão fica parada
+  return criarSessao();
+}
+
 export async function enviarTexto(numero, texto) {
   const c = await exige(); const n = normalizaNumero(numero);
   const r = c.provedor === 'waha' ? await chama(c, 'POST', '/api/sendText', { session: c.sessao, chatId: `${n}@c.us`, text: texto })
