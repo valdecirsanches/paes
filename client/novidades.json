@@ -1,4 +1,5 @@
 [
+  {"fase": 428, "itens": ["NFC-e: tela reorganizada (botões Emitir/Salvar sempre visíveis no rodapé, abas e cabeçalho fixos).", "NFC-e: depois de autorizada, 🖨 Imprimir cupom (e Abrir PDF); a opção 'Imprimir automaticamente' da configuração agora funciona."]},
   {"fase": 427, "itens": ["NFC-e: corrigida a rejeição 1033 (grupo de redução de alíquota do IBS/CBS), igual à NF-e."]},
   {"fase": 426, "itens": ["NFC-e: nas rejeições da SEFAZ (6xx) a mensagem mostra quantidade × unitário = valor enviados em cada item."]},
   {"fase": 425, "itens": ["NFC-e: corrigida a rejeição 629 da SEFAZ (valor do produto diferente de unitário × quantidade)."]},

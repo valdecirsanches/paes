@@ -168,3 +168,19 @@ test('nfce: IBS/CBS com redução (CST 200, class. 200003) envia o grupo de redu
   assert.equal(g.reducaoAliquotaIbsUf, 100); assert.equal(g.reducaoAliquotaCbs, 100);
   assert.equal(g.aliquotaEfetivaIbsUf, 0); assert.equal(g.aliquotaEfetivaCbs, 0);
 });
+
+test('nfce: cupomPdf só para nota autorizada e usa o documento da API', async () => {
+  const { pool } = await import('../src/db.js');
+  const api = await import('../src/services/nfeApi.js');
+  const m = await import('../src/services/nfce.js');
+  const orig = pool.query; let linha = { status: 'ERRO', documento_id: null };
+  pool.query = async () => [[linha]];
+  try {
+    await assert.rejects(m.cupomPdf(1), /autorizada/);
+    linha = { status: 'AUTORIZADA', documento_id: 'doc-1' };
+    const origFetch = globalThis.fetch; let url = '';
+    process.env.NFE_API_URL ??= 'http://api.local'; process.env.NFE_API_TOKEN ??= 'x';
+    globalThis.fetch = async (u) => { url = String(u); return new Response(Buffer.from('%PDF-1.4'), { status: 200, headers: { 'content-type': 'application/pdf' } }); };
+    try { const b = await m.cupomPdf(1); assert.match(url, /\/api\/nfe\/doc-1\/danfe\.pdf/); assert.equal(b.toString(), '%PDF-1.4'); } finally { globalThis.fetch = origFetch; }
+  } finally { pool.query = orig; }
+});

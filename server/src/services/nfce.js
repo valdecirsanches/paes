@@ -245,6 +245,16 @@ export function emitirNfce({ idStatus, ids, cpf, nome, pagamentos, usuario }) {
 
 export async function listaNfce(idStatus) {
   await garante();
-  const [rows] = await pool.query('select id, numero, serie, ambiente, status, chave, total, erro, criado_em from tb_nfce where id_status = ? order by id desc limit 50', [idStatus]);
+  const [rows] = await pool.query('select id, numero, serie, ambiente, status, chave, total, erro, criado_em, if(documento_id is null or documento_id = \'\', 0, 1) as tem_pdf from tb_nfce where id_status = ? order by id desc limit 50', [idStatus]);
   return rows;
+}
+
+/** PDF do cupom (DANFE NFC-e) gerado pela API de emissão, a partir do documento autorizado. */
+export async function cupomPdf(id) {
+  const [[n]] = await pool.query('select status, documento_id from tb_nfce where id = ?', [id]);
+  if (!n) throw new AppError(404, 'NFC-e não encontrada.');
+  if (n.status !== 'AUTORIZADA' || !n.documento_id) throw new AppError(422, 'Só há cupom para NFC-e autorizada.');
+  const r = await api.danfePdf(n.documento_id, 'retrato');
+  if (r.status !== 200 || !r.buffer?.length) throw new AppError(502, `A API de emissão não entregou o PDF do cupom (HTTP ${r.status}).`);
+  return r.buffer;
 }
