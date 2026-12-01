@@ -723,19 +723,30 @@ router.post('/email', async (req, res) => {
 let colunaZap = false;
 async function garanteColunaZap() {
   if (colunaZap) return;
-  const [c] = await pool.query("show columns from tb_clientes like 'whatsapp'");
-  if (!c.length) await pool.query('alter table tb_clientes add column whatsapp varchar(20) null');
+  for (const t of ['tb_clientes', 'tb_unidades']) {
+    const [c] = await pool.query(`show columns from ${t} like 'whatsapp'`);
+    if (!c.length) await pool.query(`alter table ${t} add column whatsapp varchar(20) null`);
+  }
   colunaZap = true;
 }
-/** Número sugerido: o lembrado (whatsapp) → fone do cliente → telefone da unidade → em branco. */
+/**
+ * Número sugerido, sem vazar o digitado de uma nota para outras: com unidade na nota vale o da UNIDADE (WhatsApp lembrado → telefone cadastrado);
+ * sem unidade vale o do CLIENTE (WhatsApp lembrado → fone cadastrado). Telefone cadastrado menor que 10 dígitos não serve. Nada → em branco.
+ */
 async function numeroSugerido(nfe) {
   await garanteColunaZap();
-  const [[r]] = await pool.query('select (select whatsapp from tb_clientes where id = ?) as zap, (select fone from tb_clientes where id = ?) as fone, (select telefone from tb_unidades where id = ?) as tel', [nfe.id_cliente ?? 0, nfe.id_cliente ?? 0, nfe.id_unidade ?? 0]);
   const dig = (v) => String(v ?? '').replace(/\D/g, '');
-  if (dig(r?.zap)) return { numero: dig(r.zap), origem: 'lembrado' };
-  const fone = dig(r?.fone).split('').length >= 10 ? dig(r?.fone) : '';
-  if (fone) return { numero: fone, origem: 'cadastro do cliente' };
-  if (dig(r?.tel).length >= 10) return { numero: dig(r.tel), origem: 'telefone da unidade' };
+  const bom = (v) => (dig(v).length >= 10 ? dig(v) : '');
+  const [[u]] = nfe.id_unidade ? await pool.query('select whatsapp, telefone from tb_unidades where id = ?', [nfe.id_unidade]) : [[null]];
+  if (bom(u?.whatsapp)) return { numero: bom(u.whatsapp), origem: 'WhatsApp lembrado desta unidade' };
+  if (bom(u?.telefone)) return { numero: bom(u.telefone), origem: 'telefone cadastrado da unidade' };
+  if (nfe.id_unidade) { // unidade sem telefone: o do cliente só se for o cadastrado (nunca o lembrado de outra unidade)
+    const [[c]] = await pool.query('select fone from tb_clientes where id = ?', [nfe.id_cliente ?? 0]);
+    return bom(c?.fone) ? { numero: bom(c.fone), origem: 'telefone cadastrado do cliente' } : { numero: '', origem: '' };
+  }
+  const [[c]] = await pool.query('select whatsapp, fone from tb_clientes where id = ?', [nfe.id_cliente ?? 0]);
+  if (bom(c?.whatsapp)) return { numero: bom(c.whatsapp), origem: 'WhatsApp lembrado do cliente' };
+  if (bom(c?.fone)) return { numero: bom(c.fone), origem: 'telefone cadastrado do cliente' };
   return { numero: '', origem: '' };
 }
 router.get('/:id/whatsapp', async (req, res) => {
@@ -754,7 +765,8 @@ router.post('/:id/whatsapp', async (req, res) => {
   for (const a of anexos.filter((x) => req.body?.enviarXml !== false || x.contentType === 'application/pdf')) {
     try { await wa.enviarArquivo(numero, a.content, a.filename, a.contentType, a.filename.endsWith('.pdf') ? `DANFE NFe ${nfe.nfe_numero}` : `XML NFe ${nfe.nfe_numero}`); enviados.push(a.filename); } catch (e) { enviados.push(`${a.filename} (falhou: ${e.message})`); }
   }
-  await garanteColunaZap(); if (nfe.id_cliente) await pool.query('update tb_clientes set whatsapp = ? where id = ?', [numero.replace(/^55/, '').slice(0, 20), nfe.id_cliente]).catch(() => {});
+  await garanteColunaZap();
+  { const [tabela, alvo] = nfe.id_unidade ? ['tb_unidades', nfe.id_unidade] : ['tb_clientes', nfe.id_cliente]; if (alvo) await pool.query(`update ${tabela} set whatsapp = ? where id = ?`, [numero.replace(/^55/, '').slice(0, 20), alvo]).catch(() => {}); } // lembra só onde a nota pertence (unidade; sem unidade, cliente)
   await evento(pool, id, 'EMAIL', { resposta: `WhatsApp: ${numero}`, obs: `NFe enviada por WhatsApp`, retorno: JSON.stringify({ via: 'whatsapp', numero, enviados }) }).catch(() => {});
   audita(res, { efeito: `NFe ${nfe.nfe_numero} enviada por WhatsApp a ${numero}` });
   res.json({ ok: true, numero, enviados });

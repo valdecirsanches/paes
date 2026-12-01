@@ -27,7 +27,7 @@ export default function RelatorioNfes({ onFechar }) {
   const [ord, setOrd] = useState(null); // [coluna, 1|-1]
   const [ocupado, setOcupado] = useState(false);
   const [aviso, setAviso] = useState(null);
-  const [calAberto, setCalAberto] = useState(() => (typeof window !== 'undefined' ? window.innerHeight > 900 : true)); // em notebook os calendários ficam recolhidos para a lista de clientes ter espaço
+  const [calAberto, setCalAberto] = useState(false); // calendários sempre recolhidos por padrão (só os campos de data); o botão "calendários" abre se precisar
   const busca = useBusca(clientes, ['codigo', 'razao_social']);
   useEffect(() => { api.get('/nfs/clientes').then(setClientes).catch((e) => setAviso({ tipo: 'erro', m: e.message })); }, []);
 

@@ -1020,6 +1020,9 @@ O campo numérico da Diária/Programação fixa (Extra, Preço, Cada, Qtde…) p
 ## Fase 220 — Diária: abas na lateral esquerda, na vertical
 As abas **Programação diária / Programação fixa / Reclamações** saíram da linha acima da grade e ficam na **lateral esquerda, na vertical** (texto de baixo para cima, como no sistema antigo), ganhando uma linha inteira para a edição e a grade.
 
+## Fase 452 — imagem de abertura do WhatsApp; número por unidade; calendários recolhidos
+`tb_whatsapp_imagem` (id 1, mediumblob) + `GET/PUT/DELETE /api/whatsapp/imagem` (PUT/DELETE só admin; PNG/JPEG conferidos pelos bytes iniciais, ≤ 3 MB). `enviarTexto` e `enviarImagem` mandam a imagem ANTES (`abertura:false` desliga); arquivos (DANFE/XML) não repetem; falha na imagem não impede a mensagem. NFe: `numeroSugerido` — com unidade na nota: `tb_unidades.whatsapp` → telefone da unidade → fone do cliente (cadastrado); sem unidade: `tb_clientes.whatsapp` → fone; o número digitado é lembrado só na unidade (ou no cliente, se a nota não tem unidade). Valores lembrados no cliente pela fase 451 só aparecem em notas SEM unidade.
+
 ## Fase 451 — Relatório de NFEs (ativos, grade maior), NFe por WhatsApp
 `GET /nfs/clientes` só `ativo = 'ATIVO'`; tela com datas compactas e calendários recolhíveis (aberto só se a janela tem > 900 px de altura). NFe: `GET/POST /api/nfe/:id/whatsapp` (texto + DANFE PDF + XML opcional; `tb_clientes.whatsapp` criada sozinha e atualizada com o número usado; sugestão = whatsapp → fone do cliente → telefone da unidade). `whatsapp.enviarArquivo` genérico. Clonar agora fica em Mais opções ▾ › Outras opções.
 **Desconto no DANFE (sem alteração):** o JSON enviado ao autorizador não leva `valorDesconto` (o desconto está embutido no preço); o campo existe na API (docs/EMISSAO_NFE.md), então a coluna DESC do DANFE só aparece se o sistema o enviar.

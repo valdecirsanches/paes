@@ -14,7 +14,36 @@ export async function getConfig() {
   let v = {}; try { v = r?.valor ? JSON.parse(r.valor) : {}; } catch { v = {}; }
   return { ...PADRAO, ...v };
 }
-export const publica = ({ apikey, ...c }) => ({ ...c, tem_apikey: Boolean(apikey) });
+export const publica = ({ apikey, ...c }, img = null) => ({ ...c, tem_apikey: Boolean(apikey), imagem: img ? { nome: img.nome, tipo: img.tipo, bytes: img.bytes } : null });
+
+// ---- imagem de abertura: enviada SEMPRE antes da primeira mensagem de cada envio (tabela própria; cabe uma figura de alguns MB) ----
+const TIPOS_IMG = { 'image/png': [0x89, 0x50, 0x4e, 0x47], 'image/jpeg': [0xff, 0xd8, 0xff] };
+export async function lerImagem(comDados = false) {
+  await pool.query('create table if not exists tb_whatsapp_imagem (id int primary key, nome varchar(120) null, tipo varchar(30) null, dados mediumblob null, atualizado_em datetime null)');
+  const [[r]] = await pool.query(`select nome, tipo, ${comDados ? 'dados,' : ''} length(dados) as bytes from tb_whatsapp_imagem where id = 1`);
+  return r?.bytes ? r : null;
+}
+export async function gravaImagem(buffer, nome, tipo) {
+  const magic = TIPOS_IMG[tipo];
+  if (!magic) throw invalid('Use uma imagem PNG ou JPEG.');
+  if (!magic.every((b, i) => buffer[i] === b)) throw invalid('O arquivo não parece ser uma imagem ' + (tipo === 'image/png' ? 'PNG' : 'JPEG') + '.');
+  if (buffer.length > 3 * 1024 * 1024) throw invalid('A imagem passa de 3 MB. Reduza o tamanho.');
+  await lerImagem();
+  await pool.query('insert into tb_whatsapp_imagem (id, nome, tipo, dados, atualizado_em) values (1, ?, ?, ?, now()) on duplicate key update nome = values(nome), tipo = values(tipo), dados = values(dados), atualizado_em = now()', [String(nome ?? 'imagem').slice(0, 120), tipo, buffer]);
+}
+export async function removeImagem() { await lerImagem(); await pool.query('delete from tb_whatsapp_imagem where id = 1'); }
+
+/** Envia a imagem de abertura (se houver). Falha nela não impede a mensagem principal. */
+async function enviaAbertura(c, n) {
+  try {
+    const img = await lerImagem(true); if (!img) return;
+    const data = Buffer.from(img.dados).toString('base64');
+    const r = c.provedor === 'waha'
+      ? await chama(c, 'POST', '/api/sendImage', { session: c.sessao, chatId: `${n}@c.us`, file: { mimetype: img.tipo, filename: img.nome, data } })
+      : await chama(c, 'POST', `/message/sendMedia/${encodeURIComponent(c.sessao)}`, { number: n, mediatype: 'image', mimetype: img.tipo, fileName: img.nome, media: data });
+    if (r.status >= 400) console.warn(`[WhatsApp] imagem de abertura recusada (HTTP ${r.status}): ${motivo(r)}`);
+  } catch (e) { console.warn(`[WhatsApp] imagem de abertura não enviada: ${e.message}`); }
+}
 export async function salvaConfig(b) {
   const atual = await getConfig();
   const prov = ['waha', 'evolution'].includes(b.provedor) ? b.provedor : atual.provedor;
@@ -136,8 +165,9 @@ export async function trocarNumero() {
   return c.provedor === 'waha' ? preparaQr() : criarSessao();
 }
 
-export async function enviarTexto(numero, texto) {
+export async function enviarTexto(numero, texto, { abertura = true } = {}) {
   const c = await exige(); const n = normalizaNumero(numero);
+  if (abertura) await enviaAbertura(c, n);
   const r = c.provedor === 'waha' ? await chama(c, 'POST', '/api/sendText', { session: c.sessao, chatId: `${n}@c.us`, text: texto })
     : await chama(c, 'POST', `/message/sendText/${encodeURIComponent(c.sessao)}`, { number: n, text: texto });
   if (r.status >= 400) throw new AppError(502, `O WhatsApp recusou a mensagem (HTTP ${r.status}): ${motivo(r)}`);
@@ -155,8 +185,9 @@ export async function enviarArquivo(numero, buffer, nomeArquivo, mimetype, legen
 export const enviarPdf = (numero, buffer, nomeArquivo, legenda) => enviarArquivo(numero, buffer, nomeArquivo, 'application/pdf', legenda);
 
 /** Imagem PNG (ex.: o cupom da NFC-e desenhado no navegador). */
-export async function enviarImagem(numero, buffer, nomeArquivo, legenda) {
+export async function enviarImagem(numero, buffer, nomeArquivo, legenda, { abertura = true } = {}) {
   const c = await exige(); const n = normalizaNumero(numero); const data = buffer.toString('base64');
+  if (abertura) await enviaAbertura(c, n);
   const r = c.provedor === 'waha'
     ? await chama(c, 'POST', '/api/sendImage', { session: c.sessao, chatId: `${n}@c.us`, file: { mimetype: 'image/png', filename: nomeArquivo, data }, caption: legenda })
     : await chama(c, 'POST', `/message/sendMedia/${encodeURIComponent(c.sessao)}`, { number: n, mediatype: 'image', mimetype: 'image/png', fileName: nomeArquivo, caption: legenda, media: data });
