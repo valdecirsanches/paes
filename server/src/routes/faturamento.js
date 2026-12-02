@@ -1,3 +1,4 @@
+import { qtdeCobrarComoPendente } from '../services/convertido.js';
 import { Router } from 'express';
 import { pool, tx } from '../db.js';
 import { invalid, notFound, pick } from '../errors.js';
@@ -27,23 +28,23 @@ const dividir = (cada) => (Number(cada) || 1);
 
 // ------------------------------------------------------------------ consulta principal (bAtualizarClick)
 // Mesmo SELECT do Delphi (colunas calculadas incluídas). Só o WHERE muda e entra por parâmetros.
-// qtde_pendente de item convertido (produto "converter" OU item com "Cobrar como") já faturado (fase 458/459): qtde_cobrado vem em unidades do produto "cobrar como" e não dá para subtrair da qtde do item;
-// o que falta é medido em VALOR (valor do item − valor já cobrado nas comandas). Se sobrou ao menos 1 unidade do produto cobrado (acréscimo pedido depois da NFe),
-// o item fica pendente e a próxima comanda/NFe cobra a qtde de "Cobrar como". Item quitado manualmente continua sem pendência.
+// qtde_pendente de item convertido (produto "converter" OU item com "Cobrar como") já faturado (fase 458-460): qtde_cobrado vem em unidades do produto "cobrar como" e não dá para
+// subtrair da qtde do item; o que falta = qtde do item − o que já saiu em comandas (tb_comandas_mercadorias; sem registro antigo, o valor já cobrado ÷ preço unitário do item).
+// O acréscimo pedido depois da NFe fica pendente e a próxima comanda cobra SÓ o pendente, convertido pelo preço (services/convertido.js). Quitado manualmente continua sem pendência.
 const SQL_ITENS = `
   select p.*, u.nome, u.emite_comanda_diaria, substring(p.hora,1,5) as xHora,
     (p.qtde_original + p.qtde_alterada) as qtde,
     if(p.cobranca_cancelada = 'True', 0,
       if((pr.converter = 'True' or p.conversao_id_produto > 0) and p.qtde_cobrado > 0,
         if(p.quitado_manualmente = 'True' or coalesce(p.produto_preco, 0) <= 0, 0,
-          if((truncate((p.qtde_original + p.qtde_alterada) / p.produto_preco_cada, 3) * truncate(p.produto_preco, 3))
-             - coalesce((select sum(truncate(d.preco, 3) * truncate(d.qtde / if(d.preco_cada = 0, 1, d.preco_cada), 3))
-                           from tb_comandas_detalhes d where d.id_diaria = p.id), 0)
-             >= greatest(coalesce(p.conversao_produto_preco, 0) / if(coalesce(p.conversao_produto_preco_cada, 0) = 0, 1, p.conversao_produto_preco_cada), 0.01),
-            truncate(((truncate((p.qtde_original + p.qtde_alterada) / p.produto_preco_cada, 3) * truncate(p.produto_preco, 3))
-              - coalesce((select sum(truncate(d.preco, 3) * truncate(d.qtde / if(d.preco_cada = 0, 1, d.preco_cada), 3))
-                            from tb_comandas_detalhes d where d.id_diaria = p.id), 0))
-              / (p.produto_preco / p.produto_preco_cada), 3),
+          if(truncate((p.qtde_original + p.qtde_alterada)
+               - coalesce(nullif((select sum(m.qtde) from tb_comandas_mercadorias m where m.id_diaria = p.id), 0),
+                          coalesce((select sum(truncate(d.preco, 3) * truncate(d.qtde / if(d.preco_cada = 0, 1, d.preco_cada), 3))
+                                      from tb_comandas_detalhes d where d.id_diaria = p.id), 0) / (p.produto_preco / p.produto_preco_cada)), 3) >= 0.001,
+            truncate((p.qtde_original + p.qtde_alterada)
+               - coalesce(nullif((select sum(m.qtde) from tb_comandas_mercadorias m where m.id_diaria = p.id), 0),
+                          coalesce((select sum(truncate(d.preco, 3) * truncate(d.qtde / if(d.preco_cada = 0, 1, d.preco_cada), 3))
+                                      from tb_comandas_detalhes d where d.id_diaria = p.id), 0) / (p.produto_preco / p.produto_preco_cada)), 3),
             0)),
         truncate((p.qtde_original + p.qtde_alterada) - p.qtde_cobrado, 3))) as qtde_pendente,
     if(p.cobranca_cancelada = 'True', 0, p.qtde_quitado) as xqtde_quitado,
@@ -323,8 +324,11 @@ router.post('/comandas', async (req, res) => {
         // mercadoria convertida: registra o que saiu e cobra o produto de conversão
         await c.query('insert into tb_comandas_mercadorias set ?', [{
           id_comanda: idc, id_diaria: l.id, data: l.data, hora: l.hora, descricao: l.produto_descricao_expedicao, qtde: pend }]);
+        // já faturado antes (acréscimo depois da NFe): cobra só o pendente convertido pelo preço; primeira cobrança: a qtde de "Cobrar como"
+        const qtdeConv = Number(l.qtde_cobrado) > 0 ? qtdeCobrarComoPendente({ pendente: pend, ...l }) : Number(l.conversao_produto_qtde);
+        if (!(qtdeConv > 0)) continue;
         detalhes.push({ diaria: l.id, data: l.data, hora: l.hora, id_produto: l.id_produto_conversao, produto_codigo: l.conversao_produto_codigo,
-          descricao_generica: l.conversao_produto_descricao, preco: l.conversao_produto_preco, preco_cada: l.conversao_produto_preco_cada, qtde: l.conversao_produto_qtde });
+          descricao_generica: l.conversao_produto_descricao, preco: l.conversao_produto_preco, preco_cada: l.conversao_produto_preco_cada, qtde: qtdeConv });
       } else if (l.id_produto && pend !== 0 && Number(l.produto_preco) > 0 && l.converter !== 'True' && !cancelada) {
         detalhes.push({ diaria: l.id, data: l.data, hora: l.hora, id_produto: l.id_produto, produto_codigo: l.produto_codigo,
           descricao_generica: l.produto_descricao, preco: l.produto_preco, preco_cada: l.produto_preco_cada, qtde: pend });

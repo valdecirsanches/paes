@@ -189,3 +189,12 @@ test('acesso remoto: validação, senha e link', async () => {
   assert.equal(a.link({ id: '', senha: 'x' }), '');
   assert.equal(JSON.stringify(a.publica({ senha: 'x', id: '1' })).includes('"senha"'), false);
 });
+
+test('item convertido já faturado: cobra só o pendente convertido pelo preço', async () => {
+  const { qtdeCobrarComoPendente: q } = await import('../src/services/convertido.js');
+  const l = { produto_preco: 13.57, produto_preco_cada: 33, conversao_produto_preco: 0.69, conversao_produto_preco_cada: 1 };
+  assert.equal(q({ pendente: 65, ...l }), 39); // caso WEENER: 390 − 55 + 39 = 374 pães de leite na NFe
+  assert.equal(q({ pendente: 0, ...l }), 0);
+  assert.equal(q({ pendente: 10, ...l, conversao_produto_preco: 0 }), 0);
+  assert.equal(q({ pendente: 10, ...l, produto_preco: 0 }), 0);
+});
