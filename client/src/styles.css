@@ -2510,3 +2510,10 @@ button.lk-versao{background:none!important;border:0!important;box-shadow:none!im
 .rn-cal-bt{float:right;border:0;background:none;color:var(--cor-btn);cursor:pointer;font:inherit;font-size:12px;font-weight:500}
 .rn-clientes li button{padding:7px 8px;line-height:1.25}
 @media (max-height:900px){.rn-lado{width:340px}.rn-clientes{min-height:calc(100vh - 290px)}}
+/* Cargas: data do filtro com o dobro do tamanho (fase 456) */
+.cgf-data input[type=date]{font-size:52px;height:70px;padding:2px 12px;width:auto}
+.cgf-data input[type=date]::-webkit-calendar-picker-indicator{width:40px;height:40px;cursor:pointer}
+.cgf-data .cgf-atu{height:70px;font-size:20px}
+.cg-lado .cg-filtros input[type=date]{font-size:35px;height:68px;width:356px;min-width:356px;padding:0 10px}
+.cg-lado .cg-filtros input[type=date]::-webkit-calendar-picker-indicator{width:34px;height:34px;cursor:pointer}
+.cg-lado .cg-atu-ico{width:68px;height:68px;font-size:34px}

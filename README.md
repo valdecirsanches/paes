@@ -1020,6 +1020,9 @@ O campo numérico da Diária/Programação fixa (Extra, Preço, Cada, Qtde…) p
 ## Fase 220 — Diária: abas na lateral esquerda, na vertical
 As abas **Programação diária / Programação fixa / Reclamações** saíram da linha acima da grade e ficam na **lateral esquerda, na vertical** (texto de baixo para cima, como no sistema antigo), ganhando uma linha inteira para a edição e a grade.
 
+## Fase 456 — Cargas: data do filtro com o dobro do tamanho
+Campo de data (e botão de atualizar) da tela Roteiro de cargas ampliados em 100% (fonte 17,5→35 px, altura 34→68 px; na fábrica 26→52 px). Só CSS.
+
 ## Fase 455 — Fila de impressão no agente (etiquetas de Cargas que paravam no meio)
 Causa: o sistema esperava a impressora terminar cada lote de 20 etiquetas, com prazos fixos (30 s no navegador/túnel, 15 s + 4 s por etiqueta no script do Windows, que **removia o trabalho da fila** ao estourar, e 8 s no total para impressora de rede). Com 97 etiquetas só saíam ~22. Agora (agente 1.6.0): `POST /imprimir` com `assincrono:true` volta na hora e o agente imprime em segundo plano na fila do destino; o andamento sai em `GET /status › impressao` (`pendentes`, `feitos`, `falhas`, `ultimoErro`). Imagem pelo driver (Brother) vai em lotes de 8; o script do Windows não remove mais trabalho lento da fila (só se a impressora recusar); rede: 8 s só para conectar e 5 min para enviar; PowerShell até 15 min. O sistema acompanha até esvaziar e avisa com a mensagem do erro. Agente antigo (<1.6) continua pelo caminho antigo. Não testado com a Brother real (só simulação).
 
