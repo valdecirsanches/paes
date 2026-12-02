@@ -334,3 +334,23 @@ test('rustdesk: configura instala no linux e lê o ID', async () => {
   assert.ok(cmds.some((c) => /apt-get install -y/.test(c)));
   assert.ok(cmds.some((c) => /--password senha-forte-1/.test(c)));
 });
+
+test('impressão assíncrona: volta na hora, imprime em segundo plano e informa falhas em /status', async () => {
+  const feitos = []; let solta; const trava = new Promise((ok) => { solta = ok; });
+  const windowsPng = async (d, png) => { if (feitos.length === 0) await trava; if (png.length === 3) throw new Error('rolo errado'); feitos.push(png.length); };
+  const { s, call } = await monta({ destinos: { e: { tipo: 'windows', impressora: 'Brother QL-800', linguagem: 'imagem-driver', largura_mm: 62, altura_mm: 45 } }, deps: { windowsPng } });
+  const corpo = (n) => ({ destino: 'e', tipo: 'png', paginas_b64: Array(n).fill(PNG), largura_mm: 62, altura_mm: 45, assincrono: true });
+  const t0 = Date.now();
+  assert.equal((await call('POST', '/imprimir', corpo(2), H)).json.ok, true);
+  assert.equal((await call('POST', '/imprimir', corpo(3), H)).json.ok, true);
+  assert.ok(Date.now() - t0 < 1000, 'não espera a impressora');
+  let st = (await call('GET', '/status', null, H)).json;
+  assert.ok(st.recursos.includes('assincrono')); assert.equal(st.impressao.pendentes, 2);
+  solta();
+  for (let i = 0; i < 50 && (await call('GET', '/status', null, H)).json.impressao.pendentes > 0; i++) await new Promise((r) => setTimeout(r, 20));
+  st = (await call('GET', '/status', null, H)).json;
+  assert.deepEqual([st.impressao.feitos, st.impressao.falhas, st.impressao.pendentes], [1, 1, 0]);
+  assert.match(st.impressao.ultimoErro.mensagem, /rolo errado/);
+  assert.equal((await call('POST', '/imprimir', { ...corpo(1), destino: 'nao' }, H)).status, 404); // validação continua imediata
+  s.close();
+});

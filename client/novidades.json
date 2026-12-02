@@ -1,4 +1,5 @@
 [
+  {"fase": 455, "itens": ["Etiquetas de Cargas não param mais no meio: o agente (v1.6.0) imprime em fila, em segundo plano, sem prazo preso à impressora, e o sistema acompanha até o fim. Reinstale o agente (instalar-windows.ps1 do pacote completo)."]},
   {"fase": 454, "itens": ["Outros ▸ Acesso remoto: o agente instala e configura o RustDesk na máquina do cliente (Windows ou Ubuntu), informa o ID e o botão Acessar abre a conexão. Requer reinstalar o agente (v1.5.1)."]},
   {"fase": 453, "itens": ["WhatsApp: menos mensagens — a imagem de abertura agora leva o texto grudado como legenda (1 mensagem); no cupom da NFC-e a imagem de abertura vai colada no topo do próprio cupom."]},
   {"fase": 452, "itens": ["Configuração WhatsApp: escolha uma imagem (PNG/JPEG até 3 MB) que é enviada sempre no início de cada mensagem.", "NFe por WhatsApp: o número não vaza mais de uma nota para outra — vale o da unidade da nota (lembrado ou cadastrado); sem unidade, o do cliente; senão em branco.", "Relatório de NFEs: calendários recolhidos por padrão (só as datas)."]},

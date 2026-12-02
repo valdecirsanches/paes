@@ -18,7 +18,7 @@ export function reiniciaProcesso() {
   setTimeout(() => process.exit(0), 300);
 }
 
-const VERSAO = '1.5.1'; // 1.5.1: rustdesk.js carregado só quando usado (arquivo ausente não derruba mais o agente); 1.5.0: acesso remoto (instala/configura o RustDesk e informa o ID); // 1.4.0: modo bandeja (icone ao lado do relogio, sem janela preta; src/bandeja.ps1); // 1.3.1: agente.log (início, saída e erros; ajuda a descobrir por que o agente fecha) e saída silenciosa se a porta já está em uso (cópia duplicada); 1.3.0: POST /reiniciar (botão "Reiniciar agente" no sistema; o agente se reabre sozinho); 1.2.1: corrige sozinho endereço https quando o sistema só fala http; 1.2.0: o agente CONECTA ao sistema (túnel reverso, sem porta/IP/firewall) e o "acesso pela rede" deixou de existir; 1.1.2: 1.1.2: impressão por imagem sempre em orientação retrato (Brother vinha em paisagem); 1.1.1: DANFE A4 encaixado na área imprimível (rodapé não corta); 1.1.0: gravação do XML da NF-e no N: (POST /gravar)
+const VERSAO = '1.6.0'; // 1.6.0: impressão assíncrona (assincrono:true devolve na hora; andamento em /status › impressao), sem remover da fila trabalho lento, prazo de envio por rede só na conexão; 1.5.1: rustdesk.js carregado só quando usado (arquivo ausente não derruba mais o agente); 1.5.0: acesso remoto (instala/configura o RustDesk e informa o ID); // 1.4.0: modo bandeja (icone ao lado do relogio, sem janela preta; src/bandeja.ps1); // 1.3.1: agente.log (início, saída e erros; ajuda a descobrir por que o agente fecha) e saída silenciosa se a porta já está em uso (cópia duplicada); 1.3.0: POST /reiniciar (botão "Reiniciar agente" no sistema; o agente se reabre sozinho); 1.2.1: corrige sozinho endereço https quando o sistema só fala http; 1.2.0: o agente CONECTA ao sistema (túnel reverso, sem porta/IP/firewall) e o "acesso pela rede" deixou de existir; 1.1.2: 1.1.2: impressão por imagem sempre em orientação retrato (Brother vinha em paisagem); 1.1.1: DANFE A4 encaixado na área imprimível (rodapé não corta); 1.1.0: gravação do XML da NF-e no N: (POST /gravar)
 const MAX_CORPO = 4 * 1024 * 1024;
 
 /** Cria o servidor. `deps` permite trocar os transportes nos testes. */
@@ -26,6 +26,12 @@ export function criaServidor({ cfg, arquivoCfg, deps = {} } = {}) {
   const T = { rede: enviaRede, serial: enviaSerial, windowsRaw: enviaWindowsRaw, windowsPng: enviaWindowsPng, cupsRaw: enviaCupsRaw, cupsPng: enviaCupsPng, procuraSmb, adicionaSmb, lista: listaImpressoras, papeis: papeisWindows, ...deps };
   const filas = new Map(); // um trabalho por vez em cada destino
   const naFila = (chave, fn) => { const p = (filas.get(chave) ?? Promise.resolve()).catch(() => {}).then(fn); filas.set(chave, p); return p; };
+  // Impressão assíncrona: o pedido volta na hora e o trabalho segue na fila do destino; o andamento sai em GET /status (impressao).
+  const andamento = { pendentes: 0, feitos: 0, falhas: 0, ultimoErro: null };
+  const emSegundoPlano = (chave, fn) => {
+    andamento.pendentes += 1;
+    naFila(chave, fn).then(() => { andamento.feitos += 1; }, (e) => { andamento.falhas += 1; andamento.ultimoErro = { destino: chave, mensagem: e.message, quando: new Date().toISOString() }; console.error(`Impressão em segundo plano falhou (${chave}): ${e.message}`); }).finally(() => { andamento.pendentes -= 1; });
+  };
 
   const hostOk = (req) => /^(127\.0\.0\.1|localhost|\[::1\])(:\d+)?$/i.test(req.headers.host ?? '');
   const proprio = (origem) => !!origem && new RegExp(`^http://(127\\.0\\.0\\.1|localhost):${cfg.porta}$`).test(origem);
@@ -61,6 +67,7 @@ export function criaServidor({ cfg, arquivoCfg, deps = {} } = {}) {
   }
 
   async function imprimir(corpo) {
+    const roda = (nome, fn) => (corpo.assincrono === true ? (emSegundoPlano(nome, fn), undefined) : naFila(nome, fn));
     const nome = corpo.destino;
     const d = cfg.destinos[nome];
     if (!d) throw erro(404, `Destino "${nome}" não está configurado neste computador.`);
@@ -74,11 +81,11 @@ export function criaServidor({ cfg, arquivoCfg, deps = {} } = {}) {
       const larguraMm = Number(corpo.largura_mm ?? d.largura_mm); const alturaMm = Number(corpo.altura_mm ?? d.altura_mm);
       if (!(larguraMm >= 10 && larguraMm <= 220 && alturaMm >= 5 && alturaMm <= 600)) throw erro(422, 'Informe largura_mm e altura_mm válidas.');
       const copias = Math.min(99, Math.max(1, Math.trunc(Number(corpo.copias) || 1)));
-      return naFila(nome, () => (d.tipo === 'cups' ? T.cupsPng : T.windowsPng)(d, png, { larguraMm, alturaMm, copias }));
+      return roda(nome, () => (d.tipo === 'cups' ? T.cupsPng : T.windowsPng)(d, png, { larguraMm, alturaMm, copias }));
     }
     if (corpo.tipo !== 'raw') throw erro(422, 'tipo deve ser "raw" ou "png".');
     const bytes = b64(corpo.dados_b64, 'Dados');
-    return naFila(nome, () => (d.tipo === 'rede' ? T.rede(d, bytes) : d.tipo === 'serial' ? T.serial(d, bytes) : d.tipo === 'cups' ? T.cupsRaw(d, bytes) : T.windowsRaw(d, bytes)));
+    return roda(nome, () => (d.tipo === 'rede' ? T.rede(d, bytes) : d.tipo === 'serial' ? T.serial(d, bytes) : d.tipo === 'cups' ? T.cupsRaw(d, bytes) : T.windowsRaw(d, bytes)));
   }
 
   /** Teste de impressão: comandos nativos para escpos/zpl/tspl; PNG gerado aqui para "imagem pelo driver". */
@@ -108,7 +115,7 @@ export function criaServidor({ cfg, arquivoCfg, deps = {} } = {}) {
       const url = new URL(req.url, 'http://x');
       const r = (status, corpo) => resp(res, status, corpo, cors);
 
-      if (req.method === 'GET' && url.pathname === '/status') return r(200, { ok: true, versao: VERSAO, plataforma: process.platform, destinos: Object.keys(cfg.destinos).length, recursos: ['imprimir', 'gravar'] });
+      if (req.method === 'GET' && url.pathname === '/status') return r(200, { ok: true, versao: VERSAO, plataforma: process.platform, destinos: Object.keys(cfg.destinos).length, recursos: ['imprimir', 'gravar', 'assincrono'], impressao: { ...andamento } });
       if (req.method === 'GET' && url.pathname === '/destinos') return r(200, Object.entries(cfg.destinos).map(([nome, d]) => ({ nome, ...d })));
       if (req.method === 'POST' && url.pathname === '/imprimir') {
         if (req.headers['x-agente'] !== 'paes') return r(400, { message: 'Cabeçalho X-Agente ausente.' });

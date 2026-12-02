@@ -12,9 +12,10 @@ const PS = ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass'];
 export function enviaRede({ host, porta }, bytes, { timeoutMs = 8000 } = {}) {
   return new Promise((ok, falha) => {
     const s = net.connect({ host, port: porta });
-    const t = setTimeout(() => { s.destroy(); falha(new Error(`Sem resposta de ${host}:${porta}.`)); }, timeoutMs);
+    let t = setTimeout(() => { s.destroy(); falha(new Error(`Sem resposta de ${host}:${porta}.`)); }, timeoutMs); // só para CONECTAR
     s.on('error', (e) => { clearTimeout(t); falha(new Error(`Falha na impressora de rede ${host}:${porta}: ${e.code ?? e.message}`)); });
-    s.on('connect', () => s.end(Buffer.from(bytes), () => { clearTimeout(t); ok(); }));
+    // depois de conectado a impressora recebe no ritmo em que imprime: prazo longo para enviar tudo (antes: 8 s no total, cortava lotes grandes)
+    s.on('connect', () => { clearTimeout(t); t = setTimeout(() => { s.destroy(); falha(new Error(`A impressora ${host}:${porta} parou de receber os dados.`)); }, 300_000); s.end(Buffer.from(bytes), () => { clearTimeout(t); ok(); }); });
   });
 }
 
@@ -92,7 +93,7 @@ try {
   $pd.DocumentName=$nome
   $pd.Print()
   # acompanha o trabalho na fila: se a impressora o recusar (rolo diferente do configurado, sem papel, tampa aberta...) ou não concluir, remove-o e avisa em vez de deixar travado em silêncio
-  $limite=(Get-Date).AddSeconds(15+4*$imgs.Count); $falha=$null; $achou=$false
+  $limite=(Get-Date).AddSeconds(30+20*$imgs.Count); $falha=$null; $achou=$false
   Start-Sleep -Milliseconds 700
   while((Get-Date) -lt $limite){
     $j=$null; try { $j=@(Get-PrintJob -PrinterName $Impressora -ErrorAction Stop | Where-Object { $_.DocumentName -eq $nome }) } catch { break } # sem o módulo de impressão: não dá para acompanhar
@@ -101,7 +102,7 @@ try {
     if($st -match 'Error|Offline|Paper|UserIntervention|Blocked'){ $falha=$st; break }
     Start-Sleep -Milliseconds 600
   }
-  if($achou -and -not $falha -and (Get-Date) -ge $limite){ $falha='não concluiu no tempo esperado' }
+  # passou do tempo mas a impressora não recusou: o trabalho segue na fila do Windows (antes era REMOVIDO e a impressão parava no meio)
   if($falha){
     try { Get-PrintJob -PrinterName $Impressora -ErrorAction Stop | Where-Object { $_.DocumentName -eq $nome } | Remove-PrintJob -ErrorAction SilentlyContinue } catch {}
     $ps=''; try { $ps=[string](Get-Printer -Name $Impressora -ErrorAction Stop).PrinterStatus } catch {}
@@ -133,7 +134,7 @@ async function comTemporarios(arquivos, fn) {
 async function rodaPs(dir, nomeScript, conteudo, args) {
   const script = path.join(dir, nomeScript);
   fs.writeFileSync(script, `\ufeff${conteudo}`, 'utf8'); // BOM: o PowerShell 5 lê UTF-8 com acentos
-  try { return await exec('powershell.exe', [...PS, '-File', script, ...args], { timeout: 90000, windowsHide: true }); } catch (e) {
+  try { return await exec('powershell.exe', [...PS, '-File', script, ...args], { timeout: 900000, windowsHide: true }); } catch (e) {
     throw new Error(String(e.stderr || e.message).split('\n').find((l) => l.trim()) ?? 'Falha ao imprimir pelo Windows.');
   }
 }

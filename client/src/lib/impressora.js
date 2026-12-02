@@ -130,6 +130,22 @@ export function cupomComoImagem(linhas, lmm) {
 
 /* ---------- envio ---------- */
 const concatena = (lista) => { const t = lista.reduce((n, b) => n + b.length, 0); const o = new Uint8Array(t); let p = 0; for (const b of lista) { o.set(b, p); p += b.length; } return o; };
+const agenteAssincrono = async () => { try { return (await chama('/status', { timeout: 2500 }))?.recursos?.includes('assincrono') === true; } catch { return false; } };
+const andamentoAgente = async () => { try { return (await chama('/status', { timeout: 2500 }))?.impressao ?? null; } catch { return null; } };
+/** Espera o agente esvaziar a fila de impressão (acompanhando o andamento) e lança erro se algum trabalho falhou. */
+async function aguardaImpressao(ini, total, aviso) {
+  const base = ini ?? { feitos: 0, falhas: 0 }; const fim = Date.now() + 20 * 60_000; let avisou = false;
+  await new Promise((ok) => setTimeout(ok, 800));
+  while (Date.now() < fim) {
+    const a = await andamentoAgente();
+    if (a) {
+      if (a.falhas > base.falhas) throw new Error(`${a.ultimoErro?.mensagem ?? 'falha ao imprimir'}. Parte das ${total} etiquetas pode ter saído: confira antes de reimprimir.`);
+      if (a.pendentes === 0) return;
+      if (!avisou) { avisou = true; aviso('aviso', `${total} etiqueta(s) na fila de impressão; a impressora segue em segundo plano.`); }
+    }
+    await new Promise((ok) => setTimeout(ok, 1500));
+  }
+}
 async function enviar(destino, corpoReq) { return chama('/imprimir', { method: 'POST', body: JSON.stringify({ destino, ...corpoReq }), timeout: 30000 }); }
 
 /**
@@ -165,7 +181,12 @@ export async function imprimirDocumento(tipo, doc0, aviso = () => {}) {
       if (d.linguagem === 'imagem-driver') {
         const paginas = cs;
         // um trabalho com uma PÁGINA por etiqueta (a Brother QL corta a cada página); lotes de 20 por pedido
-        for (let i = 0; i < paginas.length; i += 20) await enviar(cfg.destino, { tipo: 'png', paginas_b64: paginas.slice(i, i + 20).map(pngB64), largura_mm: lm, altura_mm: am, copias: 1 });
+        if (await agenteAssincrono()) {
+          // agente 1.6+: manda tudo na hora (lotes de 8) e o agente imprime em segundo plano, sem prazo preso à impressora; aqui só se acompanha o andamento
+          const ini = await andamentoAgente();
+          for (let i = 0; i < paginas.length; i += 8) await enviar(cfg.destino, { tipo: 'png', paginas_b64: paginas.slice(i, i + 8).map(pngB64), largura_mm: lm, altura_mm: am, copias: 1, assincrono: true });
+          await aguardaImpressao(ini, paginas.length, aviso);
+        } else for (let i = 0; i < paginas.length; i += 20) await enviar(cfg.destino, { tipo: 'png', paginas_b64: paginas.slice(i, i + 20).map(pngB64), largura_mm: lm, altura_mm: am, copias: 1 });
       } else {
         const partes = cs.map((c, k) => {
           const im = bitsDeRgba(c.getContext('2d').getImageData(0, 0, c.width, c.height).data, c.width, c.height);

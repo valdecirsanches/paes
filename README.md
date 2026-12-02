@@ -1020,6 +1020,9 @@ O campo numérico da Diária/Programação fixa (Extra, Preço, Cada, Qtde…) p
 ## Fase 220 — Diária: abas na lateral esquerda, na vertical
 As abas **Programação diária / Programação fixa / Reclamações** saíram da linha acima da grade e ficam na **lateral esquerda, na vertical** (texto de baixo para cima, como no sistema antigo), ganhando uma linha inteira para a edição e a grade.
 
+## Fase 455 — Fila de impressão no agente (etiquetas de Cargas que paravam no meio)
+Causa: o sistema esperava a impressora terminar cada lote de 20 etiquetas, com prazos fixos (30 s no navegador/túnel, 15 s + 4 s por etiqueta no script do Windows, que **removia o trabalho da fila** ao estourar, e 8 s no total para impressora de rede). Com 97 etiquetas só saíam ~22. Agora (agente 1.6.0): `POST /imprimir` com `assincrono:true` volta na hora e o agente imprime em segundo plano na fila do destino; o andamento sai em `GET /status › impressao` (`pendentes`, `feitos`, `falhas`, `ultimoErro`). Imagem pelo driver (Brother) vai em lotes de 8; o script do Windows não remove mais trabalho lento da fila (só se a impressora recusar); rede: 8 s só para conectar e 5 min para enviar; PowerShell até 15 min. O sistema acompanha até esvaziar e avisa com a mensagem do erro. Agente antigo (<1.6) continua pelo caminho antigo. Não testado com a Brother real (só simulação).
+
 ## Fase 454 — Acesso remoto (RustDesk) pelo próprio sistema
 Outros ▸ Acesso remoto (só SANCHES). O agente de impressão (v1.5.1, Windows ou Ubuntu) baixa e instala o RustDesk em silêncio, grava o servidor próprio (opcional: servidor/relay/chave), define a senha e devolve o ID; o sistema guarda em `tb_config_app` (`rustdesk_config`) e o botão 🖥 Acessar abre `rustdesk://connection/new/<id>?password=…`. Novas rotas do túnel: `GET /rustdesk`, `POST /rustdesk/configurar`. Não testado em Windows/Ubuntu reais nem com RustDesk de verdade (só com simulação). No Ubuntu o agente precisa rodar como root (ou sudo sem senha).
 
