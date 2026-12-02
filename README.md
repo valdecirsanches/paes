@@ -1020,6 +1020,9 @@ O campo numérico da Diária/Programação fixa (Extra, Preço, Cada, Qtde…) p
 ## Fase 220 — Diária: abas na lateral esquerda, na vertical
 As abas **Programação diária / Programação fixa / Reclamações** saíram da linha acima da grade e ficam na **lateral esquerda, na vertical** (texto de baixo para cima, como no sistema antigo), ganhando uma linha inteira para a edição e a grade.
 
+## Fase 458 — Faturamento: acréscimo de item convertido volta a ficar pendente e vai para a NFe
+Antes, item de produto "converter" já faturado (qtde_cobrado > 0) tinha `qtde_pendente = 0` fixo (Delphi), então um extra pedido depois da NFe aparecia como pendente na tela mas não entrava em comanda/NFe. Agora, para item convertido já faturado, o pendente é medido em **valor** (valor do item − valor já cobrado em `tb_comandas_detalhes`); se sobrar ao menos 1 unidade do produto "Cobrar como", o item fica pendente e a próxima comanda cobra a **qtde do campo "Cobrar como"** (regra pedida: com conversão sempre usa "Cobrar como"). Item quitado manualmente ou com cobrança cancelada continua sem pendência. Não testado contra MySQL real (só sintaxe/contas conferidas à mão com o caso WEENER BRASIL: item 55,50, cobrado 42×0,69 = 28,98 → pendente ≈ 64,5 un).
+
 ## Fase 457 — Cargas: data 25% menor, painel dos filtros e Atualizar na altura da data
 A data da fase 456 desalinhou a tela. Agora a fonte é 26 px (altura 52 px) em vez de 35/68; o botão ⟳ tem a mesma altura (52 px); os botões de filtro (Tipo…Itens) e os campos Extra/Região ficam num painel próprio (`.cg-painel`) à direita da data, sem quebrar para baixo dela. Só CSS/estrutura da tela; não conferido visualmente num navegador.
 
