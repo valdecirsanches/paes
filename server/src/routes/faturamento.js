@@ -27,14 +27,14 @@ const dividir = (cada) => (Number(cada) || 1);
 
 // ------------------------------------------------------------------ consulta principal (bAtualizarClick)
 // Mesmo SELECT do Delphi (colunas calculadas incluídas). Só o WHERE muda e entra por parâmetros.
-// qtde_pendente de item convertido já faturado (fase 458): qtde_cobrado vem em unidades do produto "cobrar como" e não dá para subtrair da qtde do item;
+// qtde_pendente de item convertido (produto "converter" OU item com "Cobrar como") já faturado (fase 458/459): qtde_cobrado vem em unidades do produto "cobrar como" e não dá para subtrair da qtde do item;
 // o que falta é medido em VALOR (valor do item − valor já cobrado nas comandas). Se sobrou ao menos 1 unidade do produto cobrado (acréscimo pedido depois da NFe),
 // o item fica pendente e a próxima comanda/NFe cobra a qtde de "Cobrar como". Item quitado manualmente continua sem pendência.
 const SQL_ITENS = `
   select p.*, u.nome, u.emite_comanda_diaria, substring(p.hora,1,5) as xHora,
     (p.qtde_original + p.qtde_alterada) as qtde,
     if(p.cobranca_cancelada = 'True', 0,
-      if(pr.converter = 'True' and p.qtde_cobrado > 0,
+      if((pr.converter = 'True' or p.conversao_id_produto > 0) and p.qtde_cobrado > 0,
         if(p.quitado_manualmente = 'True' or coalesce(p.produto_preco, 0) <= 0, 0,
           if((truncate((p.qtde_original + p.qtde_alterada) / p.produto_preco_cada, 3) * truncate(p.produto_preco, 3))
              - coalesce((select sum(truncate(d.preco, 3) * truncate(d.qtde / if(d.preco_cada = 0, 1, d.preco_cada), 3))

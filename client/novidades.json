@@ -1,4 +1,5 @@
 [
+  {"fase": 459, "itens": ["Faturamento: item com \"Cobrar como\" já faturado deixa de aparecer como pendente depois que o valor foi cobrado, e a mercadoria da comanda sai com a quantidade pendente correta."]},
   {"fase": 458, "itens": ["Faturamento: acréscimo (extra) pedido depois da NFe em item convertido agora fica pendente e é cobrado na próxima comanda/NFe usando a quantidade de \"Cobrar como\"."]},
   {"fase": 457, "itens": ["Roteiro de cargas: data um pouco menor, botões de filtro dentro de um painel e o botão Atualizar com a mesma altura da data."]},
   {"fase": 456, "itens": ["Roteiro de cargas: o campo da data ficou com o dobro do tamanho."]},
