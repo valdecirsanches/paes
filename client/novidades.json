@@ -1,4 +1,5 @@
 [
+  {"fase": 457, "itens": ["Roteiro de cargas: data um pouco menor, botões de filtro dentro de um painel e o botão Atualizar com a mesma altura da data."]},
   {"fase": 456, "itens": ["Roteiro de cargas: o campo da data ficou com o dobro do tamanho."]},
   {"fase": 455, "itens": ["Etiquetas de Cargas não param mais no meio: o agente (v1.6.0) imprime em fila, em segundo plano, sem prazo preso à impressora, e o sistema acompanha até o fim. Reinstale o agente (instalar-windows.ps1 do pacote completo)."]},
   {"fase": 454, "itens": ["Outros ▸ Acesso remoto: o agente instala e configura o RustDesk na máquina do cliente (Windows ou Ubuntu), informa o ID e o botão Acessar abre a conexão. Requer reinstalar o agente (v1.5.1)."]},

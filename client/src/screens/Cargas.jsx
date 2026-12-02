@@ -350,9 +350,11 @@ function CargaDiaria({ roteiros, notificar }) {
     <div className="cg-aba">
       <section className="cg-filtros">
         <div className="cg-gr"><span className="cg-rot">Data</span><span className="cg-datalin"><input type="date" value={data} onChange={(e) => e.target.value && setData(e.target.value)} aria-label="Data da carga" /><button type="button" className="trb2-btn principal cg-atu-ico" onClick={carrega} disabled={carregando} title="Atualizar" aria-label="Atualizar">⟳</button></span></div>
+        <div className="cg-painel">
         {FILTROS.map(([k, t, o]) => <Segmentado key={k} titulo={t} opcoes={o} valor={f[k]} onMudar={(i) => setF({ ...f, [k]: i })} />)}
         <div className="cg-gr"><span className="cg-rot">Extra</span><select value={f.extra} onChange={(e) => setF({ ...f, extra: Number(e.target.value) })}>{EXTRAS.map((o, i) => <option key={o} value={i}>{o}</option>)}</select></div>
         <div className="cg-gr"><span className="cg-rot">Região</span><select value={f.regiao} onChange={(e) => setF({ ...f, regiao: e.target.value })}><option value="">Todos</option>{regioes.map((o) => <option key={o} value={o}>{o}</option>)}</select></div>
+        </div>
       </section>
 
       <div className="cg-barra cg-acoes">

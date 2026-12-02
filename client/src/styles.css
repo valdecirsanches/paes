@@ -2510,10 +2510,14 @@ button.lk-versao{background:none!important;border:0!important;box-shadow:none!im
 .rn-cal-bt{float:right;border:0;background:none;color:var(--cor-btn);cursor:pointer;font:inherit;font-size:12px;font-weight:500}
 .rn-clientes li button{padding:7px 8px;line-height:1.25}
 @media (max-height:900px){.rn-lado{width:340px}.rn-clientes{min-height:calc(100vh - 290px)}}
-/* Cargas: data do filtro com o dobro do tamanho (fase 456) */
-.cgf-data input[type=date]{font-size:52px;height:70px;padding:2px 12px;width:auto}
-.cgf-data input[type=date]::-webkit-calendar-picker-indicator{width:40px;height:40px;cursor:pointer}
-.cgf-data .cgf-atu{height:70px;font-size:20px}
-.cg-lado .cg-filtros input[type=date]{font-size:35px;height:68px;width:356px;min-width:356px;padding:0 10px}
-.cg-lado .cg-filtros input[type=date]::-webkit-calendar-picker-indicator{width:34px;height:34px;cursor:pointer}
-.cg-lado .cg-atu-ico{width:68px;height:68px;font-size:34px}
+/* Cargas: data maior (fase 456/457) + painel dos botões de filtro; Atualizar com a mesma altura da data */
+.cgf-data input[type=date]{font-size:39px;height:52px;padding:2px 10px;width:auto}
+.cgf-data input[type=date]::-webkit-calendar-picker-indicator{width:30px;height:30px;cursor:pointer}
+.cgf-data .cgf-atu{height:52px;font-size:16px}
+.cg-lado .cg-filtros{flex-wrap:nowrap;align-items:stretch;gap:12px}
+.cg-lado .cg-filtros>.cg-gr:first-child{flex:0 0 auto;justify-content:flex-end}
+.cg-lado .cg-filtros input[type=date]{font-size:26px;height:52px;width:268px;min-width:268px;padding:0 8px;font-weight:600}
+.cg-lado .cg-filtros input[type=date]::-webkit-calendar-picker-indicator{width:26px;height:26px;cursor:pointer}
+.cg-lado .cg-datalin{align-items:stretch;gap:6px}
+.cg-lado .cg-atu-ico{width:52px;height:52px;padding:0;font-size:26px;border-radius:8px}
+.cg-lado .cg-painel{flex:1 1 auto;min-width:0;display:flex;flex-wrap:wrap;gap:6px 14px;align-items:flex-end;align-content:center;background:#faf6ee;border:1px solid #e3dccf;border-radius:10px;padding:6px 12px}

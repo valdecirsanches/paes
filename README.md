@@ -1020,6 +1020,9 @@ O campo numérico da Diária/Programação fixa (Extra, Preço, Cada, Qtde…) p
 ## Fase 220 — Diária: abas na lateral esquerda, na vertical
 As abas **Programação diária / Programação fixa / Reclamações** saíram da linha acima da grade e ficam na **lateral esquerda, na vertical** (texto de baixo para cima, como no sistema antigo), ganhando uma linha inteira para a edição e a grade.
 
+## Fase 457 — Cargas: data 25% menor, painel dos filtros e Atualizar na altura da data
+A data da fase 456 desalinhou a tela. Agora a fonte é 26 px (altura 52 px) em vez de 35/68; o botão ⟳ tem a mesma altura (52 px); os botões de filtro (Tipo…Itens) e os campos Extra/Região ficam num painel próprio (`.cg-painel`) à direita da data, sem quebrar para baixo dela. Só CSS/estrutura da tela; não conferido visualmente num navegador.
+
 ## Fase 456 — Cargas: data do filtro com o dobro do tamanho
 Campo de data (e botão de atualizar) da tela Roteiro de cargas ampliados em 100% (fonte 17,5→35 px, altura 34→68 px; na fábrica 26→52 px). Só CSS.
 
