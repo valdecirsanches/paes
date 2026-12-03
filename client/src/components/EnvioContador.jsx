@@ -6,7 +6,7 @@ const FASES = { cancelado: 'Cancelado.', coletando: 'Reunindo XML e DANFE das no
 
 /** Envio das NF-e ao contador: tudo compactado em ZIP(s) (XML + DANFE), dividido em partes que cabem num e-mail. Acompanha o andamento. */
 export default function EnvioContador({ ids, periodo, onFechar }) {
-  const [comPdf, setComPdf] = useState(true);
+  const [comPdf, setComPdf] = useState(false); // abre só com XML marcado; o usuário marca o PDF se quiser
   const [comXml, setComXml] = useState(true);
   const [para, setPara] = useState(''); // e-mails a mais, digitados
   const [dest, setDest] = useState(null); // e-mails da contabilidade cadastrados: [{ email, on }]
@@ -43,8 +43,8 @@ export default function EnvioContador({ ids, periodo, onFechar }) {
         {!job && (<>
           <p className="em-sub"><b>{ids.length}</b> nota(s){periodo ? ` — período ${periodo}` : ''}. O sistema reúne os arquivos, compacta em ZIP e envia à contabilidade (e-mail cadastrado em Emitente › Envio de email) em <b>partes de até ~12 MB</b>, cada parte num e-mail ("parte 1/N"). Cada ZIP traz as pastas <b>XML</b> e <b>DANFE</b> e a relação das notas (<code>relacao-notas.csv</code>).</p>
           <div className="em-dest"><div className="em-dest-g"><b>Arquivos a enviar</b>
-            <label className="em-dest-i" style={{ background: '#fff4d6', borderRadius: 6, padding: '2px 6px', fontWeight: 700 }}><input type="checkbox" checked={comPdf} onChange={(e) => setComPdf(e.target.checked)} />📄 PDF — DANFE de cada nota</label>
             <label className="em-dest-i"><input type="checkbox" checked={comXml} onChange={(e) => setComXml(e.target.checked)} />🧾 XML — arquivo fiscal autorizado (e do cancelamento, nas canceladas)</label>
+            <label className="em-dest-i"><input type="checkbox" checked={comPdf} onChange={(e) => setComPdf(e.target.checked)} />📄 PDF — DANFE de cada nota (mais lento e gera mais e-mails)</label>
             {!comPdf && !comXml && <small style={{ color: '#a33' }}>Marque ao menos um tipo de arquivo.</small>}</div></div>
           <div className="em-dest"><div className="em-dest-g"><b>Enviar para (marque quem deve receber)</b>
             {dest === null && <small>Carregando e-mails…</small>}

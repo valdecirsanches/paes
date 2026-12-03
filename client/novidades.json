@@ -1,4 +1,5 @@
 [
+  {"fase": 466, "itens": ["Enviar ao contador: a tela abre com XML marcado e PDF desmarcado; marque o PDF só se quiser."]},
   {"fase": 465, "itens": ["Enviar ao contador: notas canceladas sem o XML de cancelamento na API agora vão só com o XML da nota (com aviso), e dá para escolher PDF e/ou XML (PDF em destaque)."]},
   {"fase": 464, "itens": ["Enviar ao contador (ZIP): escolha com checkbox quais e-mails recebem e cancele o envio quando quiser. WhatsApp da NFe: o XML agora vem desmarcado."]},
   {"fase": 463, "itens": ["NF-e: novo \"Enviar tudo ao contador (ZIP)\": compacta XML e DANFE de todas as notas marcadas (ou da lista) e envia em e-mails por partes, com acompanhamento. Sem o limite de 200 notas."]},

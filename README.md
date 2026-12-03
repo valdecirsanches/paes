@@ -1020,6 +1020,9 @@ O campo numérico da Diária/Programação fixa (Extra, Preço, Cada, Qtde…) p
 ## Fase 220 — Diária: abas na lateral esquerda, na vertical
 As abas **Programação diária / Programação fixa / Reclamações** saíram da linha acima da grade e ficam na **lateral esquerda, na vertical** (texto de baixo para cima, como no sistema antigo), ganhando uma linha inteira para a edição e a grade.
 
+## Fase 466 — Enviar ao contador abre só com XML marcado
+A tela abre com **XML marcado e PDF desmarcado**; o usuário marca o PDF (DANFE) se quiser (ajuste do pedido da fase 465).
+
 ## Fase 465 — Enviar ao contador: canceladas sem XML de cancelamento na API + escolher PDF/XML
 Erro "A API não devolveu o XML do cancelamento (HTTP 404)" derrubava a nota inteira (NFe 76978, 76987, 77011 — canceladas que a API não tem o `cancelamento.xml`, p.ex. canceladas fora do app). Agora, no envio ao contador, a nota cancelada vai com o XML da nota + o XML do cancelamento (API → senão o arquivo guardado em `tb_nfe_eventos.evento_xml`); se não houver nenhum, vai só o XML da nota e a tela mostra um **aviso** (não mais falha). O envio individual por e-mail (modal comum) continua exigindo o XML do cancelamento. Tela com dois checkboxes: **📄 PDF** (em destaque, marcado) e **🧾 XML** (marcado); precisa de ao menos um (`comPdf`/`comXml`). A mensagem do e-mail cita só o que foi incluído.
 
