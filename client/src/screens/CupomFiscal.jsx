@@ -98,7 +98,12 @@ export default function CupomFiscal({ ativa = true }) {
   const qtdTecla = async () => { if (!itens.length) { const v = await entrada('Quantidade do próximo item:', String(qtdProx).replace('.', ',')); if (v === null) return; const n = num(v); if (n > 0) setQtdProx(n); else mensagem('erro', 'Quantidade inválida.'); return; } qtdF(alvo()); };
   const qtdF = async (k) => { const v = await entrada('Quantidade:', String(itens[k].qtde).replace('.', ',')); if (v === null) return; const n = num(v); if (!(n > 0)) return mensagem('erro', 'Quantidade inválida.'); setItens((l) => l.map((i, x) => (x === k ? { ...i, qtde: n } : i))); };
   const limpa = async () => { if (itens.length && !(await confirmar('Cancelar a venda em andamento?'))) return; setItens([]); setDescVenda(0); setCpf(''); setNomeCons(''); setBusca(''); setAchados([]); };
-  const novaVenda = () => { setFeita(null); setItens([]); setDescVenda(0); setCpf(''); setNomeCons(''); };
+  // Nova venda (F8): zera tudo e descarta, sem perguntar, a venda que estiver carregada (também fecha a tela da venda concluída)
+  const novaVenda = () => {
+    if (itens.length) mensagem('aviso', `Venda anterior descartada (${itens.length} ${itens.length === 1 ? 'item' : 'itens'}).`);
+    setFeita(null); setItens([]); setDescVenda(0); setCpf(''); setNomeCons(''); setBusca(''); setAchados([]); setSel(-1); setQtdProx(1);
+    setTimeout(() => campo.current?.focus(), 0);
+  };
 
   const finaliza = async (pagamentos) => {
     setOcupado(true);
@@ -124,7 +129,7 @@ export default function CupomFiscal({ ativa = true }) {
 
   useEffect(() => {
     if (!ativa || !caixa) return undefined;
-    const tecla = (e) => { if (pagar || feita || vendas) return; if (e.key === 'F2') { e.preventDefault(); if (itens.length) setPagar(true); } else if (e.key === 'F3') { e.preventDefault(); qtdTecla(); } else if (e.key === 'F5') { e.preventDefault(); precoF(alvo()); } else if (e.key === 'F4') { e.preventDefault(); if (itens.length) descontoVendaF(); } else if (e.key === 'F6') { e.preventDefault(); cpfF(); } else if (e.key === 'Escape') { setAchados([]); } };
+    const tecla = (e) => { if (e.key === 'F8' && !pagar && !vendas) { e.preventDefault(); novaVenda(); return; } if (pagar || feita || vendas) return; if (e.key === 'F2') { e.preventDefault(); if (itens.length) setPagar(true); } else if (e.key === 'F3') { e.preventDefault(); qtdTecla(); } else if (e.key === 'F5') { e.preventDefault(); precoF(alvo()); } else if (e.key === 'F4') { e.preventDefault(); if (itens.length) descontoVendaF(); } else if (e.key === 'F6') { e.preventDefault(); cpfF(); } else if (e.key === 'Escape') { setAchados([]); } };
     window.addEventListener('keydown', tecla); return () => window.removeEventListener('keydown', tecla);
   });
 
@@ -174,6 +179,7 @@ export default function CupomFiscal({ ativa = true }) {
           <button type="button" className="dr2-b" disabled={!itens.length} onClick={descontoVendaF}>％ Desconto na venda (F4){descVenda ? `: ${moeda(descVenda)}` : ''}</button>
           <button type="button" className="dr2-b prim pdv-pagar" disabled={!itens.length || ocupado} onClick={() => setPagar(true)}>💵 Receber — F2</button>
           <button type="button" className="dr2-b" disabled={!itens.length} onClick={limpa}>✖ Cancelar venda</button>
+          <button type="button" className="dr2-b" onClick={novaVenda}>🆕 Nova venda (F8)</button>
         </aside>
       </div>
       {pagar && <Pagamento total={t.total} cfg={cfg} ocupado={ocupado} onFechar={() => setPagar(false)} onConfirma={finaliza} />}
@@ -188,7 +194,7 @@ export default function CupomFiscal({ ativa = true }) {
             {feita.nfce && <><button type="button" className="dr2-b prim" onClick={() => imprimeCupom(feita.nfce.id).catch((e) => mensagem('erro', e.message))}>🖨 Imprimir cupom</button><button type="button" className="dr2-b" onClick={() => abreCupom(feita.nfce.id).catch((e) => mensagem('erro', e.message))}>📄 Ver / PDF do cupom</button></>}
             {feita.status === 'SEM_NFCE' && <button type="button" className="dr2-b prim" disabled={ocupado} onClick={() => reemite(feita.id)}>↻ Tentar emitir a NFC-e de novo</button>}
             <button type="button" className="dr2-b" disabled={ocupado} onClick={() => zap(feita.id, feita.nfce?.id)}>📲 WhatsApp</button>
-            <button type="button" className="dr2-b" onClick={novaVenda}>Nova venda</button>
+            <button type="button" className="dr2-b" onClick={novaVenda}>Nova venda (F8)</button>
           </div>
         </div></div>
       )}

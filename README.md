@@ -1020,6 +1020,9 @@ O campo numérico da Diária/Programação fixa (Extra, Preço, Cada, Qtde…) p
 ## Fase 220 — Diária: abas na lateral esquerda, na vertical
 As abas **Programação diária / Programação fixa / Reclamações** saíram da linha acima da grade e ficam na **lateral esquerda, na vertical** (texto de baixo para cima, como no sistema antigo), ganhando uma linha inteira para a edição e a grade.
 
+## Fase 461 — PDV: Nova venda (F8)
+Botão **🆕 Nova venda (F8)** no PDV (e tecla F8, inclusive na tela da venda concluída): zera itens, desconto, CPF/nome, busca e quantidade, e **descarta sem perguntar** a venda que estiver carregada, avisando "Venda anterior descartada (N itens)". Com a janela de pagamento ou a lista de vendas abertas a tecla é ignorada (para não perder venda no meio do recebimento). "Cancelar venda" continua pedindo confirmação. Não testado em navegador.
+
 ## Fase 460 — Item convertido com acréscimo: a comanda cobra SÓ o pendente (convertido pelo preço)
 Caso WEENER (NFe da comanda 603107): o pão de leite saía 390 em vez de 374, porque o item convertido (fixa 70 + extra 65, já faturado 42) era cobrado de novo com a qtde cheia do campo "Cobrar como" (55). Agora, se o item já foi faturado, a comanda cobra só o pendente: **pendente** = qtde do item − o que já saiu em comandas (`tb_comandas_mercadorias`; sem registro antigo, valor já cobrado ÷ preço unitário do item) = 135 − 70 = 65, e a qtde cobrada = pendente × (preço unitário do item ÷ preço unitário do produto cobrado) = 65 × 0,41121 ÷ 0,69 = 38,7 → **39** (390 − 55 + 39 = 374). Primeira cobrança continua usando a qtde de "Cobrar como". `services/convertido.js`. Para refazer o caso: excluir a comanda errada (que apaga as mercadorias dela) e gerar de novo. Não testado contra MySQL real.
 
