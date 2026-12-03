@@ -220,3 +220,14 @@ test('envio ao contador: agrupa em partes, zip e job com falha parcial', async (
   assert.equal(job.ignoradas.length, 1); assert.equal(job.falhas.length, 2); // nota 5 + parte 2
   assert.equal(job.fase, 'concluido'); assert.equal(ec.estadoJob(job.id).id, job.id);
 });
+
+test('envio ao contador: cancelar antes de enviar não manda nada', async () => {
+  const ec = await import('../src/services/emailContador.js');
+  const enviadas = []; let job;
+  job = ec.iniciaJob({ ids: [1, 2, 3], concorrencia: 1,
+    notaDe: async (id) => { await new Promise((r) => setTimeout(r, 5)); if (id === 1) ec.cancelaJob(job.id); return { info: { id, numero: id }, arquivos: [{ nome: `XML/${id}.xml`, conteudo: Buffer.from('x') }] }; },
+    envia: async (p) => { enviadas.push(p.indice); } });
+  for (let i = 0; i < 100 && !job.concluido; i++) await new Promise((r) => setTimeout(r, 10));
+  assert.equal(job.fase, 'cancelado'); assert.deepEqual(enviadas, []); assert.equal(job.concluido, true);
+  assert.equal(ec.cancelaJob('nao-existe'), null);
+});

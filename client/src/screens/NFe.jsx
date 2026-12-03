@@ -88,7 +88,7 @@ const LinhaNota = memo(function LinhaNota({ cols, r, i, sel, marc, foco, onClick
 function EnvioWhatsapp({ id, onFechar, onFim }) {
   const [info, setInfo] = useState(null);
   const [numero, setNumero] = useState('');
-  const [xml, setXml] = useState(true);
+  const [xml, setXml] = useState(false); // XML vem desmarcado: por padrão só o texto e o DANFE em PDF
   const [env, setEnv] = useState(false);
   const [erro, setErro] = useState('');
   useEffect(() => { api.get(`/nfe/${id}/whatsapp`).then((r) => { setInfo(r); setNumero(r.numero ? fmtFone(r.numero) : ''); }).catch((e) => setErro(e.message)); }, [id]);

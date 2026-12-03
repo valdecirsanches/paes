@@ -50,6 +50,8 @@ export async function emParalelo(itens, n, fn) {
 
 const jobs = new Map();
 export const estadoJob = (id) => jobs.get(id) ?? null;
+/** Pede para parar: não reúne mais notas nem envia as partes que faltam (e-mail já enviado não volta). */
+export function cancelaJob(id) { const j = jobs.get(id); if (!j) return null; if (!j.concluido) { j.cancelado = true; j.log.push('Cancelamento pedido…'); } return j; }
 let seq = 0;
 
 /**
@@ -63,20 +65,23 @@ export function iniciaJob(d) {
     try {
       const coletadas = [];
       await emParalelo(d.ids, d.concorrencia ?? 4, async (nid, k) => {
+        if (job.cancelado) return;
         try { const r = await d.notaDe(nid); if (r.ignorar) job.ignoradas.push(r.ignorar); else { coletadas[k] = r; if (r.aviso) job.avisos.push(r.aviso); } }
         catch (e) { job.falhas.push(`NFe ${nid}: ${e.message}`); }
         job.feitos += 1;
       });
+      if (job.cancelado) { job.fase = 'cancelado'; job.log.push('Cancelado: nada foi enviado.'); job.concluido = true; return; }
       const notas = coletadas.filter(Boolean);
       if (!notas.length) throw new Error('Nenhuma nota com arquivo para enviar.');
       job.fase = 'compactando';
       const partes = montaPartes(notas, { empresa: d.empresa, periodo: d.periodo, limite: d.limite });
       job.partes = partes.length; job.fase = 'enviando';
       for (const p of partes) {
+        if (job.cancelado) { job.log.push(`Cancelado: ${partes.length - job.enviadas - job.falhas.filter((f) => f.startsWith('Parte')).length} parte(s) não enviada(s).`); break; }
         try { await d.envia(p); job.enviadas += 1; job.log.push(`Parte ${p.indice}/${p.total}: ${p.notas.length} nota(s), ${(p.zip.length / 1048576).toFixed(1)} MB — enviada.`); await d.registra?.(p, true); }
         catch (e) { job.falhas.push(`Parte ${p.indice}/${p.total}: ${e.message}`); await d.registra?.(p, false, e.message).catch(() => {}); }
       }
-      job.fase = job.falhas.length && !job.enviadas ? 'erro' : 'concluido';
+      job.fase = job.cancelado ? 'cancelado' : job.falhas.length && !job.enviadas ? 'erro' : 'concluido';
     } catch (e) { job.fase = 'erro'; job.falhas.push(e.message); }
     job.concluido = true;
   })();

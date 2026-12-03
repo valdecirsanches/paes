@@ -732,7 +732,10 @@ router.post('/email/contador', async (req, res) => {
   const transporte = criaTransporte(cfg); // falha cedo (422) se o SMTP não está configurado
   const dest = destinatarios(cfg, {}, 'contabilidade');
   const extra = listaEmails(String(req.body?.para ?? ''));
-  const para = [...new Set([...dest.para, ...extra.ok])];
+  // destinos marcados na tela (checkbox); sem a lista, vale o e-mail da contabilidade cadastrado
+  const marcados = Array.isArray(req.body?.destinos) ? listaEmails(req.body.destinos.join(';')) : null;
+  if (marcados?.invalidos.length) throw invalid(`E-mail inválido: ${marcados.invalidos.join(', ')}`);
+  const para = [...new Set([...(marcados ? marcados.ok : dest.para), ...extra.ok])];
   if (extra.invalidos.length || dest.invalidos.length) throw invalid(`E-mail inválido: ${[...extra.invalidos, ...dest.invalidos].join(', ')}`);
   if (!para.length) throw invalid('E-mail da contabilidade não configurado (Emitente › Envio de email).');
   const cc = listaEmails(String(req.body?.cc ?? '')).ok;
@@ -762,6 +765,13 @@ router.post('/email/contador', async (req, res) => {
   });
   audita(res, { efeito: `NF-e enviadas ao contador em ZIP (${ids.length} nota(s), ${comPdf ? 'XML + DANFE' : 'só XML'}) para ${para.join('; ')}` });
   res.json({ job: job.id, total: ids.length, para });
+});
+router.get('/email/contador/destinatarios', async (_req, res) => { const d = destinatarios(await getCfg(), {}, 'contabilidade'); res.json({ para: d.para, invalidos: d.invalidos }); });
+router.post('/email/contador/:job/cancelar', (req, res) => {
+  const j = ec.cancelaJob(String(req.params.job));
+  if (!j) throw notFound('Envio');
+  audita(res, { efeito: 'Envio das NF-e ao contador (ZIP) cancelado pelo usuário' });
+  res.json(j);
 });
 router.get('/email/contador/:job', (req, res) => {
   const j = ec.estadoJob(String(req.params.job));

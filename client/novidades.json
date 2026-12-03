@@ -1,4 +1,5 @@
 [
+  {"fase": 464, "itens": ["Enviar ao contador (ZIP): escolha com checkbox quais e-mails recebem e cancele o envio quando quiser. WhatsApp da NFe: o XML agora vem desmarcado."]},
   {"fase": 463, "itens": ["NF-e: novo \"Enviar tudo ao contador (ZIP)\": compacta XML e DANFE de todas as notas marcadas (ou da lista) e envia em e-mails por partes, com acompanhamento. Sem o limite de 200 notas."]},
   {"fase": 462, "itens": ["Controle de comandas: lista começa em ordem decrescente (mais recentes primeiro) e há um botão para alternar entre crescente e decrescente."]},
   {"fase": 461, "itens": ["PDV: botão e tecla F8 \"Nova venda\" — descarta a venda que estiver carregada e começa outra."]},
