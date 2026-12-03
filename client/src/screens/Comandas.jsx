@@ -134,14 +134,14 @@ export default function Comandas({ onFechar, abrirTela }) {
   const [modo, setModo] = useState('pendentes');
   const [saida, setSaida] = useState(hoje());
   const [lista, setLista] = useState(null); // null = "<Clique em Atualizar>"
-  const [ord, setOrd] = useState({ c: 'id', d: 1 }); // ordenação da grade de comandas (clique no título)
+  const [ord, setOrd] = useState({ c: 'id', d: -1 }); // ordenação da grade de comandas: começa DECRESCENTE (mais recentes primeiro); botão ou clique no título alterna
   const ordenada = useMemo(() => {
     if (!lista) return lista;
     const num = ord.c === 'id' || ord.c === 'vr_comanda';
     const val = (r) => (num ? Number(r[ord.c] || 0) : String(r[ord.c] ?? '').toLowerCase());
     return [...lista].sort((a, b) => { const x = val(a); const y = val(b); return (x < y ? -1 : x > y ? 1 : Number(a.id) - Number(b.id)) * ord.d; });
   }, [lista, ord]);
-  const tit = (c, rot) => <th className="ord-th" style={{ cursor: 'pointer' }} title="Clique para ordenar" onClick={() => setOrd((o) => (o.c === c ? { c, d: -o.d } : { c, d: 1 }))}>{rot}{ord.c === c ? (ord.d === 1 ? ' ⏶' : ' ⏷') : ''}</th>;
+  const tit = (c, rot) => <th className="ord-th" style={{ cursor: 'pointer' }} title="Clique para ordenar" onClick={() => setOrd((o) => (o.c === c ? { c, d: -o.d } : { c, d: c === 'id' ? -1 : 1 }))}>{rot}{ord.c === c ? (ord.d === 1 ? ' ⏶' : ' ⏷') : ''}</th>;
   const [sel, setSel] = useState(() => new Set());
   const [foco, setFoco] = useState(null);
   const [dados, setDados] = useState(null); // { comanda, itens, mercadorias }
@@ -320,6 +320,8 @@ export default function Comandas({ onFechar, abrirTela }) {
         <button type="button" className="bt cmd-bt" disabled={ocupado || !alvos.length} onClick={imprimir}><span className="fat-ic">🖨</span>Imprimir</button>
         <button type="button" className="bt cmd-bt" title="Click aqui para selecionar todas as comandas" disabled={!lista?.length}
           onClick={() => setSel(new Set((lista ?? []).map((r) => r.id)))}><span className="fat-ic">☑</span>Selecionar tudo</button>
+        <button type="button" className="bt cmd-bt" title="Alterna entre ordem crescente e decrescente (também vale clicar no título da coluna)" disabled={!lista?.length}
+          onClick={() => setOrd((o) => ({ ...o, d: -o.d }))}><span className="fat-ic">{ord.d === 1 ? '⬆' : '⬇'}</span>{ord.d === 1 ? 'Crescente' : 'Decrescente'}</button>
         <button type="button" className="bt cmd-bt" title="Edita/Desconto do item selecionado (ou clique duplo na linha)" disabled={ocupado || !itemAtual || bloqueada} onClick={abreEdicao}><span className="fat-ic">✎</span>Editar item</button>
         <button type="button" className="bt cmd-bt" title="Inclui um produto na comanda selecionada" disabled={ocupado || !dados || bloqueada} onClick={abreInclusao}><span className="fat-ic">➕</span>Incluir item</button>
         <button type="button" className="bt cmd-bt" title="Excluir comanda" disabled={ocupado || !alvos.length} onClick={excluir}><span className="fat-ic x">✖</span>Excluir Comanda</button>

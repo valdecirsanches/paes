@@ -1020,6 +1020,9 @@ O campo numérico da Diária/Programação fixa (Extra, Preço, Cada, Qtde…) p
 ## Fase 220 — Diária: abas na lateral esquerda, na vertical
 As abas **Programação diária / Programação fixa / Reclamações** saíram da linha acima da grade e ficam na **lateral esquerda, na vertical** (texto de baixo para cima, como no sistema antigo), ganhando uma linha inteira para a edição e a grade.
 
+## Fase 462 — Controle de comandas: ordem decrescente por padrão + botão Crescente/Decrescente
+A grade abria em ordem crescente (comandas antigas primeiro, a nova ficava no fim da lista de 225). Agora começa **decrescente** por número de comanda (mais recentes primeiro). Botão "⬇ Decrescente / ⬆ Crescente" ao lado de Selecionar tudo inverte a ordem da coluna ativa; o clique no título da coluna continua valendo (ao escolher a coluna Comanda, começa decrescente). Só cliente; não conferido em navegador.
+
 ## Fase 461 — PDV: Nova venda (F8)
 Botão **🆕 Nova venda (F8)** no PDV (e tecla F8, inclusive na tela da venda concluída): zera itens, desconto, CPF/nome, busca e quantidade, e **descarta sem perguntar** a venda que estiver carregada, avisando "Venda anterior descartada (N itens)". Com a janela de pagamento ou a lista de vendas abertas a tecla é ignorada (para não perder venda no meio do recebimento). "Cancelar venda" continua pedindo confirmação. Não testado em navegador.
 

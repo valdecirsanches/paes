@@ -1,4 +1,5 @@
 [
+  {"fase": 462, "itens": ["Controle de comandas: lista começa em ordem decrescente (mais recentes primeiro) e há um botão para alternar entre crescente e decrescente."]},
   {"fase": 461, "itens": ["PDV: botão e tecla F8 \"Nova venda\" — descarta a venda que estiver carregada e começa outra."]},
   {"fase": 460, "itens": ["Faturamento: item convertido que já foi faturado e recebeu acréscimo agora cobra na comanda/NFe somente o pendente (convertido pelo preço), e não a quantidade total de novo."]},
   {"fase": 459, "itens": ["Faturamento: item com \"Cobrar como\" já faturado deixa de aparecer como pendente depois que o valor foi cobrado, e a mercadoria da comanda sai com a quantidade pendente correta."]},
