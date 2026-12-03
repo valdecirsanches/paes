@@ -59,6 +59,8 @@ async function chama(caminho, opc = {}) {
 }
 export const statusAgente = async () => { const s = await chama('/status', { timeout: 1500 }); if (!s?.ok) throw new Error('Resposta inesperada.'); return { ...s, via }; };
 export const destinosAgente = async () => { const d = await chama('/destinos', { timeout: 1500 }); if (!Array.isArray(d)) throw new Error('Resposta inesperada.'); return d; };
+/** Cancela a impressão em andamento: esvazia a fila do agente e das impressoras (Windows/CUPS). */
+export const cancelaImpressao = () => chama('/cancelar-impressao', { method: 'POST', body: '{}', timeout: 25000 });
 export const testarDestino = (destino) => chama('/testar', { method: 'POST', body: JSON.stringify({ destino }), timeout: 20000 });
 
 /* ---------- HTML → canvas (uma etiqueta = um filho de primeiro nível) ---------- */
@@ -134,11 +136,12 @@ const agenteAssincrono = async () => { try { return (await chama('/status', { ti
 const andamentoAgente = async () => { try { return (await chama('/status', { timeout: 2500 }))?.impressao ?? null; } catch { return null; } };
 /** Espera o agente esvaziar a fila de impressão (acompanhando o andamento) e lança erro se algum trabalho falhou. */
 async function aguardaImpressao(ini, total, aviso) {
-  const base = ini ?? { feitos: 0, falhas: 0 }; const fim = Date.now() + 20 * 60_000; let avisou = false;
+  const base = ini ?? { feitos: 0, falhas: 0, canceladas: 0 }; const fim = Date.now() + 20 * 60_000; let avisou = false;
   await new Promise((ok) => setTimeout(ok, 800));
   while (Date.now() < fim) {
     const a = await andamentoAgente();
     if (a) {
+      if (a.canceladas > (base.canceladas ?? 0)) throw new Error('Impressão cancelada.');
       if (a.falhas > base.falhas) throw new Error(`${a.ultimoErro?.mensagem ?? 'falha ao imprimir'}. Parte das ${total} etiquetas pode ter saído: confira antes de reimprimir.`);
       if (a.pendentes === 0) return;
       if (!avisou) { avisou = true; aviso('aviso', `${total} etiqueta(s) na fila de impressão; a impressora segue em segundo plano.`); }

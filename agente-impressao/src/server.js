@@ -6,7 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { caminhoConfig, carregaConfig, salvaConfig, validaDestino } from './config.js';
 import { estadoTunel, iniciaTunel } from './tunel.js';
-import { adicionaSmb, procuraSmb, enviaCupsPng, enviaCupsRaw, enviaRede, enviaSerial, enviaWindowsPng, enviaWindowsRaw, listaImpressoras, papeisWindows } from './transportes.js';
+import { adicionaSmb, procuraSmb, enviaCupsPng, enviaCupsRaw, enviaRede, enviaSerial, enviaWindowsPng, enviaWindowsRaw, listaImpressoras, papeisWindows, limpaFilaCups, limpaFilaWindows } from './transportes.js';
 import { paginaAdmin } from './admin.js';
 import { spawn } from 'node:child_process';
 
@@ -18,19 +18,24 @@ export function reiniciaProcesso() {
   setTimeout(() => process.exit(0), 300);
 }
 
-const VERSAO = '1.6.0'; // 1.6.0: impressão assíncrona (assincrono:true devolve na hora; andamento em /status › impressao), sem remover da fila trabalho lento, prazo de envio por rede só na conexão; 1.5.1: rustdesk.js carregado só quando usado (arquivo ausente não derruba mais o agente); 1.5.0: acesso remoto (instala/configura o RustDesk e informa o ID); // 1.4.0: modo bandeja (icone ao lado do relogio, sem janela preta; src/bandeja.ps1); // 1.3.1: agente.log (início, saída e erros; ajuda a descobrir por que o agente fecha) e saída silenciosa se a porta já está em uso (cópia duplicada); 1.3.0: POST /reiniciar (botão "Reiniciar agente" no sistema; o agente se reabre sozinho); 1.2.1: corrige sozinho endereço https quando o sistema só fala http; 1.2.0: o agente CONECTA ao sistema (túnel reverso, sem porta/IP/firewall) e o "acesso pela rede" deixou de existir; 1.1.2: 1.1.2: impressão por imagem sempre em orientação retrato (Brother vinha em paisagem); 1.1.1: DANFE A4 encaixado na área imprimível (rodapé não corta); 1.1.0: gravação do XML da NF-e no N: (POST /gravar)
+const VERSAO = '1.7.0'; // 1.7.0: POST /cancelar-impressao (esvazia a fila do agente e das impressoras); 1.6.0: impressão assíncrona (assincrono:true devolve na hora; andamento em /status › impressao), sem remover da fila trabalho lento, prazo de envio por rede só na conexão; 1.5.1: rustdesk.js carregado só quando usado (arquivo ausente não derruba mais o agente); 1.5.0: acesso remoto (instala/configura o RustDesk e informa o ID); // 1.4.0: modo bandeja (icone ao lado do relogio, sem janela preta; src/bandeja.ps1); // 1.3.1: agente.log (início, saída e erros; ajuda a descobrir por que o agente fecha) e saída silenciosa se a porta já está em uso (cópia duplicada); 1.3.0: POST /reiniciar (botão "Reiniciar agente" no sistema; o agente se reabre sozinho); 1.2.1: corrige sozinho endereço https quando o sistema só fala http; 1.2.0: o agente CONECTA ao sistema (túnel reverso, sem porta/IP/firewall) e o "acesso pela rede" deixou de existir; 1.1.2: 1.1.2: impressão por imagem sempre em orientação retrato (Brother vinha em paisagem); 1.1.1: DANFE A4 encaixado na área imprimível (rodapé não corta); 1.1.0: gravação do XML da NF-e no N: (POST /gravar)
 const MAX_CORPO = 4 * 1024 * 1024;
 
 /** Cria o servidor. `deps` permite trocar os transportes nos testes. */
 export function criaServidor({ cfg, arquivoCfg, deps = {} } = {}) {
-  const T = { rede: enviaRede, serial: enviaSerial, windowsRaw: enviaWindowsRaw, windowsPng: enviaWindowsPng, cupsRaw: enviaCupsRaw, cupsPng: enviaCupsPng, procuraSmb, adicionaSmb, lista: listaImpressoras, papeis: papeisWindows, ...deps };
+  const T = { rede: enviaRede, serial: enviaSerial, windowsRaw: enviaWindowsRaw, windowsPng: enviaWindowsPng, cupsRaw: enviaCupsRaw, cupsPng: enviaCupsPng, procuraSmb, adicionaSmb, lista: listaImpressoras, papeis: papeisWindows, limpaFilaWindows, limpaFilaCups, ...deps };
   const filas = new Map(); // um trabalho por vez em cada destino
   const naFila = (chave, fn) => { const p = (filas.get(chave) ?? Promise.resolve()).catch(() => {}).then(fn); filas.set(chave, p); return p; };
   // Impressão assíncrona: o pedido volta na hora e o trabalho segue na fila do destino; o andamento sai em GET /status (impressao).
-  const andamento = { pendentes: 0, feitos: 0, falhas: 0, ultimoErro: null };
+  const andamento = { pendentes: 0, feitos: 0, falhas: 0, canceladas: 0, ultimoErro: null };
+  let geracao = 0; // cancelar impressão = nova geração: trabalhos já na fila (de geração anterior) não rodam
   const emSegundoPlano = (chave, fn) => {
-    andamento.pendentes += 1;
-    naFila(chave, fn).then(() => { andamento.feitos += 1; }, (e) => { andamento.falhas += 1; andamento.ultimoErro = { destino: chave, mensagem: e.message, quando: new Date().toISOString() }; console.error(`Impressão em segundo plano falhou (${chave}): ${e.message}`); }).finally(() => { andamento.pendentes -= 1; });
+    andamento.pendentes += 1; const g = geracao;
+    naFila(chave, () => { if (g !== geracao) throw new Error('cancelada'); return fn(); })
+      .then(() => { andamento.feitos += 1; }, (e) => {
+        if (g !== geracao) { andamento.canceladas += 1; return; } // cancelado pelo usuário: não é falha
+        andamento.falhas += 1; andamento.ultimoErro = { destino: chave, mensagem: e.message, quando: new Date().toISOString() }; console.error(`Impressão em segundo plano falhou (${chave}): ${e.message}`);
+      }).finally(() => { andamento.pendentes -= 1; });
   };
 
   const hostOk = (req) => /^(127\.0\.0\.1|localhost|\[::1\])(:\d+)?$/i.test(req.headers.host ?? '');
@@ -126,6 +131,17 @@ export function criaServidor({ cfg, arquivoCfg, deps = {} } = {}) {
       if (req.method === 'POST' && url.pathname === '/gravar') {
         if (req.headers['x-agente'] !== 'paes') return r(400, { message: 'Cabeçalho X-Agente ausente.' });
         return r(200, { ok: true, caminho: await gravar(await lerJson(req)) });
+      }
+
+      // cancelar impressão: descarta o que está na fila do agente e esvazia a fila das impressoras do Windows/CUPS
+      if (req.method === 'POST' && url.pathname === '/cancelar-impressao') {
+        if (req.headers['x-agente'] !== 'paes') return r(400, { message: 'Cabeçalho X-Agente ausente.' });
+        const antes = andamento.pendentes; geracao += 1; const limpas = []; const erros = [];
+        for (const [nome, d] of Object.entries(cfg.destinos ?? {})) {
+          if (!d?.impressora || !['windows', 'cups'].includes(d.tipo)) continue;
+          try { await (d.tipo === 'cups' ? T.limpaFilaCups : T.limpaFilaWindows)(d); limpas.push(nome); } catch (e) { erros.push(`${nome}: ${e.message}`); }
+        }
+        return r(200, { ok: true, descartados: antes, filas_limpas: limpas, erros });
       }
 
       // acesso remoto (RustDesk): estado e instalação/configuração, pedidos pelo sistema através do túnel

@@ -3,7 +3,7 @@ import { api } from '../api.js';
 import { Toast, confirmar } from '../components/toast.jsx';
 import { useJanela, ALT_LINHA } from '../components/janela.js';
 import { etiquetaCarga } from '../lib/print.js';
-import { imprimirDocumento, temDestino } from '../lib/impressora.js';
+import { cancelaImpressao, imprimirDocumento, temDestino } from '../lib/impressora.js';
 import { ehFabrica } from '../lib/perfil.js';
 import { useAoReativar } from '../lib/dataHoje.js';
 import { bool, brData, fmtQtde, hhmm, hoje, semanaDia } from '../lib/rules.js';
@@ -272,6 +272,12 @@ function CargaDiaria({ roteiros, notificar }) {
   useEffect(() => { const t = setTimeout(carrega, 250); return () => clearTimeout(t); }, [carrega]);
   useEffect(() => { if (!sel.foco) { setLog([]); return; } api.get(`/cargas/diaria/${sel.foco}/etiquetas`).then(setLog).catch(() => setLog([])); }, [sel.foco]);
 
+  // Cancelar impressão: esvazia a fila do agente e os trabalhos que já estão na fila da impressora
+  const cancelaEtiquetas = async () => {
+    if (!(await confirmar('Cancelar a impressão em andamento? O que ainda não saiu da impressora será descartado.'))) return;
+    try { const r = await cancelaImpressao(); notificar('ok', `Impressão cancelada${r?.descartados ? ` (${r.descartados} envio(s) descartado(s))` : ''}. A etiqueta que já estava saindo pode terminar.`); }
+    catch (e) { notificar('erro', `Não consegui cancelar: ${e.message}`); }
+  };
   const etiquetas = async () => {
     // Só o que está MARCADO e VISÍVEL na grade, na ordem da grade (hora). Marcas em linhas escondidas por filtro não saem.
     const ids = sel.marcados.size ? rows.filter((r) => sel.marcados.has(r.id)).map((r) => r.id) : item ? [item.id] : [];
@@ -361,6 +367,7 @@ function CargaDiaria({ roteiros, notificar }) {
         <span className={`trb2-chip${sel.marcados.size ? ' on' : ''}`}>Registros marcados: {sel.marcados.size}</span>
         <button type="button" className="trb2-btn" onClick={() => sel.setMarcados(new Set(rows.map((r) => r.id)))}>Selecionar tudo</button>
         <button type="button" className="trb2-btn principal" onClick={etiquetas} title="Imprime a etiqueta adesiva do(s) item(ns) marcado(s) ou do item em foco">🏷 Etiqueta do item</button>
+        <button type="button" className="trb2-btn" onClick={cancelaEtiquetas} title="Cancela a impressão em andamento: esvazia a fila do agente e da impressora">⛔ Cancelar impressão</button>
         <button type="button" className="trb2-btn" onClick={() => imprimirLista('Roteiro de cargas — carga diária', COLS_DIARIA.filter((c) => c[0] !== 'registro_alterado'), rows, `Data ${brData(data)}`)} disabled={!rows.length} title="Imprime a lista como está na tela">🖨 Imprimir lista</button>
         <MenuAcomodacao tabela="diaria" sel={sel} aoAplicar={carrega} notificar={notificar}
           extra={<><small>Outras ações</small><button type="button" role="menuitem" onClick={etiquetas}>🏷 Etiqueta adesiva</button><button type="button" role="menuitem" onClick={separarMarcadas}>✔ Marcar como separadas</button></>} />

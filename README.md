@@ -1020,6 +1020,9 @@ O campo numérico da Diária/Programação fixa (Extra, Preço, Cada, Qtde…) p
 ## Fase 220 — Diária: abas na lateral esquerda, na vertical
 As abas **Programação diária / Programação fixa / Reclamações** saíram da linha acima da grade e ficam na **lateral esquerda, na vertical** (texto de baixo para cima, como no sistema antigo), ganhando uma linha inteira para a edição e a grade.
 
+## Fase 467 — Cargas: ⛔ Cancelar impressão (agente 1.7.0)
+Botão em Roteiro de cargas ▸ carga diária (ao lado de "Etiqueta do item"): `POST /api/impressao/cancelar-impressao` → agente `POST /cancelar-impressao` (liberada no túnel nos dois lados): sobe a "geração" da fila (trabalhos ainda na fila do agente não rodam e contam em `impressao.canceladas`, não como falha), manda `Get-PrintJob | Remove-PrintJob` para as impressoras Windows (ou `cancel -a` no CUPS) dos destinos cadastrados e responde `{descartados, filas_limpas}`. Quem estava aguardando a impressão recebe "Impressão cancelada." A etiqueta que já estava saindo pode terminar; destino de **rede** (porta 9100) não tem fila no Windows para limpar. Exige reinstalar o agente (1.7.0). Não testado com a Brother real.
+
 ## Fase 466 — Enviar ao contador abre só com XML marcado
 A tela abre com **XML marcado e PDF desmarcado**; o usuário marca o PDF (DANFE) se quiser (ajuste do pedido da fase 465).
 

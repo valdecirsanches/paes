@@ -179,6 +179,12 @@ async function lp(args) {
     throw new Error(e.code === 'ENOENT' ? 'O comando "lp" não foi encontrado: instale o CUPS (sudo apt install cups cups-client).' : String(e.stderr || e.message).split('\n').find((l) => l.trim()) ?? 'Falha ao imprimir pelo CUPS.');
   }
 }
+/** Cancela os trabalhos que estão na fila da impressora (spooler): o que já foi mandado e ainda não saiu. */
+export async function limpaFilaWindows({ impressora }) {
+  if (process.platform !== 'win32') return;
+  await exec('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', `Get-PrintJob -PrinterName '${String(impressora).replaceAll("'", "''")}' -ErrorAction SilentlyContinue | Remove-PrintJob -ErrorAction SilentlyContinue`], { timeout: 30000, windowsHide: true }).catch(() => {});
+}
+export async function limpaFilaCups({ impressora }) { await exec('cancel', ['-a', impressora], { timeout: 15000 }).catch(() => {}); }
 export async function enviaCupsRaw({ impressora }, bytes) {
   return comTemporarios(null, async (dir) => { const f = path.join(dir, 'dados.bin'); fs.writeFileSync(f, Buffer.from(bytes)); await lp(['-d', impressora, '-o', 'raw', f]); });
 }

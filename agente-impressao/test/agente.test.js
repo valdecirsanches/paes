@@ -354,3 +354,19 @@ test('impressão assíncrona: volta na hora, imprime em segundo plano e informa 
   assert.equal((await call('POST', '/imprimir', { ...corpo(1), destino: 'nao' }, H)).status, 404); // validação continua imediata
   s.close();
 });
+
+test('cancelar impressão: descarta a fila, limpa o spooler e não conta como falha', async () => {
+  let solta; const trava = new Promise((ok) => { solta = ok; }); const impressos = []; const limpas = [];
+  const windowsPng = async (d, png) => { if (!impressos.length) await trava; impressos.push(png.length); };
+  const { s, call } = await monta({ destinos: { e: { tipo: 'windows', impressora: 'Brother QL-800', linguagem: 'imagem-driver', largura_mm: 62, altura_mm: 45 } }, deps: { windowsPng, limpaFilaWindows: async (d) => { limpas.push(d.impressora); } } });
+  const corpo = (n) => ({ destino: 'e', tipo: 'png', paginas_b64: Array(n).fill(PNG), largura_mm: 62, altura_mm: 45, assincrono: true });
+  await call('POST', '/imprimir', corpo(1), H); await call('POST', '/imprimir', corpo(2), H); await call('POST', '/imprimir', corpo(3), H);
+  assert.equal((await call('POST', '/cancelar-impressao', {}, { origin: H.origin })).status, 400);
+  const c = (await call('POST', '/cancelar-impressao', {}, H)).json;
+  assert.equal(c.descartados, 3); assert.deepEqual(c.filas_limpas, ['e']); assert.deepEqual(limpas, ['Brother QL-800']);
+  solta();
+  for (let i = 0; i < 50 && (await call('GET', '/status', null, H)).json.impressao.pendentes > 0; i++) await new Promise((r) => setTimeout(r, 20));
+  const st = (await call('GET', '/status', null, H)).json.impressao;
+  assert.equal(st.pendentes, 0); assert.equal(st.falhas, 0); assert.equal(st.canceladas, 2); assert.equal(impressos.length, 1); // o 1º já estava imprimindo; os 2 da fila foram descartados
+  s.close();
+});
