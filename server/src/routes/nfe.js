@@ -727,7 +727,8 @@ router.post('/email/contador', async (req, res) => {
   const ids = [...new Set((Array.isArray(req.body?.ids) ? req.body.ids : []).map((x) => idValido(x)))];
   if (!ids.length) throw invalid('Selecione ao menos uma nota.');
   if (ids.length > 3000) throw invalid('Selecione no máximo 3000 notas por envio.');
-  const comPdf = req.body?.comPdf !== false;
+  const comPdf = req.body?.comPdf !== false; const comXml = req.body?.comXml !== false;
+  if (!comPdf && !comXml) throw invalid('Marque ao menos um tipo de arquivo: PDF (DANFE) ou XML.');
   const cfg = await getCfg();
   const transporte = criaTransporte(cfg); // falha cedo (422) se o SMTP não está configurado
   const dest = destinatarios(cfg, {}, 'contabilidade');
@@ -745,17 +746,32 @@ router.post('/email/contador', async (req, res) => {
     async notaDe(id) {
       const nfe = await getNfe(id);
       if (!nfe.nfe_chave || !nfe.status_e || ['PENDENTE', 'INUTILIZADA', 'REJEITADA'].includes(nfe.status_e)) return { ignorar: `NFe ${nfe.nfe_numero ?? id}: ${nfe.status_e || 'sem status'} (sem XML autorizado).` };
-      let arquivos = []; let aviso = '';
+      const arquivos = []; const avisos = [];
       if (nfe.status_e === 'CANCELADA') {
-        arquivos = (await anexosDaCancelada(nfe, cfg)).filter((a) => comPdf || !/\.pdf$/i.test(a.filename)).map((a) => ({ nome: dentro(a.filename, /\.pdf$/i.test(a.filename) ? 'pdf' : 'xml'), conteudo: a.content }));
+        // XML da nota + XML do cancelamento (API; se a API não tem — nota cancelada fora do app —, o arquivo guardado no evento; senão segue só com o da nota) + PDFs do cancelamento
+        if (comXml) {
+          arquivos.push({ nome: dentro(`${nfe.nfe_chave}-procNFe.xml`, 'xml'), conteudo: await buscaArquivo(nfe, cfg, 'nfe_xml_file', 'xml', (d) => api.xmlAutorizado(d)) });
+          let cx = null;
+          try { const { docId } = await docDaNota(nfe, cfg); const r = await api.arquivoEvento(docId, 'cancelamento.xml'); if (r.status === 200 && r.buffer?.length) cx = r.buffer; } catch { /* tenta o arquivo local */ }
+          if (!cx) {
+            const [[ev]] = await pool.query("select evento_xml from tb_nfe_eventos where id_nfe = ? and nome_evento = 'CANCELAMENTO' and coalesce(evento_xml, '') <> '' order by id desc limit 1", [id]);
+            try { if (ev?.evento_xml && existsSync(paraLocal(ev.evento_xml))) cx = await readFile(paraLocal(ev.evento_xml)); } catch { /* sem arquivo local */ }
+          }
+          if (cx) arquivos.push({ nome: dentro(`${nfe.nfe_chave}-cancelamento.xml`, 'xml'), conteudo: cx });
+          else avisos.push(`NFe ${nfe.nfe_numero} (CANCELADA): o XML do cancelamento não está na API (HTTP 404) nem guardado no sistema — foi só o XML da nota.`);
+        }
+        if (comPdf) {
+          try { const { docId } = await docDaNota(nfe, cfg); for (const nome of ['danfe-cancelamento.pdf', 'cancelamento.pdf']) { const pdf = await api.arquivoEvento(docId, nome).catch(() => null); if (pdf?.status === 200 && pdf.buffer?.length) { arquivos.push({ nome: dentro(`${nfe.nfe_chave}-${nome}`, 'pdf'), conteudo: pdf.buffer }); break; } } } catch { /* PDF do cancelamento é opcional */ }
+        }
       } else {
-        const x = await buscaArquivo(nfe, cfg, 'nfe_xml_file', 'xml', (d) => api.xmlAutorizado(d));
-        arquivos.push({ nome: dentro(`${nfe.nfe_chave}-procNFe.xml`, 'xml'), conteudo: x });
+        if (comXml) arquivos.push({ nome: dentro(`${nfe.nfe_chave}-procNFe.xml`, 'xml'), conteudo: await buscaArquivo(nfe, cfg, 'nfe_xml_file', 'xml', (d) => api.xmlAutorizado(d)) });
         if (comPdf) {
           try { arquivos.push({ nome: dentro(`${nfe.nfe_chave}.pdf`, 'pdf'), conteudo: await buscaArquivo(nfe, cfg, 'nfe_pdf_file', 'pdf', (d, o) => api.danfePdf(d, o)) }); }
-          catch (e) { aviso = `NFe ${nfe.nfe_numero}: sem DANFE (${e.message}) — só o XML foi incluído.`; }
+          catch (e) { avisos.push(`NFe ${nfe.nfe_numero}: sem DANFE (${e.message})${comXml ? ' — só o XML foi incluído.' : '.'}`); }
         }
       }
+      if (!arquivos.length) throw new AppError(404, `nenhum arquivo disponível para incluir${avisos.length ? ` (${avisos[0]})` : ''}`);
+      const aviso = avisos.join(' | ');
       return { aviso, arquivos, info: { id, numero: nfe.nfe_numero, serie: nfe.nfe_serie, chave: nfe.nfe_chave, emissao: dataIso(nfe.data_emissao), cliente: nfe.cliente_razao_social ?? '', valor: nfe.nf_valor_total, status: nfe.status_e } };
     },
     async envia(parte) { await enviaEmail(cfg, { para, cc, assunto: parte.assunto, mensagem: parte.mensagem, anexos: [{ filename: parte.nome, content: parte.zip, contentType: 'application/zip' }] }, transporte); },

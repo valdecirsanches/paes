@@ -37,7 +37,7 @@ export function montaPartes(notas, { empresa = '', periodo = '', limite = LIMITE
     const assunto = `NF-e${empresa ? ` - ${empresa}` : ''}${periodo ? ` - ${periodo}` : ''} - parte ${i + 1}/${total}`;
     const mensagem = [`Prezado(a),`, `Segue a parte ${i + 1} de ${total} das notas fiscais eletrônicas${empresa ? ` de ${empresa}` : ''}${periodo ? ` (${periodo})` : ''}.`,
       `Notas nesta parte: ${ns.length}${faixa ? ` (${faixa})` : ''}. Valor total: ${moeda(valor)}.`,
-      `O arquivo ZIP traz os XMLs (pasta XML), os DANFEs em PDF (pasta DANFE) e a relação das notas (relacao-notas.csv).`, total > 1 ? `Os demais arquivos seguem em e-mails separados.` : '', `Atenciosamente.`].filter(Boolean).join('\n\n');
+      `O arquivo ZIP traz ${[arqs.some((a) => a.nome.startsWith('XML/')) && 'os XMLs (pasta XML)', arqs.some((a) => a.nome.startsWith('DANFE/')) && 'os DANFEs em PDF (pasta DANFE)'].filter(Boolean).join(' e ')} e a relação das notas (relacao-notas.csv).`, total > 1 ? `Os demais arquivos seguem em e-mails separados.` : '', `Atenciosamente.`].filter(Boolean).join('\n\n');
     return { indice: i + 1, total, notas: ns, zip: zipArquivos(arqs), nome, assunto, mensagem };
   });
 }
