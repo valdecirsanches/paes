@@ -19,6 +19,7 @@ import { baseGravacao, paraBanco, paraLocal, caminhoXmlLegado, ehCaminhoLegado }
 import { acharArquivoNota, lerArquivoNota, baseArquivos } from '../services/arquivosApi.js';
 import { aplicaReducaoIbs, montaJsonNfe, validaParaAutorizar, dataHoraBr, regimeDoCrt, ehDevolucao } from '../services/nfeJson.js';
 import * as wa from '../services/whatsapp.js';
+import * as ec from '../services/emailContador.js';
 import { audita, registra } from '../services/auditoria.js';
 import { limpaIncompletas, listaIncompletas } from '../services/nfeResiduos.js';
 import { limpa as limpaTributo } from './tributos.js';
@@ -718,6 +719,54 @@ router.post('/email', async (req, res) => {
     }
   }
   res.json({ ok: resultados.every((r) => r.ok), enviadas: resultados.filter((r) => r.ok).length, resultados });
+});
+
+// Envio ao contador em ZIP(s): XML + DANFE de todas as notas selecionadas, divididos em partes que cabem num e-mail (services/emailContador.js).
+const dataIso = (d) => { try { return d ? new Date(d).toISOString().slice(0, 10) : ''; } catch { return ''; } };
+router.post('/email/contador', async (req, res) => {
+  const ids = [...new Set((Array.isArray(req.body?.ids) ? req.body.ids : []).map((x) => idValido(x)))];
+  if (!ids.length) throw invalid('Selecione ao menos uma nota.');
+  if (ids.length > 3000) throw invalid('Selecione no máximo 3000 notas por envio.');
+  const comPdf = req.body?.comPdf !== false;
+  const cfg = await getCfg();
+  const transporte = criaTransporte(cfg); // falha cedo (422) se o SMTP não está configurado
+  const dest = destinatarios(cfg, {}, 'contabilidade');
+  const extra = listaEmails(String(req.body?.para ?? ''));
+  const para = [...new Set([...dest.para, ...extra.ok])];
+  if (extra.invalidos.length || dest.invalidos.length) throw invalid(`E-mail inválido: ${[...extra.invalidos, ...dest.invalidos].join(', ')}`);
+  if (!para.length) throw invalid('E-mail da contabilidade não configurado (Emitente › Envio de email).');
+  const cc = listaEmails(String(req.body?.cc ?? '')).ok;
+  const dentro = (nome, ext) => `${ext === 'pdf' ? 'DANFE' : 'XML'}/${nome}`;
+  const job = ec.iniciaJob({
+    ids, empresa: cfg.fantasia || cfg.razao || '', periodo: String(req.body?.periodo ?? '').slice(0, 60),
+    async notaDe(id) {
+      const nfe = await getNfe(id);
+      if (!nfe.nfe_chave || !nfe.status_e || ['PENDENTE', 'INUTILIZADA', 'REJEITADA'].includes(nfe.status_e)) return { ignorar: `NFe ${nfe.nfe_numero ?? id}: ${nfe.status_e || 'sem status'} (sem XML autorizado).` };
+      let arquivos = []; let aviso = '';
+      if (nfe.status_e === 'CANCELADA') {
+        arquivos = (await anexosDaCancelada(nfe, cfg)).filter((a) => comPdf || !/\.pdf$/i.test(a.filename)).map((a) => ({ nome: dentro(a.filename, /\.pdf$/i.test(a.filename) ? 'pdf' : 'xml'), conteudo: a.content }));
+      } else {
+        const x = await buscaArquivo(nfe, cfg, 'nfe_xml_file', 'xml', (d) => api.xmlAutorizado(d));
+        arquivos.push({ nome: dentro(`${nfe.nfe_chave}-procNFe.xml`, 'xml'), conteudo: x });
+        if (comPdf) {
+          try { arquivos.push({ nome: dentro(`${nfe.nfe_chave}.pdf`, 'pdf'), conteudo: await buscaArquivo(nfe, cfg, 'nfe_pdf_file', 'pdf', (d, o) => api.danfePdf(d, o)) }); }
+          catch (e) { aviso = `NFe ${nfe.nfe_numero}: sem DANFE (${e.message}) — só o XML foi incluído.`; }
+        }
+      }
+      return { aviso, arquivos, info: { id, numero: nfe.nfe_numero, serie: nfe.nfe_serie, chave: nfe.nfe_chave, emissao: dataIso(nfe.data_emissao), cliente: nfe.cliente_razao_social ?? '', valor: nfe.nf_valor_total, status: nfe.status_e } };
+    },
+    async envia(parte) { await enviaEmail(cfg, { para, cc, assunto: parte.assunto, mensagem: parte.mensagem, anexos: [{ filename: parte.nome, content: parte.zip, contentType: 'application/zip' }] }, transporte); },
+    async registra(parte, ok, erro) {
+      for (const n of parte.notas) await evento(pool, n.info.id, 'EMAIL', { resposta: `Contabilidade (ZIP ${parte.indice}/${parte.total}): ${ok ? para.join('; ') : `FALHOU — ${erro}`}`, obs: parte.assunto, retorno: JSON.stringify({ destino: 'contabilidade', zip: parte.nome, ok }) }).catch(() => {});
+    },
+  });
+  audita(res, { efeito: `NF-e enviadas ao contador em ZIP (${ids.length} nota(s), ${comPdf ? 'XML + DANFE' : 'só XML'}) para ${para.join('; ')}` });
+  res.json({ job: job.id, total: ids.length, para });
+});
+router.get('/email/contador/:job', (req, res) => {
+  const j = ec.estadoJob(String(req.params.job));
+  if (!j) throw notFound('Envio');
+  res.json(j);
 });
 // ---- envio por WhatsApp (DANFE em PDF + XML). O número fica lembrado em tb_clientes.whatsapp ----
 let colunaZap = false;

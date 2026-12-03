@@ -198,3 +198,25 @@ test('item convertido já faturado: cobra só o pendente convertido pelo preço'
   assert.equal(q({ pendente: 10, ...l, conversao_produto_preco: 0 }), 0);
   assert.equal(q({ pendente: 10, ...l, produto_preco: 0 }), 0);
 });
+
+test('envio ao contador: agrupa em partes, zip e job com falha parcial', async () => {
+  const ec = await import('../src/services/emailContador.js');
+  const nota = (n, kb) => ({ id: n, info: { id: n, numero: n, serie: 1, chave: `C${n}`, emissao: '2026-11-03', cliente: 'A "B"', valor: 10.5, status: 'AUTORIZADA' }, arquivos: [{ nome: `XML/C${n}.xml`, conteudo: Buffer.alloc(kb * 1024, 'x') }] });
+  const notas = [1, 2, 3, 4, 5].map((n) => nota(n, 400));
+  const partes = ec.agrupaPartes(notas, 1000 * 1024); // 2 notas por parte (800 KB)
+  assert.deepEqual(partes.map((p) => p.length), [2, 2, 1]);
+  const m = ec.montaPartes(notas, { empresa: 'Padaria', periodo: '01/11/2026 a 30/11/2026', limite: 1000 * 1024 });
+  assert.equal(m.length, 3); assert.match(m[0].assunto, /parte 1\/3/); assert.match(m[2].nome, /parte-03-de-03\.zip$/);
+  assert.equal(m[0].zip.readUInt32LE(0), 0x04034b50); assert.ok(m[0].zip.includes(Buffer.from('relacao-notas.csv')));
+  assert.match(m[0].mensagem, /NF-e 1 a 2/);
+  assert.match(ec.csvRelacao([notas[0].info]), /"A ""B"""/);
+  const enviadas = [];
+  const job = ec.iniciaJob({ ids: [1, 2, 3, 4, 5, 6], limite: 1000 * 1024, concorrencia: 3,
+    notaDe: async (id) => { if (id === 6) return { ignorar: 'NFe 6: PENDENTE' }; if (id === 5) throw new Error('API fora'); return nota(id, 400); },
+    envia: async (p) => { if (p.indice === 2) throw new Error('SMTP recusou'); enviadas.push(p.indice); } });
+  for (let i = 0; i < 100 && !job.concluido; i++) await new Promise((r) => setTimeout(r, 10));
+  assert.equal(job.concluido, true);
+  assert.deepEqual(enviadas, [1]); assert.equal(job.enviadas, 1); assert.equal(job.partes, 2);
+  assert.equal(job.ignoradas.length, 1); assert.equal(job.falhas.length, 2); // nota 5 + parte 2
+  assert.equal(job.fase, 'concluido'); assert.equal(ec.estadoJob(job.id).id, job.id);
+});

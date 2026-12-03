@@ -5,6 +5,7 @@ import { Modal } from '../components/ui.jsx';
 // campos do tributo que a emissão lê, na ordem de uso, com rótulo curto: [campo, rótulo, dica]
 const COMPACTOS = [['ncm', 'NCM', 'NCM (vale para o item e o produto)'], ['sit_trib', 'CST ICMS', 'Situação tributária do ICMS'], ['aliq_icms', 'Alíq. ICMS', 'Alíquota de ICMS %'], ['red_b_c_icms', 'Red. base (cálc.)', 'Redução da base do ICMS % usada no cálculo da base/valor do item'], ['red_aliq', 'Red. ICMS NF-e', 'Percentual de redução de ICMS enviado na NF-e (CST 20)'], ['cBenef', 'cBenef', 'Código de benefício fiscal'], ['cst_pis', 'CST PIS', ''], ['aliq_pis', 'Alíq. PIS', 'Alíquota de PIS %'], ['cst_cofins', 'CST COFINS', ''], ['aliq_cofins', 'Alíq. COFINS', 'Alíquota de COFINS %'], ['cst', 'CST IBS/CBS', ''], ['cClassTrib', 'cClassTrib', 'Classificação tributária IBS/CBS (6 dígitos)'], ['pIBS', 'pIBS %', ''], ['pCBS', 'pCBS %', '']];
 import EnvioEmail from '../components/EnvioEmail.jsx';
+import EnvioContador from '../components/EnvioContador.jsx';
 import NcmCampo from '../components/NcmCampo.jsx';
 import NfeFiscal, { EventosTabela, abrirArquivo } from '../components/NfeFiscal.jsx';
 import { brData, hoje } from '../lib/rules.js';
@@ -266,6 +267,7 @@ export default function NFe({ onFechar }) {
   const [resposta, setResposta] = useState('');
   const [impDireta, setImpDireta] = useState(true);
   const [emailEnvio, setEmailEnvio] = useState(null);
+  const [contadorEnvio, setContadorEnvio] = useState(null);
   const [, setProgresso] = useState(4);
   const [ocupado, setOcupado] = useState(false);
   const [aviso, setAviso] = useState(null);
@@ -590,7 +592,13 @@ export default function NFe({ onFechar }) {
   const apagarLinha = useCallback((r) => acoesLinha.current.apagar(r), []);
   const enviaEmail = (destino) => () => {
     const ids = [...alvo]; if (!ids.length) { setLog(['Selecione a NFe desejada.']); return; }
+    if (destino === 'contabilidade' && ids.length > 1) { setContadorEnvio({ ids }); return; } // várias notas à contabilidade: tudo compactado em ZIP(s)
     setEmailEnvio({ ids, destino });
+  };
+  // Contador: todas as notas marcadas (ou, sem marcação, todas as da lista) em ZIP, em partes
+  const enviaContador = () => {
+    const ids = marcados.size ? [...marcados] : [...idsVisiveis]; if (!ids.length) { setLog(['Nenhuma nota na lista.']); return; }
+    setContadorEnvio({ ids });
   };
   const emailLinha = useCallback((r) => setEmailEnvio({ ids: [r.id], destino: 'cliente' }), []);
   const naoMigrado = (t) => () => notificar('erro', `${t}: ainda não migrado.`);
@@ -817,6 +825,7 @@ export default function NFe({ onFechar }) {
                   <small>Envio</small>
                   <button type="button" role="menuitem" onClick={enviaEmail('cliente')}>✉ Enviar e-mail ao cliente</button>
                   <button type="button" role="menuitem" onClick={enviaEmail('contabilidade')}>📧 Enviar à Contabilidade</button>
+                  <button type="button" role="menuitem" onClick={enviaContador} title="Compacta todas as notas marcadas (ou da lista) em ZIP e envia ao contador em partes">📦 Enviar tudo ao contador (ZIP)</button>
                   <button type="button" role="menuitem" onClick={() => (nota ? setZapEnvio({ id: nota.id }) : setLog(['Selecione a NFe desejada.']))}>📲 Enviar por WhatsApp</button>
                   <small>Outras opções</small>
                   <button type="button" role="menuitem" onClick={() => (nota ? clonar(nota) : setLog(['Selecione a NFe a clonar.']))} disabled={ocupado} title="Cria uma cópia PENDENTE da nota selecionada, sem XML, PDF, chave, protocolo e recibo">⧉ Clonar NFe selecionada</button>
@@ -1420,6 +1429,7 @@ export default function NFe({ onFechar }) {
       {fiscal && <NfeFiscal nota={nota} eventos={eventos} aba={fiscal} ambiente={cfg?.nfe_configuracoes_webservice_ambiente} notificar={notificar} setLog={setLog}
         onFechar={() => setFiscal(null)} onAjustou={(id) => filtrar(true, id)} onMudou={async (idNovo) => { if (idNovo) { setF((x) => ({ ...x, st: { ...x.st, PENDENTE: true }, nfe1: '', nfe2: '' })); await filtrar(false); setFoco(idNovo); } else await filtrar(true); }} />}
       {zapEnvio && <EnvioWhatsapp id={zapEnvio.id} onFechar={() => setZapEnvio(null)} onFim={(m) => { notificar('ok', m); setZapEnvio(null); }} />}
+      {contadorEnvio && <EnvioContador ids={contadorEnvio.ids} periodo={f.periodo ? `${brData(f.d1)} a ${brData(f.d2)}` : ''} onFechar={() => setContadorEnvio(null)} />}
       {emailEnvio && <EnvioEmail ids={emailEnvio.ids} destino={emailEnvio.destino} onFechar={() => setEmailEnvio(null)}
         onEnviado={async (r) => { setLog(r.resultados.map((x) => x.log)); if (r.enviadas) notificar('ok', `${r.enviadas} e-mail(s) enviado(s).`); await filtrar(true); }} />}
       {dialogo && <Entrada {...dialogo} onOk={dialogo.ok} onFechar={() => setDialogo(null)} />}
