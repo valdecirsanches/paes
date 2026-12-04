@@ -21,13 +21,18 @@ const classeLinha = (i) => {
   return `${base} ${cor}`;
 };
 
-/* ---------- ícones dos botões (a tela antiga usava bitmaps) ---------- */
-const Ico = ({ children }) => <svg className="ico" viewBox="0 0 24 24" width="26" height="26" aria-hidden="true">{children}</svg>;
-const IcoUsuario = () => <Ico><circle cx="12" cy="8" r="4.2" fill="#e8b98a" stroke="#6b4a2b" /><path d="M3 22c0-5 4-8 9-8s9 3 9 8z" fill="#3b4a5c" /><path d="M7 5.5c1-3 9-3 10 0z" fill="#2b2b2b" /></Ico>;
-const IcoImpressora = () => <Ico><rect x="6" y="2.5" width="12" height="6" fill="#fff" stroke="#456" /><rect x="2.5" y="8" width="19" height="8.5" rx="1.5" fill="#6f8fb5" stroke="#345" /><rect x="6" y="13" width="12" height="8" fill="#fff" stroke="#456" /><circle cx="18.5" cy="10.5" r="1" fill="#7f7" /></Ico>;
-const IcoPessoa = () => <Ico><circle cx="14" cy="4.5" r="2.6" fill="#f2b56b" /><path d="M13 8l-4 3-3-1-1 2 4 1.5 3-2 1.5 3-3.5 5 1.8 1.2 4-5.5 3 2.5 3-1.2-.8-2-2 .8-2.5-2.3-1-4z" fill="#c8861b" stroke="#6a4408" strokeWidth=".6" /></Ico>;
-const IcoDisco = () => <Ico><path d="M3 3h15l3 3v15H3z" fill="#334" /><rect x="6" y="3" width="10" height="6" fill="#dde" /><rect x="6" y="13" width="12" height="8" fill="#9ab" /><rect x="12.5" y="4" width="2.2" height="4" fill="#334" /></Ico>;
-const IcoDesfazer = () => <Ico><path d="M5 11a8 8 0 1 1 3 8" fill="none" stroke="#e08a00" strokeWidth="3.2" /><path d="M1.5 6l8 .5-4 7z" fill="#e08a00" /></Ico>;
+/* ---------- ícones da barra (traço fino, herdam a cor do botão) ---------- */
+const Li = ({ children }) => <svg className="li" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{children}</svg>;
+const LiLog = () => <Li><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></Li>;
+const LiImpressora = () => <Li><path d="M7 9V3h10v6" /><rect x="3" y="9" width="18" height="8" rx="2" /><path d="M7 14h10v7H7z" /></Li>;
+const LiRecado = () => <Li><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z" /><path d="M8.5 11h7M8.5 14h4" /></Li>;
+const LiMais = () => <Li><path d="M12 5v14M5 12h14" /></Li>;
+const LiLapis = () => <Li><path d="M4 20l1-4L16.5 4.5a2.1 2.1 0 0 1 3 3L8 19z" /><path d="M14.5 6.5l3 3" /></Li>;
+const LiLixo = () => <Li><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" /></Li>;
+const LiAtualizar = () => <Li><path d="M20 11a8 8 0 0 0-14.5-4M4 4v4h4M4 13a8 8 0 0 0 14.5 4M20 20v-4h-4" /></Li>;
+const LiDisco = () => <Li><path d="M5 3h11l4 4v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z" /><path d="M8 3v5h7V3M8 21v-7h8v7" /></Li>;
+const LiDesfazer = () => <Li><path d="M9 14L4 9l5-5" /><path d="M4 9h10a6 6 0 0 1 0 12h-3" /></Li>;
+const LiOlho = () => <Li><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" /><circle cx="12" cy="12" r="3" /></Li>;
 
 /* ---------- campo numérico com vírgula (pt-BR) ---------- */
 const fmt = (n, [min, max]) => (n === '' || n === null || n === undefined || Number.isNaN(Number(n)) ? '' : Number(n).toLocaleString('pt-BR', { minimumFractionDigits: min, maximumFractionDigits: max }));
@@ -447,19 +452,23 @@ export default function DiariaTab({ status, data, filtro, roteiros, onChanged, n
   return (
     <section className="diaria">
       {/* ---------- barra de botões (cxTabControl1) ---------- */}
-      {!somenteLeitura && <div className="tb">
-        <button className="bt ic" title="Log de operações da programação diária" onClick={verLogDia} disabled={!status}><IcoUsuario /></button>
-        <button className="bt ic" title="Imprime lista para conferencia" onClick={imprimirConferencia} disabled={!status}><IcoImpressora /></button>
-        <button className="bt ic" title="Atalho para tela de recados" onClick={() => setModal({ tipo: 'recados' })}><IcoPessoa /></button>
-        <button className="bt" onClick={incluir} disabled={ocupado || !status}>F2 Incluir</button>
-        <button className="bt" onClick={alterar} disabled={editando || !status}>F3 Alterar</button>
-        <button className="bt" onClick={() => excluir()} disabled={editando || !status}>🗑 F4 Excluir</button>
-        <button className="bt" onClick={atualizar} disabled={editando || !status}>Atualizar</button>
-        <button className="bt larga" onClick={gravar} disabled={!editando || ocupado} title="F5"><IcoDisco />&nbsp;F5 Salvar</button>
-        <button className="bt larga" onClick={() => { desfazer(); setPainel(false); }} disabled={!editando} title="Esc"><IcoDesfazer />&nbsp;Esc Cancelar</button>
-        <button className="bt larga" onClick={imprimirAlteracoes}><IcoImpressora />&nbsp;Imprimir alterações</button>
-        <label className="chk-completa"><input type="checkbox" checked={completa} onChange={(e) => setCompleta(e.target.checked)} />Imprimir programação completa</label>
-        <button className="bt larga" onClick={alterar} disabled={!status || editando}>Mostrar/Esconder&nbsp;item</button>
+      {!somenteLeitura && <div className="tb tb2">
+        <button type="button" className="tb2-b ic" title="Log de operações da programação diária" aria-label="Log de operações" onClick={verLogDia} disabled={!status}><LiLog /></button>
+        <button type="button" className="tb2-b ic" title="Imprime lista para conferência" aria-label="Imprimir conferência" onClick={imprimirConferencia} disabled={!status}><LiImpressora /></button>
+        <button type="button" className="tb2-b ic" title="Atalho para tela de recados" aria-label="Recados" onClick={() => setModal({ tipo: 'recados' })}><LiRecado /></button>
+        <span className="tb2-sep" />
+        <button type="button" className="tb2-b" onClick={incluir} disabled={ocupado || !status}><LiMais />Incluir<kbd>F2</kbd></button>
+        <button type="button" className="tb2-b" onClick={alterar} disabled={editando || !status}><LiLapis />Alterar<kbd>F3</kbd></button>
+        <button type="button" className="tb2-b perigo" onClick={() => excluir()} disabled={editando || !status}><LiLixo />Excluir<kbd>F4</kbd></button>
+        <button type="button" className="tb2-b" onClick={atualizar} disabled={editando || !status}><LiAtualizar />Atualizar</button>
+        <span className="tb2-sep" />
+        <button type="button" className="tb2-b principal" onClick={gravar} disabled={!editando || ocupado} title="F5"><LiDisco />Salvar<kbd>F5</kbd></button>
+        <button type="button" className="tb2-b" onClick={() => { desfazer(); setPainel(false); }} disabled={!editando} title="Esc"><LiDesfazer />Cancelar<kbd>Esc</kbd></button>
+        <span className="tb2-sep" />
+        <button type="button" className="tb2-b" onClick={imprimirAlteracoes}><LiImpressora />Imprimir alterações</button>
+        <label className="tb2-chk" title="Marcado: imprime a programação completa do dia, não só as alterações"><input type="checkbox" checked={completa} onChange={(e) => setCompleta(e.target.checked)} />Programação completa</label>
+        <span className="tb2-sep" />
+        <button type="button" className="tb2-b" onClick={alterar} disabled={!status || editando}><LiOlho />Mostrar/Esconder item</button>
       </div>}
 
       {/* ---------- painel do item (pnlDiaria) ---------- */}

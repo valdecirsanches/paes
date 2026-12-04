@@ -2536,3 +2536,22 @@ button.lk-versao{background:none!important;border:0!important;box-shadow:none!im
 /* Fase 472 — painel lateral do item: "F5 salva · Esc cancela" na mesma linha (ganha uma linha de altura) */
 .dp .if-topo.lat .if-dicas{display:block;white-space:nowrap;line-height:1.2;margin-top:auto}
 .dp .if-topo.lat .if-dicas kbd+kbd,.dp .if-topo.lat .if-dicas kbd:nth-of-type(2){margin-left:8px}
+
+/* Fase 473 — Programação diária: barra de botões moderna e magra (ícones de traço fino) */
+.tb.tb2{height:34px;padding:3px 6px;gap:4px;align-items:center;background:#faf5ea;border-bottom:1px solid #eadfca}
+.tb2-b{display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 10px;border:1px solid #e2d6bf;border-radius:8px;background:#fff;color:#5a4a30;font-family:inherit;font-size:12.5px;font-weight:600;line-height:1;cursor:pointer;white-space:nowrap;transition:background .12s,border-color .12s,box-shadow .12s}
+.tb2-b.ic{width:30px;padding:0;justify-content:center}
+.tb2-b .li{flex:none;color:#8a6a3a}
+.tb2-b kbd{font:600 10px/1 ui-monospace,monospace;color:#a08a64;background:#f6efe0;border:1px solid #e6dac3;border-radius:4px;padding:2px 4px;margin-left:2px}
+.tb2-b:hover:not(:disabled){background:#fff4e1;border-color:#d9b57e;box-shadow:0 1px 3px rgba(120,80,20,.15)}
+.tb2-b:hover:not(:disabled) .li{color:var(--cor-btn)}
+.tb2-b:active:not(:disabled){transform:translateY(1px)}
+.tb2-b:focus-visible{outline:2px solid var(--cor-btn);outline-offset:1px}
+.tb2-b:disabled{opacity:.42;cursor:default}
+.tb2-b.principal{background:var(--cor-btn);border-color:var(--cor-btn-esc);color:#fff}
+.tb2-b.principal .li{color:#fff}.tb2-b.principal kbd{background:rgba(255,255,255,.2);border-color:rgba(255,255,255,.35);color:#fff}
+.tb2-b.principal:hover:not(:disabled){background:var(--cor-btn-esc);border-color:var(--cor-btn-esc)}
+.tb2-b.perigo:hover:not(:disabled){background:#fde8e4;border-color:#d98c80;color:#a3301f}.tb2-b.perigo:hover:not(:disabled) .li{color:#c0392b}
+.tb2-sep{width:1px;height:18px;background:#e2d6bf;margin:0 4px;flex:none}
+.tb2-chk{display:inline-flex;align-items:center;gap:5px;height:26px;padding:0 9px;border:1px dashed #d9c9a6;border-radius:8px;font-size:12px;color:#6f5d42;cursor:pointer;white-space:nowrap}
+.tb2-chk input{margin:0}.tb2-chk:has(input:checked){background:#fff4e1;border-style:solid;border-color:#d9b57e;color:#7a4a10;font-weight:600}

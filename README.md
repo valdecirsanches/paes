@@ -1020,6 +1020,9 @@ O campo numérico da Diária/Programação fixa (Extra, Preço, Cada, Qtde…) p
 ## Fase 220 — Diária: abas na lateral esquerda, na vertical
 As abas **Programação diária / Programação fixa / Reclamações** saíram da linha acima da grade e ficam na **lateral esquerda, na vertical** (texto de baixo para cima, como no sistema antigo), ganhando uma linha inteira para a edição e a grade.
 
+## Fase 473 — Programação diária: barra de botões moderna e magra
+- Botões de 26 px (antes 38), cantos arredondados, ícones de traço fino que herdam a cor (substituem os bitmaps coloridos), atalhos F2/F3/F4/F5/Esc como etiqueta pequena, grupos separados por divisores, **Salvar** em destaque, **Excluir** avisa em vermelho ao passar o mouse, e "Programação completa" virou uma pastilha que acende quando marcada. A barra inteira ganhou ~6 px de altura.
+
 ## Fase 472 — Programação diária: F5/Esc na mesma linha
 - No painel lateral do item ("Alterando item"), as dicas **F5 salva** e **Esc cancela** passam a ficar na mesma linha, liberando uma linha de altura.
 
