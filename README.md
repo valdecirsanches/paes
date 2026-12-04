@@ -1020,6 +1020,9 @@ O campo numérico da Diária/Programação fixa (Extra, Preço, Cada, Qtde…) p
 ## Fase 220 — Diária: abas na lateral esquerda, na vertical
 As abas **Programação diária / Programação fixa / Reclamações** saíram da linha acima da grade e ficam na **lateral esquerda, na vertical** (texto de baixo para cima, como no sistema antigo), ganhando uma linha inteira para a edição e a grade.
 
+## Fase 471 — Programação diária: um pouco mais de respiro entre as linhas
+- O espaçamento vertical das células da grade subiu de 0 para 2 px (acima e abaixo), só para descolar uma linha da outra.
+
 ## Fase 470 — Boas Festas por cliente e Programação diária compacta
 - Cadastro de Clientes → Unidades: **"Boas Festas — todas"** (e "Dia do nutricionista — todas") agora imprime só as unidades **ativas do cliente em foco** (a cozinha), e não mais de todos os clientes. Boas Festas sai para todas as unidades ativas, mesmo sem nutricionista informado; o Dia do nutricionista segue exigindo o nome. Pede confirmação com a quantidade. API: `GET /cadastros/clientes/nutricionistas?cliente=ID[&semNutri=1]` (sem `cliente` mantém o comportamento antigo).
 - Programação diária: linhas da grade no menor espaçamento (sem folga vertical nas células, lixeira e caixas menores) para caber mais itens.
