@@ -5,6 +5,7 @@ import { isIsoDate, unitario } from '../rules.js';
 import { produtoPorCodigo } from '../services/produtos.js';
 import { logDiaria } from '../services/log.js';
 import { mercadoriasDaData } from '../services/mercCache.js';
+import { colunaEtiqueta, SET_TOTAL_IMPRESSO } from '../services/etiquetaImpressa.js';
 
 const router = Router();
 
@@ -149,12 +150,13 @@ router.post('/etiquetas/dados', async (req, res) => {
 // Confirma a impressão: grava o log e soma 1 ao contador (btnAdesivaClick), tudo em uma transação.
 router.post('/etiquetas', async (req, res) => {
   const ids = idsValidos(req.body?.ids);
+  const snap = await colunaEtiqueta(pool);
   await tx(async (c) => {
     await c.query(
       `insert into tb_etiquetas_log (id_diaria, data_hora, id_usuario, origem)
        select id, now(), ?, 'MERCADORIAS' from tb_diaria where id in (?)`, [req.userId, ids]);
     await c.query(
-      'update tb_diaria set etiqueta_adesiva = coalesce(etiqueta_adesiva, 0) + 1, registro_alterado = 0 where id in (?)', [ids]);
+      `update tb_diaria set etiqueta_adesiva = coalesce(etiqueta_adesiva, 0) + 1, registro_alterado = 0${SET_TOTAL_IMPRESSO(snap)} where id in (?)`, [ids]);
   });
   res.json({ ok: true, etiquetas: ids.length });
 });

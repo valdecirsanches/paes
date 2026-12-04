@@ -10,6 +10,7 @@ import { produtoPorCodigo } from '../services/produtos.js';
 import { ajustaCobranca, diffDiaria } from '../services/diaria.js';
 import { logDiaria } from '../services/log.js';
 import { audita } from '../services/auditoria.js';
+import { colunaEtiqueta, SET_TOTAL_IMPRESSO } from '../services/etiquetaImpressa.js';
 import { limpaProgramacaoFutura } from '../services/desativaProgramacao.js';
 import { exigeProgramacaoLivre, statusComNfce, nfcePorStatus } from '../services/nfceTrava.js';
 
@@ -325,10 +326,11 @@ router.post('/diaria/:id/ajusta-preco', async (req, res) => {
 
 // "Etiqueta adesiva do item (expedição)": o cliente imprime; aqui só conta e registra (como o Delphi).
 router.post('/diaria/:id/etiqueta', async (req, res) => {
+  const snap = await colunaEtiqueta(pool);
   await tx(async (c) => {
     const [[item]] = await c.query('select id from tb_diaria where id = ? for update', [req.params.id]);
     if (!item) throw notFound('Item');
-    await c.query('update tb_diaria set etiqueta_adesiva = coalesce(etiqueta_adesiva, 0) + 1, registro_alterado = 0 where id = ?', [item.id]);
+    await c.query(`update tb_diaria set etiqueta_adesiva = coalesce(etiqueta_adesiva, 0) + 1, registro_alterado = 0${SET_TOTAL_IMPRESSO(snap)} where id = ?`, [item.id]);
     await c.query("insert into tb_etiquetas_log (id_diaria, data_hora, id_usuario, origem) values (?, now(), ?, 'DIARIA')", [item.id, req.userId]);
   });
   res.json({ ok: true });

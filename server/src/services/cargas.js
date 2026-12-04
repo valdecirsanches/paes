@@ -2,6 +2,7 @@
 // nada vindo do cliente entra no SQL como texto. O Delphi concatenava as strings na mão.
 import { invalid } from '../errors.js';
 import { isIsoDate } from '../rules.js';
+import { SQL_ETIQ_SITUACAO } from './etiquetaImpressa.js';
 
 export const ACOMODACOES = ['SACARIA', 'CAIXA BRANCA', 'CAIXA QUADRADA', 'CAIXA AMARELINHA'];
 /** rgRegiao (ordem do DFM) */
@@ -22,7 +23,7 @@ export const cargaEfetiva = (alias) => `if(coalesce(${alias}.carga + 0, 0) > 0, 
   case when ${alias}.hora < '08:00:00' then 1 when ${alias}.hora < '11:00:00' then 2 else 3 end)`;
 
 /** Aba "Carga diária": índices dos radio groups como no Delphi (último item = "Tudo"). */
-export function filtroDiaria(q = {}) {
+export function filtroDiaria(q = {}, snap = true) {
   if (!isIsoDate(q.data)) throw invalid('Informe a data no formato AAAA-MM-DD.');
   const where = ["p.data = ?", 'ps.status in (1, 2)', "u.ativo = 'True'"];
   const params = [q.data];
@@ -50,6 +51,10 @@ export function filtroDiaria(q = {}) {
   const alt = ind(q.alterados, 2, 2, 'Alterados');
   if (alt === 0) where.push('p.registro_alterado = 1');
   if (alt === 1) where.push('coalesce(p.registro_alterado, 0) <> 1');
+  const etq = ind(q.etiquetas, 3, 3, 'Etiquetas'); // 0 não impressas · 1 impressas (iguais) · 2 alteradas após a impressão · 3 todas
+  if (etq === 0) where.push('coalesce(p.etiqueta_adesiva, 0) = 0');
+  if (etq === 1) where.push(`${SQL_ETIQ_SITUACAO(snap)} = 1`);
+  if (etq === 2) where.push(`${SQL_ETIQ_SITUACAO(snap)} = 2`);
   return { where: where.join(' and '), params };
 }
 
@@ -77,8 +82,8 @@ export function filtroFixa(q = {}) {
   return { where: where.join(' and '), params };
 }
 
-export const SQL_DIARIA = (where) => `
-  select p.id, p.registro_alterado, p.etiqueta_adesiva, p.programacao_fixa, p.data, p.hora, left(p.hora, 5) as xhora,
+export const SQL_DIARIA = (where, snap = true) => `
+  select p.id, p.registro_alterado, p.etiqueta_adesiva, ${snap ? 'p.etiq_qtde_total' : 'null'} as etiq_qtde_total, ${SQL_ETIQ_SITUACAO(snap)} as etiq_situacao, p.programacao_fixa, p.data, p.hora, left(p.hora, 5) as xhora,
          p.qtde_original, p.qtde_alterada, (p.qtde_original + p.qtde_alterada) as display_total,
          p.produto_descricao_expedicao, p.acomodacao_carga, p.id_roteiro, p.cancelado, p.separado,
          ${cargaEfetiva('p')} as carga,

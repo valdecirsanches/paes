@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { pool, tx } from '../db.js';
 import { invalid, notFound } from '../errors.js';
+import { colunaEtiqueta, SET_TOTAL_IMPRESSO } from '../services/etiquetaImpressa.js';
 import { ACOMODACOES, SQL_DIARIA, SQL_FIXA, filtroDiaria, filtroFixa } from '../services/cargas.js';
 
 // Roteiro de cargas (u_cargas): carga diária (tb_diaria) e carga fixa (tb_fixa).
@@ -24,8 +25,9 @@ router.get('/regioes', async (req, res) => {
   res.json(rows.map((r) => r.regiao));
 });
 router.get('/diaria', async (req, res) => {
-  const f = filtroDiaria(req.query);
-  const [rows] = await pool.query(SQL_DIARIA(f.where), f.params);
+  const snap = await colunaEtiqueta(pool);
+  const f = filtroDiaria(req.query, snap);
+  const [rows] = await pool.query(SQL_DIARIA(f.where, snap), f.params);
   res.json(rows);
 });
 router.get('/fixa', async (req, res) => {
@@ -108,9 +110,11 @@ router.post('/etiquetas/dados', async (req, res) => {
 // Confirma a impressão: log + contador, numa transação (origem CARGA)
 router.post('/etiquetas', async (req, res) => {
   const lista = ids(req.body?.ids);
+  const snap = await colunaEtiqueta(pool);
+  const origem = req.body?.reimpressao ? 'CARGA-REIMPRESSAO' : 'CARGA';
   await tx(async (c) => {
-    await c.query("insert into tb_etiquetas_log (id_diaria, data_hora, id_usuario, origem) select id, now(), ?, 'CARGA' from tb_diaria where id in (?)", [req.userId, lista]);
-    await c.query('update tb_diaria set etiqueta_adesiva = coalesce(etiqueta_adesiva, 0) + 1, registro_alterado = 0 where id in (?)', [lista]);
+    await c.query('insert into tb_etiquetas_log (id_diaria, data_hora, id_usuario, origem) select id, now(), ?, ? from tb_diaria where id in (?)', [req.userId, origem, lista]);
+    await c.query(`update tb_diaria set etiqueta_adesiva = coalesce(etiqueta_adesiva, 0) + 1, registro_alterado = 0${SET_TOTAL_IMPRESSO(snap)} where id in (?)`, [lista]);
   });
   res.json({ ok: true, etiquetas: lista.length });
 });

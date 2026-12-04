@@ -19,9 +19,10 @@ const FILTROS = [
   ['carga', 'Carga', ['1ª carga', '2ª carga', '3ª carga', 'Tudo'], 3],
   ['expedicao', 'Expedição', ['Não separados', 'Já separados', 'Todos'], 2],
   ['alterados', 'Ítens', ['Alterados', 'Não alterados', 'Todos'], 2],
+  ['etiquetas', 'Etiquetas', ['Não impressas', 'Impressas', 'Alteradas após impressão', 'Todas'], 3],
 ];
 const EXTRAS = ['Cortado', 'Margarina', 'Côco', 'Açucar', 'Emb ind plástico', 'Emb ind papel', 'Pacote plástico', 'Tudo'];
-const PADRAO = { tipo: 0, embalagem: 2, modal: 3, carga: 3, extra: 7, regiao: '', expedicao: 2, alterados: 2 }; // regiao: nome ('' = todas)
+const PADRAO = { tipo: 0, embalagem: 2, modal: 3, carga: 3, extra: 7, regiao: '', expedicao: 2, alterados: 2, etiquetas: 3 }; // regiao: nome ('' = todas)
 
 // Aba "Carga fixa": cada chip é uma caixa de seleção do Delphi (marcada = entra; desmarcada = sai da lista)
 const GRUPOS_FIXA = [
@@ -35,8 +36,10 @@ const GRUPOS_FIXA = [
 ];
 
 const qtdeTexto = (r) => `${fmtQtde(r.qtde_original)} ${Number(r.qtde_alterada) < 0 ? '-' : '+'} ${fmtQtde(Math.abs(r.qtde_alterada))} =`;
+/** Situação da etiqueta (servidor: etiq_situacao): 0 nunca impressa · 1 impressa · 2 impressa e alterada depois. */
+const etiqTexto = (r) => (Number(r.etiq_situacao) === 2 ? `⚠ Alterada${r.etiq_qtde_total != null ? ` (saiu ${fmtQtde(r.etiq_qtde_total)})` : ''}` : Number(r.etiq_situacao) === 1 ? '✔ Impressa' : '');
 const COLS_DIARIA = [
-  ['registro_alterado', 'A', (r) => (Number(r.registro_alterado) === 1 ? '✔' : ''), 'c'], ['etiqueta_adesiva', 'Etiq.', (r) => (Number(r.etiqueta_adesiva) || ''), 'c'],
+  ['registro_alterado', 'A', (r) => (Number(r.registro_alterado) === 1 ? '✔' : ''), 'c'], ['etiqueta_adesiva', 'Etiq.', (r) => (Number(r.etiqueta_adesiva) || ''), 'c'], ['etiq_situacao', 'Situação etiqueta', etiqTexto],
   ['programacao_fixa', 'FX', (r) => (bool(r.programacao_fixa) ? '✔' : ''), 'c'], ['unidade_nome', 'Cliente'], ['xhora', 'Hora'], ['qtde', 'Qtde', qtdeTexto, 'n'],
   ['display_total', '=Total', (r) => fmtQtde(r.display_total), 'n'], ['produto_descricao_expedicao', 'Descrição do produto'], ['acomodacao_carga', 'Embalagem'],
   ['carga', 'Carga', (r) => (r.carga ? `${r.carga}ª` : ''), 'c'], ['regiao', 'Região'], ['xhorario', 'Saída'], ['motorista_apelido', 'Motorista'],
@@ -47,7 +50,7 @@ const COLS_FIXA = [
 ];
 
 /** Cores da grade (GridPDCustomDrawCell): especial = amarelo, cancelado = prata, separado = preto/amarelo, selecionado = azul. */
-const classeDiaria = (r) => `${bool(r.produto_especial) ? ' esp' : ''}${bool(r.cancelado) ? ' canc' : ''}${bool(r.separado) ? ' sep' : ''}`;
+const classeDiaria = (r) => `${bool(r.produto_especial) ? ' esp' : ''}${bool(r.cancelado) ? ' canc' : ''}${bool(r.separado) ? ' sep' : ''}${Number(r.etiq_situacao) === 2 ? ' ealt' : Number(r.etiq_situacao) === 1 ? ' imp' : ''}`;
 
 const Linha = memo(function Linha({ r, cols, marc, foco, extra, onClick, onCheck }) {
   return (
@@ -278,22 +281,31 @@ function CargaDiaria({ roteiros, notificar }) {
     try { const r = await cancelaImpressao(); notificar('ok', `Impressão cancelada${r?.descartados ? ` (${r.descartados} envio(s) descartado(s))` : ''}. A etiqueta que já estava saindo pode terminar.`); }
     catch (e) { notificar('erro', `Não consegui cancelar: ${e.message}`); }
   };
-  const etiquetas = async () => {
+  const alteradas = useMemo(() => rows.filter((r) => Number(r.etiq_situacao) === 2), [rows]);
+  const impressas = useMemo(() => rows.filter((r) => Number(r.etiq_situacao) === 1).length, [rows]);
+  // Reimprime só as já impressas que mudaram depois (as visíveis na grade), com o total ATUAL (original ± alteração = total)
+  const reimprimeAlteradas = () => {
+    if (!alteradas.length) { notificar('erro', 'Nenhuma etiqueta alterada após a impressão neste filtro.'); return; }
+    sel.setMarcados(new Set(alteradas.map((r) => r.id)));
+    return etiquetas(alteradas.map((r) => r.id), true);
+  };
+  const etiquetas = async (forcados, reimpressao = false) => {
     // Só o que está MARCADO e VISÍVEL na grade, na ordem da grade (hora). Marcas em linhas escondidas por filtro não saem.
-    const ids = sel.marcados.size ? rows.filter((r) => sel.marcados.has(r.id)).map((r) => r.id) : item ? [item.id] : [];
-    const ocultas = sel.marcados.size - (sel.marcados.size ? ids.length : 0);
+    const lista = Array.isArray(forcados) ? forcados : null;
+    const ids = lista ?? (sel.marcados.size ? rows.filter((r) => sel.marcados.has(r.id)).map((r) => r.id) : item ? [item.id] : []);
+    const ocultas = lista ? 0 : sel.marcados.size - (sel.marcados.size ? ids.length : 0);
     if (!ids.length) { notificar('erro', sel.marcados.size ? 'Os itens marcados estão ocultos pelo filtro da grade.' : 'Selecione ao menos um item para impressão.'); return; }
     try {
       const dados0 = await api.post('/cargas/etiquetas/dados', { ids });
       const porId = new Map(dados0.map((d) => [d.id, d]));
       const dados = ids.map((id) => porId.get(id)).filter(Boolean); // mesma ordem da grade
       if (dados.length !== ids.length) notificar('erro', `Atenção: ${ids.length - dados.length} item(ns) marcado(s) não foram encontrados no servidor.`);
-      if (!(await confirmar(`Prosseguir com ${dados.length} etiqueta(s)?${ocultas > 0 ? `\n(${ocultas} marcado(s) estão ocultos pelo filtro e NÃO serão impressos.)` : ''}`))) return;
+      if (!(await confirmar(`${reimpressao ? `Reimprimir ${dados.length} etiqueta(s) alterada(s) após a impressão, com os valores totais atuais?` : `Prosseguir com ${dados.length} etiqueta(s)?`}${ocultas > 0 ? `\n(${ocultas} marcado(s) estão ocultos pelo filtro e NÃO serão impressos.)` : ''}`))) return;
       const pecas = dados.map((d) => etiquetaCarga({ ...d, nome: d.unidade_nome }));
       const via = await imprimirDocumento('etiqueta-carga', { corpo: pecas.map((p) => p.corpo).join(''), css: `${pecas[0].css}.e{page-break-after:always}`, semNavegador: temDestino('etiqueta-carga') }, notificar);
       if (via === 'erro') return; // impressora indisponível: não registra como impressa
-      await api.post('/cargas/etiquetas', { ids: dados.map((d) => d.id) }); // o navegador não confirma a impressão: registra ao enviar (como o Delphi)
-      notificar('ok', `${dados.length} etiqueta(s) enviada(s) para impressão.`);
+      await api.post('/cargas/etiquetas', { ids: dados.map((d) => d.id), reimpressao }); // o navegador não confirma a impressão: registra ao enviar (como o Delphi)
+      notificar('ok', `${dados.length} etiqueta(s) ${reimpressao ? 'reimpressa(s)' : 'enviada(s) para impressão'}.`);
       await carrega();
       if (sel.foco) api.get(`/cargas/diaria/${sel.foco}/etiquetas`).then(setLog).catch(() => {});
     } catch (e) { notificar('erro', e.message); }
@@ -315,7 +327,7 @@ function CargaDiaria({ roteiros, notificar }) {
   };
 
   if (fab) {
-    const GRUPOS = [['tipo', 'embalagem'], ['modal', 'expedicao'], ['carga', 'alterados']];
+    const GRUPOS = [['tipo', 'embalagem'], ['modal', 'expedicao'], ['carga', 'alterados'], ['etiquetas']];
     const soma = rows.reduce((t, r) => t + (Number(r.display_total) || 0), 0);
     const Radios = ({ titulo, opcoes, valor, onMudar, cols = 1 }) => (
       <fieldset className="cgf-rg" style={{ '--n': cols }} aria-label={titulo}>{opcoes.map((o, i) => <label key={o}><input type="radio" name={`cgf-${titulo}`} checked={valor === i} onChange={() => onMudar(i)} />{o}</label>)}</fieldset>
@@ -332,7 +344,8 @@ function CargaDiaria({ roteiros, notificar }) {
             <input type="date" value={data} onChange={(e) => e.target.value && setData(e.target.value)} aria-label="Data da carga" />
             <button type="button" className="cgf-atu" onClick={carrega} disabled={carregando}>⟳ Atualizar</button>
             <div className="cgf-acoes">
-              <button type="button" onClick={etiquetas} title="Etiqueta adesiva do(s) item(ns) marcado(s) ou do item em foco (Enter)">🏷 Etiqueta</button>
+              <button type="button" onClick={() => etiquetas()} title="Etiqueta adesiva do(s) item(ns) marcado(s) ou do item em foco (Enter)">🏷 Etiqueta</button>
+              <button type="button" onClick={reimprimeAlteradas} disabled={!alteradas.length} className={alteradas.length ? 'on' : ''} title="Reimprime as etiquetas que mudaram depois de impressas, com o total atual">🔁 Reimprimir alteradas ({alteradas.length})</button>
               <button type="button" onClick={() => setEditaItem((x) => !x)} title="Acomodação e itinerário do item em foco" className={editaItem ? 'on' : ''}>✎ Item</button>
               <input className="cg-bip" value={bip} onChange={(e) => setBip(e.target.value.replace(/\D/g, ''))} onKeyDown={separar} placeholder="Separar: nº etiqueta + Enter" aria-label="Separar pelo número da etiqueta" />
             </div>
@@ -341,7 +354,7 @@ function CargaDiaria({ roteiros, notificar }) {
         {editaItem && <EditorItem tabela="diaria" item={item} roteiros={roteiros} aoGravar={carrega} notificar={notificar} />}
         <section className="trb2-card cg-lista cgf-lista">
           <Grade cols={COLS_DIARIA} rows={rows} sel={sel} ordem={ordem} classe={classeDiaria} vazio={carregando ? 'Carregando…' : 'Nenhum item para este filtro'} onKeyDown={teclas} fcol={fcol} fonte={brutas} />
-          <div className="cgf-total"><span>{rows.length} item(ns)</span><span>Total de pães:</span><b>{fmtQtde(soma)}</b></div>
+          <div className="cgf-total"><span>{rows.length} item(ns)</span><span>🖨 Impressas: {impressas}</span><span>⚠ Alteradas após impressão: {alteradas.length}</span><span>Total de pães:</span><b>{fmtQtde(soma)}</b></div>
           <div className="cgf-expr">
             <button type="button" className="x" onClick={fcol.limpa} disabled={!fcol.temFiltro} title="Limpar o filtro">✕</button>
             <input type="checkbox" checked={fcol.ligado} onChange={(e) => fcol.setLigado(e.target.checked)} title="Filtro ligado/desligado" aria-label="Filtro ligado" />
@@ -366,11 +379,13 @@ function CargaDiaria({ roteiros, notificar }) {
       <div className="cg-barra cg-acoes">
         <span className={`trb2-chip${sel.marcados.size ? ' on' : ''}`}>Registros marcados: {sel.marcados.size}</span>
         <button type="button" className="trb2-btn" onClick={() => sel.setMarcados(new Set(rows.map((r) => r.id)))}>Selecionar tudo</button>
-        <button type="button" className="trb2-btn principal" onClick={etiquetas} title="Imprime a etiqueta adesiva do(s) item(ns) marcado(s) ou do item em foco">🏷 Etiqueta do item</button>
+        <button type="button" className="trb2-btn principal" onClick={() => etiquetas()} title="Imprime a etiqueta adesiva do(s) item(ns) marcado(s) ou do item em foco">🏷 Etiqueta do item</button>
+        <button type="button" className={`trb2-btn${alteradas.length ? ' principal' : ''}`} onClick={reimprimeAlteradas} disabled={!alteradas.length} title="Reimprime as etiquetas que mudaram depois de impressas, com o total atual">🔁 Reimprimir alteradas ({alteradas.length})</button>
+        <span className="trb2-chip" title="Etiquetas já impressas no filtro atual">🖨 Impressas: {impressas}</span>
         <button type="button" className="trb2-btn" onClick={cancelaEtiquetas} title="Cancela a impressão em andamento: esvazia a fila do agente e da impressora">⛔ Cancelar impressão</button>
         <button type="button" className="trb2-btn" onClick={() => imprimirLista('Roteiro de cargas — carga diária', COLS_DIARIA.filter((c) => c[0] !== 'registro_alterado'), rows, `Data ${brData(data)}`)} disabled={!rows.length} title="Imprime a lista como está na tela">🖨 Imprimir lista</button>
         <MenuAcomodacao tabela="diaria" sel={sel} aoAplicar={carrega} notificar={notificar}
-          extra={<><small>Outras ações</small><button type="button" role="menuitem" onClick={etiquetas}>🏷 Etiqueta adesiva</button><button type="button" role="menuitem" onClick={separarMarcadas}>✔ Marcar como separadas</button></>} />
+          extra={<><small>Outras ações</small><button type="button" role="menuitem" onClick={() => etiquetas()}>🏷 Etiqueta adesiva</button><button type="button" role="menuitem" onClick={separarMarcadas}>✔ Marcar como separadas</button></>} />
         <span className="cg-esp" />
         <input className="cg-bip" value={bip} onChange={(e) => setBip(e.target.value.replace(/\D/g, ''))} onKeyDown={separar} placeholder="Separar: nº da etiqueta + Enter" aria-label="Separar pelo número da etiqueta" />
       </div>

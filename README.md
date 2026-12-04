@@ -1020,6 +1020,12 @@ O campo numérico da Diária/Programação fixa (Extra, Preço, Cada, Qtde…) p
 ## Fase 220 — Diária: abas na lateral esquerda, na vertical
 As abas **Programação diária / Programação fixa / Reclamações** saíram da linha acima da grade e ficam na **lateral esquerda, na vertical** (texto de baixo para cima, como no sistema antigo), ganhando uma linha inteira para a edição e a grade.
 
+## Fase 468 — Cargas: etiquetas impressas, alteradas após a impressão e reimpressão
+- A grade da carga diária marca as linhas **já impressas** (verde) e as **alteradas depois de impressas** (laranja, "⚠ Alterada (saiu N)"), com a nova coluna *Situação etiqueta*.
+- Novo filtro **Etiquetas**: não impressas · impressas · alteradas após impressão · todas. Rodapé/barra mostram quantas estão impressas e quantas alteradas.
+- Botão **🔁 Reimprimir alteradas (N)**: imprime só as alteradas, com o total atual (original ± alteração = total); o log registra a origem `CARGA-REIMPRESSAO`.
+- Servidor: nova coluna `tb_diaria.etiq_qtde_total` (criada sozinha ao subir a API; só adiciona) guarda o total no momento da impressão — Cargas, Mercadorias e a etiqueta do item gravam. "Alterada" = total mudou desde a impressão **ou** a programação foi mexida (`registro_alterado`, que a impressão zera). Etiquetas impressas antes desta fase não têm a foto do total e só são detectadas pelo `registro_alterado`.
+
 ## Fase 467 — Cargas: ⛔ Cancelar impressão (agente 1.7.0)
 Botão em Roteiro de cargas ▸ carga diária (ao lado de "Etiqueta do item"): `POST /api/impressao/cancelar-impressao` → agente `POST /cancelar-impressao` (liberada no túnel nos dois lados): sobe a "geração" da fila (trabalhos ainda na fila do agente não rodam e contam em `impressao.canceladas`, não como falha), manda `Get-PrintJob | Remove-PrintJob` para as impressoras Windows (ou `cancel -a` no CUPS) dos destinos cadastrados e responde `{descartados, filas_limpas}`. Quem estava aguardando a impressão recebe "Impressão cancelada." A etiqueta que já estava saindo pode terminar; destino de **rede** (porta 9100) não tem fila no Windows para limpar. Exige reinstalar o agente (1.7.0). Não testado com a Brother real.
 

@@ -3,6 +3,7 @@ import { app } from './app.js';
 import { dbConfig, explicaErroDb, pool } from './db.js';
 import { garanteIndices } from './services/indices.js';
 import { garanteColunaAtivo } from './services/produtosAtivo.js';
+import { garanteColunaEtiqueta } from './services/etiquetaImpressa.js';
 import { garanteColunasUnidadeNfe } from './services/unidadeNfe.js';
 import { preaquece } from './services/mercCache.js';
 import { consultaLista } from './routes/mercadorias.js';
@@ -19,6 +20,7 @@ app.listen(port, async () => {
     const [[r]] = await pool.query('select version() as v, database() as d');
     console.log(`✓ MySQL ${r.v} em ${dbConfig.host}, banco "${r.d}".`);
     garanteColunaAtivo(pool);
+    garanteColunaEtiqueta(pool);
     garanteColunasUnidadeNfe(pool);
     // notas que ficaram pela metade (geração interrompida) são desfeitas sozinhas depois de 15 min, ao subir e a cada 10 min
     const limpa = () => limpaIncompletas({ minutos: 15 }).then((f) => { if (f.length) console.warn(`[nfe] ${f.length} nota(s) incompleta(s) desfeita(s): ${f.map((x) => x.id).join(', ')}`); }).catch((e) => console.warn(`[nfe] limpeza de incompletas: ${e.message}`));

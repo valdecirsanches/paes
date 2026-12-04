@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { filtroDiaria, filtroFixa, REGIOES } from '../src/services/cargas.js';
+import { filtroDiaria, filtroFixa, REGIOES, SQL_DIARIA } from '../src/services/cargas.js';
+import { SET_TOTAL_IMPRESSO } from '../src/services/etiquetaImpressa.js';
 
 test('diária: padrão ("Tudo") só filtra data/status/ativo', () => {
   const f = filtroDiaria({ data: '2026-10-26' });
@@ -33,3 +34,24 @@ test('fixa: dia e chaves inválidos → 422', () => {
   assert.throws(() => filtroFixa({ dia: '3', desmarcados: "osasco,x'--" }), { status: 422 });
 });
 test('regiões do rgRegiao são 12', () => assert.equal(REGIOES.length, 12));
+
+test('diária: filtro Etiquetas (não impressas / impressas / alteradas após a impressão)', () => {
+  assert.doesNotMatch(filtroDiaria({ data: '2026-10-26' }).where, /etiqueta_adesiva/);
+  assert.match(filtroDiaria({ data: '2026-10-26', etiquetas: '0' }).where, /coalesce\(p\.etiqueta_adesiva, 0\) = 0/);
+  const alt = filtroDiaria({ data: '2026-10-26', etiquetas: '2' }).where;
+  assert.match(alt, /etiq_qtde_total <> /);
+  assert.match(alt, /\) = 2/);
+  assert.match(filtroDiaria({ data: '2026-10-26', etiquetas: '1' }).where, /\) = 1/);
+  assert.throws(() => filtroDiaria({ data: '2026-10-26', etiquetas: '9' }), { status: 422 });
+});
+test('diária: sem a coluna etiq_qtde_total o filtro cai para registro_alterado (não quebra o SQL)', () => {
+  const f = filtroDiaria({ data: '2026-10-26', etiquetas: '2' }, false);
+  assert.doesNotMatch(f.where, /etiq_qtde_total/);
+  assert.match(f.where, /registro_alterado/);
+  assert.doesNotMatch(SQL_DIARIA(f.where, false), /p\.etiq_qtde_total/);
+  assert.match(SQL_DIARIA('1=1'), /etiq_situacao/);
+});
+test('etiqueta impressa: o UPDATE grava o total só se a coluna existe', () => {
+  assert.match(SET_TOTAL_IMPRESSO(true), /etiq_qtde_total = coalesce\(qtde_original, 0\) \+ coalesce\(qtde_alterada, 0\)/);
+  assert.equal(SET_TOTAL_IMPRESSO(false), '');
+});

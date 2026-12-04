@@ -1064,9 +1064,11 @@ button.menu-off.sair { cursor: pointer; }
 .cg-lista{flex:1;min-width:0}.cg-log{width:300px;flex:none}
 .cg-grade{min-height:200px}
 .cg .trb2-tab td{white-space:nowrap!important}.cg .trb2-tab td.n,.cg .trb2-tab th.n{text-align:right}.cg .trb2-tab td.c,.cg .trb2-tab th.c{text-align:center}
+.cg-grade tbody tr.imp td{background:#e2f4e2}
 .cg-grade tbody tr.esp td{background:#ffff80;color:#000}
 .cg-grade tbody tr.canc td{background:#c0c0c0;color:#808080}
 .cg-grade tbody tr.sep td{background:#000;color:#ff0}
+.cg-grade tbody tr.ealt:not(.canc):not(.sep) td{background:#ffd9a8;color:#7a2e00;font-weight:600}
 .cg-grade tbody tr.marc td{background:color-mix(in srgb, var(--azul-barra) 96%, #fff);color:#fff}
 .cg-grade tbody tr.foco td:first-child{box-shadow:inset 3px 0 0 var(--cor-btn)}
 .cg-grade tbody tr.marc.foco td:first-child{box-shadow:inset 3px 0 0 #ffd27a}
