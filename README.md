@@ -1020,6 +1020,9 @@ O campo numérico da Diária/Programação fixa (Extra, Preço, Cada, Qtde…) p
 ## Fase 220 — Diária: abas na lateral esquerda, na vertical
 As abas **Programação diária / Programação fixa / Reclamações** saíram da linha acima da grade e ficam na **lateral esquerda, na vertical** (texto de baixo para cima, como no sistema antigo), ganhando uma linha inteira para a edição e a grade.
 
+## Fase 469 — Cargas: conferir as alteradas antes de imprimir
+- O botão de reimpressão direta virou **🔎 Conferir alteradas**: não imprime; filtra *Etiquetas = alteradas após impressão* e deixa todas marcadas para conferência. A impressão sai depois, pelo botão 🏷 Etiqueta, com o total atual. Se todas as marcadas são alteradas, a confirmação diz "Reimprimir" e o log registra `CARGA-REIMPRESSAO`.
+
 ## Fase 468 — Cargas: etiquetas impressas, alteradas após a impressão e reimpressão
 - A grade da carga diária marca as linhas **já impressas** (verde) e as **alteradas depois de impressas** (laranja, "⚠ Alterada (saiu N)"), com a nova coluna *Situação etiqueta*.
 - Novo filtro **Etiquetas**: não impressas · impressas · alteradas após impressão · todas. Rodapé/barra mostram quantas estão impressas e quantas alteradas.

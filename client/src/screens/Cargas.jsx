@@ -269,7 +269,9 @@ function CargaDiaria({ roteiros, notificar }) {
     try {
       const { regiao, ...resto } = f; const qs = new URLSearchParams({ data, ...Object.fromEntries(Object.entries(resto).map(([k, v]) => [k, String(v)])), ...(regiao ? { regiao_nome: regiao } : {}) });
       const r = await api.get(`/cargas/diaria?${qs}`);
-      setRows(r); sel.setMarcados((m) => new Set([...m].filter((id) => r.some((x) => x.id === id))));
+      setRows(r);
+      if (marcarAoCarregar.current) { marcarAoCarregar.current = false; sel.setMarcados(new Set(r.map((x) => x.id))); if (!r.length) notificar('ok', 'Nenhuma etiqueta foi alterada depois de impressa.'); }
+      else sel.setMarcados((m) => new Set([...m].filter((id) => r.some((x) => x.id === id))));
     } catch (e) { setRows([]); notificar('erro', e.message); } finally { setCarregando(false); }
   }, [data, f, notificar]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { const t = setTimeout(carrega, 250); return () => clearTimeout(t); }, [carrega]);
@@ -283,16 +285,14 @@ function CargaDiaria({ roteiros, notificar }) {
   };
   const alteradas = useMemo(() => rows.filter((r) => Number(r.etiq_situacao) === 2), [rows]);
   const impressas = useMemo(() => rows.filter((r) => Number(r.etiq_situacao) === 1).length, [rows]);
-  // Reimprime só as já impressas que mudaram depois (as visíveis na grade), com o total ATUAL (original ± alteração = total)
-  const reimprimeAlteradas = () => {
-    if (!alteradas.length) { notificar('erro', 'Nenhuma etiqueta alterada após a impressão neste filtro.'); return; }
-    sel.setMarcados(new Set(alteradas.map((r) => r.id)));
-    return etiquetas(alteradas.map((r) => r.id), true);
-  };
-  const etiquetas = async (forcados, reimpressao = false) => {
+  // Conferir antes de imprimir: filtra as já impressas que mudaram depois e as deixa marcadas; a impressão é feita depois, pelo botão Etiqueta
+  const marcarAoCarregar = useRef(false);
+  const conferirAlteradas = () => { marcarAoCarregar.current = true; setF((x) => ({ ...x, etiquetas: 2 })); if (f.etiquetas === 2) carrega(); };
+  const etiquetas = async (forcados) => {
     // Só o que está MARCADO e VISÍVEL na grade, na ordem da grade (hora). Marcas em linhas escondidas por filtro não saem.
     const lista = Array.isArray(forcados) ? forcados : null;
     const ids = lista ?? (sel.marcados.size ? rows.filter((r) => sel.marcados.has(r.id)).map((r) => r.id) : item ? [item.id] : []);
+    const reimpressao = ids.length > 0 && ids.every((id) => Number(rows.find((r) => r.id === id)?.etiq_situacao) === 2); // só alteradas → é reimpressão
     const ocultas = lista ? 0 : sel.marcados.size - (sel.marcados.size ? ids.length : 0);
     if (!ids.length) { notificar('erro', sel.marcados.size ? 'Os itens marcados estão ocultos pelo filtro da grade.' : 'Selecione ao menos um item para impressão.'); return; }
     try {
@@ -345,7 +345,7 @@ function CargaDiaria({ roteiros, notificar }) {
             <button type="button" className="cgf-atu" onClick={carrega} disabled={carregando}>⟳ Atualizar</button>
             <div className="cgf-acoes">
               <button type="button" onClick={() => etiquetas()} title="Etiqueta adesiva do(s) item(ns) marcado(s) ou do item em foco (Enter)">🏷 Etiqueta</button>
-              <button type="button" onClick={reimprimeAlteradas} disabled={!alteradas.length} className={alteradas.length ? 'on' : ''} title="Reimprime as etiquetas que mudaram depois de impressas, com o total atual">🔁 Reimprimir alteradas ({alteradas.length})</button>
+              <button type="button" onClick={conferirAlteradas} className={f.etiquetas === 2 ? 'on' : ''} title="Filtra e marca as etiquetas que mudaram depois de impressas, para você conferir; depois use 🏷 Etiqueta (sai com o total atual)">🔎 Conferir alteradas{f.etiquetas === 2 ? ` (${alteradas.length})` : ''}</button>
               <button type="button" onClick={() => setEditaItem((x) => !x)} title="Acomodação e itinerário do item em foco" className={editaItem ? 'on' : ''}>✎ Item</button>
               <input className="cg-bip" value={bip} onChange={(e) => setBip(e.target.value.replace(/\D/g, ''))} onKeyDown={separar} placeholder="Separar: nº etiqueta + Enter" aria-label="Separar pelo número da etiqueta" />
             </div>
@@ -380,7 +380,7 @@ function CargaDiaria({ roteiros, notificar }) {
         <span className={`trb2-chip${sel.marcados.size ? ' on' : ''}`}>Registros marcados: {sel.marcados.size}</span>
         <button type="button" className="trb2-btn" onClick={() => sel.setMarcados(new Set(rows.map((r) => r.id)))}>Selecionar tudo</button>
         <button type="button" className="trb2-btn principal" onClick={() => etiquetas()} title="Imprime a etiqueta adesiva do(s) item(ns) marcado(s) ou do item em foco">🏷 Etiqueta do item</button>
-        <button type="button" className={`trb2-btn${alteradas.length ? ' principal' : ''}`} onClick={reimprimeAlteradas} disabled={!alteradas.length} title="Reimprime as etiquetas que mudaram depois de impressas, com o total atual">🔁 Reimprimir alteradas ({alteradas.length})</button>
+        <button type="button" className={`trb2-btn${f.etiquetas === 2 ? ' principal' : ''}`} onClick={conferirAlteradas} title="Filtra e marca as etiquetas que mudaram depois de impressas, para você conferir; depois use 🏷 Etiqueta (sai com o total atual)">🔎 Conferir alteradas{f.etiquetas === 2 ? ` (${alteradas.length})` : ''}</button>
         <span className="trb2-chip" title="Etiquetas já impressas no filtro atual">🖨 Impressas: {impressas}</span>
         <button type="button" className="trb2-btn" onClick={cancelaEtiquetas} title="Cancela a impressão em andamento: esvazia a fila do agente e da impressora">⛔ Cancelar impressão</button>
         <button type="button" className="trb2-btn" onClick={() => imprimirLista('Roteiro de cargas — carga diária', COLS_DIARIA.filter((c) => c[0] !== 'registro_alterado'), rows, `Data ${brData(data)}`)} disabled={!rows.length} title="Imprime a lista como está na tela">🖨 Imprimir lista</button>
