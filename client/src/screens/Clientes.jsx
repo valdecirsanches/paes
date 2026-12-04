@@ -7,7 +7,7 @@ import { CepCampo, IbgeCampo } from '../components/CepCampo.jsx';
 import ProdutoForm from '../components/ProdutoForm.jsx';
 import { imprimirDocumento, temDestino } from '../lib/impressora.js';
 import { etiquetasNutricionista, imprimirHtml, listagemUnidades, tabelaPrecos } from '../lib/print.js';
-import { Toast } from '../components/toast.jsx';
+import { Toast, confirmar } from '../components/toast.jsx';
 
 const CAM = '/cadastros/clientes';
 const TIPOS = ['DIARIO', 'SEMANAL', 'QUINZENAL', 'MENSAL', 'SEGUNDAS E QUINTAS'];
@@ -118,8 +118,13 @@ export default function Clientes({ onFechar }) {
   const etiquetas = async (homenagem, unica) => {
     try {
       let us;
-      if (unica) { if (!uni.atual) { notificar('erro', 'Selecione uma unidade.'); return; } us = [uni.atual]; } else us = await api.get(`${CAM}/nutricionistas`);
-      if (!us.length) { notificar('erro', 'Nenhuma unidade com nutricionista informado.'); return; }
+      if (unica) { if (!uni.atual) { notificar('erro', 'Selecione uma unidade.'); return; } us = [uni.atual]; } else {
+        // "todas" = unidades ATIVAS do cliente (cozinha) em referência; Boas Festas sai para todas, mesmo sem nutricionista informado
+        if (!idCli) { notificar('erro', 'Selecione um cliente.'); return; }
+        us = await api.get(`${CAM}/nutricionistas?cliente=${idCli}${homenagem ? '' : '&semNutri=1'}`);
+      }
+      if (!us.length) { notificar('erro', unica ? 'Nenhuma unidade com nutricionista informado.' : 'Nenhuma unidade ativa neste cliente para imprimir.'); return; }
+      if (!unica && !(await confirmar(`Imprimir ${us.length} etiqueta(s) — unidades ativas de ${cli.atual?.razao_social ?? 'este cliente'}?`))) return;
       await imprimirDocumento('etiqueta-nutricionista', { ...etiquetasNutricionista(us, homenagem), semNavegador: temDestino('etiqueta-nutricionista') }, notificar);
     } catch (e) { notificar('erro', e.message); }
   };

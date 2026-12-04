@@ -1,4 +1,5 @@
 [
+  {"fase": 470, "itens": ["Clientes: Boas Festas — todas imprime as etiquetas das unidades ativas do cliente selecionado (a cozinha), com confirmação da quantidade.","Programação diária: linhas da grade com o menor espaçamento possível, para ver mais itens."]},
   {"fase": 469, "itens": ["Cargas: o botão Conferir alteradas filtra e marca as etiquetas alteradas após a impressão, sem imprimir; confira na grade e use Etiqueta para reimprimir com o total atual."]},
   {"fase": 468, "itens": ["Cargas: a grade marca as etiquetas já impressas (verde) e as alteradas depois de impressas (laranja, com o total que saiu).","Cargas: novo filtro Etiquetas (não impressas, impressas, alteradas após impressão) e botão Reimprimir alteradas, com os valores totais atuais."]},
   {"fase": 467, "itens": ["Cargas: novo botão Cancelar impressão (esvazia a fila do agente e da impressora). Requer reinstalar o agente (v1.7.0)."]},

@@ -2523,3 +2523,12 @@ button.lk-versao{background:none!important;border:0!important;box-shadow:none!im
 .cg-lado .cg-datalin{align-items:stretch;gap:6px}
 .cg-lado .cg-atu-ico{width:52px;height:52px;padding:0;font-size:26px;border-radius:8px}
 .cg-lado .cg-painel{flex:1 1 auto;min-width:0;display:flex;flex-wrap:wrap;gap:6px 14px;align-items:flex-end;align-content:center;background:#faf6ee;border:1px solid #e3dccf;border-radius:10px;padding:6px 12px}
+
+/* Fase 470 — Programação diária: linhas no menor tamanho possível (mais itens na tela) */
+.diaria-grade .grade tbody tr td{padding-top:0;padding-bottom:0;line-height:1.15;height:auto;border-bottom-width:1px}
+.diaria-grade .grade tbody tr td.ind{font-size:9px}
+.diaria-grade .grade tbody tr td .qtd span{line-height:1.15}
+.diaria-grade .grade tbody tr td input[type="checkbox"]{margin:0;display:block;margin-inline:auto;width:13px;height:13px;vertical-align:middle}
+.diaria-grade .grade tbody tr td.dx-lixo{padding:0;line-height:1}
+.diaria-grade .grade tbody tr .dx-del{font-size:12px;line-height:1;padding:0 6px;margin:0;border-radius:4px;vertical-align:middle}
+.diaria-grade .grade tbody tr.l-novo td{padding-top:0;padding-bottom:0}

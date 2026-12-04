@@ -66,9 +66,15 @@ router.get('/unidades', async (req, res) => {
   res.json(r);
 });
 // Aba "Listagem": unidades com nome/contato/telefone do cliente ativo (impressão)
-router.get('/nutricionistas', async (_req, res) => {
-  const [r] = await pool.query('select u.*, c.razao_social as cliente_nome from tb_unidades u left join tb_clientes c on c.id = u.id_cliente where u.nutricionista_nome is not null order by u.nome');
-  res.json(r.filter((x) => String(x.nutricionista_nome).trim() !== ''));
+// Sem filtro: todas as unidades com nutricionista (como o Delphi). Com ?cliente=ID: só as unidades ATIVAS daquele cliente (cozinha);
+// ?semNutri=1 inclui as sem nutricionista informado (etiqueta "Boas Festas" sai para todas as unidades ativas).
+router.get('/nutricionistas', async (req, res) => {
+  const cliente = req.query.cliente ? idValido(req.query.cliente, 'Cliente') : null;
+  const onde = []; const args = [];
+  if (cliente) { onde.push('u.id_cliente = ?', "u.ativo = 'True'"); args.push(cliente); }
+  if (!(cliente && req.query.semNutri === '1')) onde.push('u.nutricionista_nome is not null');
+  const [r] = await pool.query(`select u.*, c.razao_social as cliente_nome from tb_unidades u left join tb_clientes c on c.id = u.id_cliente ${onde.length ? `where ${onde.join(' and ')}` : ''} order by u.nome`, args);
+  res.json(cliente && req.query.semNutri === '1' ? r : r.filter((x) => String(x.nutricionista_nome).trim() !== ''));
 });
 
 router.post('/unidades', async (req, res) => {
