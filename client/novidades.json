@@ -1,4 +1,5 @@
 [
+  {"fase": 472, "itens": ["Programação diária: F5 salva e Esc cancela agora ficam na mesma linha no painel do item, ganhando espaço."]},
   {"fase": 471, "itens": ["Programação diária: um pouco mais de respiro entre as linhas da grade."]},
   {"fase": 470, "itens": ["Clientes: Boas Festas — todas imprime as etiquetas das unidades ativas do cliente selecionado (a cozinha), com confirmação da quantidade.","Programação diária: linhas da grade com o menor espaçamento possível, para ver mais itens."]},
   {"fase": 469, "itens": ["Cargas: o botão Conferir alteradas filtra e marca as etiquetas alteradas após a impressão, sem imprimir; confira na grade e use Etiqueta para reimprimir com o total atual."]},

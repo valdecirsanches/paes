@@ -1020,6 +1020,9 @@ O campo numérico da Diária/Programação fixa (Extra, Preço, Cada, Qtde…) p
 ## Fase 220 — Diária: abas na lateral esquerda, na vertical
 As abas **Programação diária / Programação fixa / Reclamações** saíram da linha acima da grade e ficam na **lateral esquerda, na vertical** (texto de baixo para cima, como no sistema antigo), ganhando uma linha inteira para a edição e a grade.
 
+## Fase 472 — Programação diária: F5/Esc na mesma linha
+- No painel lateral do item ("Alterando item"), as dicas **F5 salva** e **Esc cancela** passam a ficar na mesma linha, liberando uma linha de altura.
+
 ## Fase 471 — Programação diária: um pouco mais de respiro entre as linhas
 - O espaçamento vertical das células da grade subiu de 0 para 2 px (acima e abaixo), só para descolar uma linha da outra.
 
