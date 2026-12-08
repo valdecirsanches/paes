@@ -128,11 +128,39 @@ function Restaurar() {
   useEffect(() => { if (!ativo) return undefined; const t = setInterval(carrega, 1500); return () => clearInterval(t); }, [ativo, carrega]);
   if (!r) return <p style={{ padding: 16 }}>Carregando…</p>;
 
+  // Aceita 1 arquivo (.sql/.sql.gz) ou todas as partes (.part-001, .part-002… — o .manifest.txt é ignorado).
+  // Cada pedido leva no máximo 50 MB (o Cloudflare recusa > 100 MB), então um arquivo grande também é enviado em pedaços.
+  const PEDACO = 50 * 1024 * 1024;
   const escolhe = async (e) => {
-    const f = e.target.files?.[0]; e.target.value = ''; if (!f) return;
-    if (!/\.(sql|gz)$/i.test(f.name)) { mensagem('erro', 'Escolha um arquivo .sql ou .sql.gz.'); return; }
+    const lista = Array.from(e.target.files ?? []); e.target.value = ''; if (!lista.length) return;
+    const arquivos = lista.filter((f) => !/\.manifest\.txt$/i.test(f.name));
+    const partes = arquivos.filter((f) => /\.part-\d+$/i.test(f.name));
+    let nome; let blobs;
+    if (partes.length) {
+      if (partes.length !== arquivos.length) { mensagem('erro', 'Misturou partes (.part-NNN) com outro arquivo. Escolha só as partes de um mesmo backup.'); return; }
+      const bases = new Set(partes.map((f) => f.name.replace(/\.part-\d+$/i, '')));
+      if (bases.size > 1) { mensagem('erro', 'As partes são de backups diferentes.'); return; }
+      nome = [...bases][0];
+      const ord = [...partes].sort((a, b) => Number(a.name.match(/(\d+)$/)[1]) - Number(b.name.match(/(\d+)$/)[1]));
+      const nums = ord.map((f) => Number(f.name.match(/(\d+)$/)[1]));
+      if (nums.some((n, i) => n !== i + 1)) { mensagem('erro', `Faltam partes ou há repetidas: escolhidas ${nums.join(', ')} — precisa ser 1 a ${nums.length} sem buracos.`); return; }
+      blobs = ord.flatMap((f) => { const r = []; for (let o = 0; o < f.size; o += PEDACO) r.push(f.slice(o, o + PEDACO)); return r; });
+    } else {
+      if (arquivos.length !== 1) { mensagem('erro', 'Escolha um arquivo .sql/.sql.gz, ou todas as partes do mesmo backup de uma vez.'); return; }
+      const f = arquivos[0]; nome = f.name;
+      if (!/\.(sql|gz)$/i.test(nome)) { mensagem('erro', 'Escolha um arquivo .sql ou .sql.gz.'); return; }
+      blobs = []; for (let o = 0; o < f.size || o === 0; o += PEDACO) blobs.push(f.slice(o, o + PEDACO));
+    }
+    const totalBytes = blobs.reduce((s2, b) => s2 + b.size, 0); let antes = 0;
     setOcupado(true); setPct(0);
-    try { setR(await api.uploadProgresso(`/restauracao/enviar?nome=${encodeURIComponent(f.name)}`, f, (a, t) => setPct(Math.round((a / t) * 100)))); } catch (x) { erro(x); } finally { setOcupado(false); setPct(null); }
+    try {
+      let ultimo;
+      for (let i = 0; i < blobs.length; i++) {
+        ultimo = await api.uploadProgresso(`/restauracao/enviar?nome=${encodeURIComponent(nome)}&seq=${i}&total=${blobs.length}`, blobs[i], (a) => setPct(Math.round(((antes + a) / totalBytes) * 100)));
+        antes += blobs[i].size;
+      }
+      setR(ultimo);
+    } catch (x) { erro(x); carrega(); } finally { setOcupado(false); setPct(null); }
   };
   const restaura = async () => {
     if (!(await confirmar(`ÚLTIMA CONFIRMAÇÃO: o banco "${r.banco}" será SUBSTITUÍDO pelo conteúdo de ${r.nome}. Isso não pode ser desfeito. Restaurar agora?`))) return;
@@ -154,9 +182,9 @@ function Restaurar() {
           {r.fase === 'concluido' && <div className="bk-aviso ok">✅ Restauração concluída: {r.resultado?.comandos} comandos, {r.resultado?.tabelas} tabelas. <b>Reinicie a API</b> (<code>docker compose restart api</code>) e atualize a página (Ctrl+F5) para limpar caches.</div>}
           {r.fase === 'cancelado' && <div className="bk-aviso aviso">Restauração cancelada no comando {r.resultado?.comandos}. O banco pode ter ficado com parte dos dados restaurados.</div>}
           <h3>1. Escolha o arquivo</h3>
-          <p>Aceita <code>.sql</code> e <code>.sql.gz</code> (dump do mysqldump, Workbench ou do backup deste sistema). Para arquivos já na pasta de backups do servidor, use “♻ Restaurar” na aba Backup.</p>
-          <input ref={arq} type="file" accept=".sql,.gz,application/gzip,application/sql" onChange={escolhe} hidden />
-          <button type="button" className="principal" onClick={() => arq.current?.click()} disabled={ocupado}>📁 Escolher arquivo .sql / .sql.gz</button>
+          <p>Aceita <code>.sql</code> e <code>.sql.gz</code> (dump do mysqldump, Workbench ou do backup deste sistema) e também um backup <b>em partes</b>: selecione de uma vez todos os <code>.part-001, .part-002…</code> (o <code>.manifest.txt</code> pode ir junto, é ignorado). O envio é feito em pedaços de 50 MB. Para arquivos já na pasta de backups do servidor, use “♻ Restaurar” na aba Backup.</p>
+          <input ref={arq} type="file" multiple onChange={escolhe} hidden />
+          <button type="button" className="principal" onClick={() => arq.current?.click()} disabled={ocupado}>📁 Escolher arquivo(s) .sql / .sql.gz / partes</button>
           {pct !== null && <div className="bk-barra" role="progressbar" aria-valuenow={pct}><i style={{ width: `${pct}%` }} /><span>Enviando… {pct}%</span></div>}
         </section>
       )}

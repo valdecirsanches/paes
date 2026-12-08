@@ -1027,6 +1027,10 @@ As abas **Programação diária / Programação fixa / Reclamações** saíram d
 4. Chaves, layouts, certificado A3 e XMLs ficam no volume `dados` (sobrevivem às atualizações). Para a pasta de XML/PDF usar um caminho do host, troque o volume por um *bind mount*.
 5. O **agente de impressão** continua rodando no Windows (fora do Docker); aponte `AGENTE_URL`/`AGENTE_TOKEN` no `.env`. Pasta de rede dos XMLs (`NFE_ARQUIVOS_DIR`) precisa estar montada no container para a API enxergá-la.
 
+## Fase 477 — Restaurar banco: envio em pedaços e backup em partes
+
+O site também passa pelo Cloudflare (limite de 100 MB por pedido), então o envio do arquivo grande travava em 0%. Agora o navegador manda o arquivo em pedaços de 50 MB (`POST /api/restauracao/enviar?nome=&seq=&total=`, na ordem; o último dispara a análise) e a tela aceita selecionar de uma vez todas as partes `.part-001…` de um backup dividido (o `.manifest.txt` é ignorado; confere se não faltam partes). Recomeçar um envio pela metade passa a ser permitido. Teste: `server/test/restauracaoEnvio.test.js`.
+
 ## Fase 476 — Backup: envio em partes de no máximo 90 MB
 
 O upload.sky9.com.br fica atrás do Cloudflare, que recusa requisições acima de 100 MB (HTTP 413). Antes a parte era de 100 MB + cabeçalho do multipart. Agora a parte tem no máximo 90 MB (padrão 50 MB); um 100 já salvo na configuração é reduzido sozinho e "0 = não dividir" deixou de existir.
