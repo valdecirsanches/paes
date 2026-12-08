@@ -1020,6 +1020,13 @@ O campo numérico da Diária/Programação fixa (Extra, Preço, Cada, Qtde…) p
 ## Fase 220 — Diária: abas na lateral esquerda, na vertical
 As abas **Programação diária / Programação fixa / Reclamações** saíram da linha acima da grade e ficam na **lateral esquerda, na vertical** (texto de baixo para cima, como no sistema antigo), ganhando uma linha inteira para a edição e a grade.
 
+## Rodar com Docker
+1. `cp server/.env.example server/.env` e preencha (`DB_HOST`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`, `NFE_*`, `SESSION_SECRET`). Dentro do container, `localhost` é o próprio container: use o IP do MySQL na rede (ex.: `192.168.15.10`) ou, se o MySQL estiver no mesmo servidor do Docker, `host.docker.internal`.
+2. `docker compose up -d --build` — sobem **api** (5071, interna) e **app** (5072, o front + proxy `/api`). Acesse `http://<servidor>:5072`.
+3. Atualizar versão: `git pull && docker compose up -d --build`. Logs: `docker compose logs -f api`.
+4. Chaves, layouts, certificado A3 e XMLs ficam no volume `dados` (sobrevivem às atualizações). Para a pasta de XML/PDF usar um caminho do host, troque o volume por um *bind mount*.
+5. O **agente de impressão** continua rodando no Windows (fora do Docker); aponte `AGENTE_URL`/`AGENTE_TOKEN` no `.env`. Pasta de rede dos XMLs (`NFE_ARQUIVOS_DIR`) precisa estar montada no container para a API enxergá-la.
+
 ## Fase 474 — Faturamento: a grade não "pula" mais para outro cliente
 - **Causa:** a consulta dos itens (`/faturamento/itens`) não era cancelada ao trocar de unidade. Ao passar rápido por unidades (setas ↑↓, digitar na lista, cliques seguidos) ou quando uma recarga automática (evento de NFe/comanda) chegava no meio, a resposta ATRASADA de outra unidade (ex.: Carbon Blindados) chegava depois e **sobrescrevia a grade**, e o foco ia para a primeira linha dela — com a Casa Suíça ainda marcada na lista.
 - **Correção:** só a última consulta vale (`lib/ultimaResposta.js`); trocar de unidade (clique, teclado ou acompanhando o Controle de comandas) invalida as consultas em andamento. 

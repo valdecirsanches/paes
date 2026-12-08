@@ -1,0 +1,27 @@
+# Uso:  cp server/.env.example server/.env  (preencha DB_*, NFE_*, SESSION_SECRET…)  ->  docker compose up -d --build
+# Acesso: http://<servidor>:5072   (a API fica interna, na porta 5071 só dentro da rede do compose)
+services:
+  api:
+    build: .
+    command: ["api"]
+    restart: unless-stopped
+    env_file: ./server/.env        # a senha do banco fica SÓ aqui; não vai para a imagem nem para o git
+    environment:
+      PORT: "5071"
+      TZ: America/Sao_Paulo
+    volumes:
+      - dados:/dados               # chaves, layouts, certificado A3, XMLs
+    extra_hosts:
+      - "host.docker.internal:host-gateway"   # se o MySQL roda no próprio servidor, use DB_HOST=host.docker.internal
+  app:
+    build: .
+    command: ["app"]
+    restart: unless-stopped
+    depends_on: [api]
+    environment:
+      PORT: "5072"
+      API_URL: http://api:5071
+    ports:
+      - "5072:5072"
+volumes:
+  dados:

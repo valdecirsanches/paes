@@ -1,0 +1,9 @@
+**/node_modules
+**/dist
+.git
+*.zip
+agente-impressao
+server/.env
+server/.senha-chave
+server/.session-secret
+server/xmls
