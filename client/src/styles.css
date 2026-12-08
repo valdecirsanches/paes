@@ -2555,3 +2555,35 @@ button.lk-versao{background:none!important;border:0!important;box-shadow:none!im
 .tb2-sep{width:1px;height:18px;background:#e2d6bf;margin:0 4px;flex:none}
 .tb2-chk{display:inline-flex;align-items:center;gap:5px;height:26px;padding:0 9px;border:1px dashed #d9c9a6;border-radius:8px;font-size:12px;color:#6f5d42;cursor:pointer;white-space:nowrap}
 .tb2-chk input{margin:0}.tb2-chk:has(input:checked){background:#fff4e1;border-style:solid;border-color:#d9b57e;color:#7a4a10;font-weight:600}
+
+/* Fase 475 — Ferramentas ▸ Backup e restauração (só administrador) */
+.bk{display:flex;flex-direction:column;height:100%;min-height:0;background:#faf6ec}
+.bk-abas{display:flex;gap:4px;padding:8px 12px 0;border-bottom:1px solid #e2d6bf}
+.bk-abas button{border:1px solid #e2d6bf;border-bottom:0;background:#f1e8d4;color:#6f5d42;padding:7px 16px;border-radius:8px 8px 0 0;font:600 13px inherit;cursor:pointer}
+.bk-abas button.on{background:#fff;color:#4a2f10}
+.bk-corpo{flex:1;min-height:0;overflow:auto;padding:12px;display:grid;gap:12px;align-content:start;max-width:1100px}
+.bk-card{background:#fff;border:1px solid #e8dcc4;border-radius:12px;padding:14px 16px;display:grid;gap:10px;box-shadow:0 1px 3px rgba(120,80,20,.08)}
+.bk-card h3{margin:0;font-size:15px;color:#4a2f10;display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}.bk-card h3 small{font-weight:400;color:#8b7a60;font-size:12px}
+.bk-aviso{padding:10px 14px;border-radius:10px;font-size:13px;border:1px solid}
+.bk-aviso.erro{background:#fdecea;border-color:#e3a79f;color:#7a1d12}.bk-aviso.aviso{background:#fff4dc;border-color:#e6c675;color:#6a4a00}.bk-aviso.info{background:#e8f1fb;border-color:#a9c4e6;color:#1d4673}.bk-aviso.ok{background:#e6f5e8;border-color:#9fd0a6;color:#1f5a2a}
+.bk-chk{display:flex;gap:8px;align-items:flex-start;font-size:13px;cursor:pointer}
+.bk-campo{display:grid;gap:4px;font-size:13px;color:#5a4a30}.bk-campo input:not([type=checkbox]){padding:6px 9px;border:1px solid #d9cdb4;border-radius:8px;font:inherit;background:#fffdf8}.bk-campo small{color:#8b7a60}
+.bk-linha{display:flex;gap:8px}.bk-linha input{flex:1}
+.bk-dias,.bk-horas{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.bk-dias button{border:1px solid #d9cdb4;background:#fff;border-radius:99px;padding:4px 12px;cursor:pointer;font:600 12px inherit;color:#6f5d42}.bk-dias button.on{background:var(--cor-btn);border-color:var(--cor-btn-esc);color:#fff}
+.bk-hora{display:inline-flex;gap:2px}.bk-hora button{border:0;background:transparent;cursor:pointer;color:#a33}
+.bk-mais{border:1px dashed #d9b57e;background:#fff;border-radius:8px;padding:4px 10px;cursor:pointer;color:#7a4a10}
+.bk-det{border:1px dashed #d9c9a6;border-radius:10px;padding:8px 12px;display:grid;gap:8px}.bk-det summary{cursor:pointer;font-weight:600;color:#6f5d42}
+.bk-acoes{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.bk-corpo button,.bk-btn{border:1px solid #d9cdb4;background:#fff;color:#5a4a30;border-radius:8px;padding:6px 12px;cursor:pointer;font:600 12.5px inherit;text-decoration:none;display:inline-flex;align-items:center;gap:4px}
+.bk-corpo button:hover:not(:disabled),.bk-btn:hover{background:#fff4e1;border-color:#d9b57e}
+.bk-corpo button:disabled{opacity:.45;cursor:default}
+.bk-corpo button.principal{background:var(--cor-btn);border-color:var(--cor-btn-esc);color:#fff}
+.bk-corpo button.perigo{color:#a3301f;border-color:#e0b4b0}.bk-corpo button.perigo:not(:disabled):hover{background:#fde8e4}
+.bk-tab{width:100%;border-collapse:collapse;font-size:12.5px}.bk-tab th{text-align:left;color:#8b7a60;font-weight:600;padding:4px 8px;border-bottom:1px solid #eadfca}.bk-tab td{padding:5px 8px;border-bottom:1px solid #f3ecdc;vertical-align:middle}
+.bk-btns{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.bk-vazio{color:#8b7a60;margin:0}
+.bk-barra{position:relative;height:22px;background:#efe6d2;border-radius:99px;overflow:hidden}.bk-barra i{position:absolute;inset:0 auto 0 0;background:linear-gradient(90deg,var(--cor-btn),#e6a15c);transition:width .4s}.bk-barra span{position:relative;display:block;text-align:center;font:600 12px/22px inherit;color:#3b2a10}
+.bk-conf{border-top:1px solid #eadfca;padding-top:10px;display:grid;gap:10px}
+.bk-lista{font-size:12px;color:#6f5d42;word-break:break-word;margin:6px 0 0}
+.bk-trecho{white-space:pre-wrap;word-break:break-all;background:#fff;border:1px solid #e3a79f;border-radius:8px;padding:8px;font-size:11.5px;margin:8px 0 0}

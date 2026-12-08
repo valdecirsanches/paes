@@ -1027,6 +1027,14 @@ As abas **Programação diária / Programação fixa / Reclamações** saíram d
 4. Chaves, layouts, certificado A3 e XMLs ficam no volume `dados` (sobrevivem às atualizações). Para a pasta de XML/PDF usar um caminho do host, troque o volume por um *bind mount*.
 5. O **agente de impressão** continua rodando no Windows (fora do Docker); aponte `AGENTE_URL`/`AGENTE_TOKEN` no `.env`. Pasta de rede dos XMLs (`NFE_ARQUIVOS_DIR`) precisa estar montada no container para a API enxergá-la.
 
+## Fase 475 — Backup agendado (com envio ao upload.sky9.com.br) e restauração de .sql
+
+Tela **Ferramentas ▸ 💾 Backup e restauração**, visível só ao administrador (SANCHES).
+
+**Backup** (`server/src/services/backup.js`, rotas `/api/backup`): igual ao do Fácil — dias da semana, horários, manter os últimos N, histórico, nova tentativa em 30 min e alerta de atraso. O dump é feito em Node (sem `mysqldump`), em snapshot consistente, gzip. Cada backup é enviado ao **upload.sky9.com.br** (`levpao/db/AAAA-MM-DD`; acima de 100 MB divide em partes + manifesto); se o envio falhar, o arquivo fica salvo e só o envio é repetido. A rotina **só funciona no 192.168.10.50** (`BACKUP_IP_PERMITIDO`); em Docker o contêiner não enxerga o IP do host, então ponha `BACKUP_IP_HOST=192.168.10.50` no `server/.env`. Pasta: `BACKUP_DIR` (compose: `./backups`).
+
+**Restaurar** (`server/src/services/restoreSql.js`, rotas `/api/restauracao`): aceita `.sql`/`.sql.gz`, analisa o arquivo antes (recusa comandos fora da lista permitida), exige marcar "fiz backup", digitar o nome do banco e a senha do usuário; executa em conexão própria, para no primeiro erro, e pode ser cancelado. Após restaurar, reinicie a API.
+
 ## Fase 474 — Faturamento: a grade não "pula" mais para outro cliente
 - **Causa:** a consulta dos itens (`/faturamento/itens`) não era cancelada ao trocar de unidade. Ao passar rápido por unidades (setas ↑↓, digitar na lista, cliques seguidos) ou quando uma recarga automática (evento de NFe/comanda) chegava no meio, a resposta ATRASADA de outra unidade (ex.: Carbon Blindados) chegava depois e **sobrescrevia a grade**, e o foco ia para a primeira linha dela — com a Casa Suíça ainda marcada na lista.
 - **Correção:** só a última consulta vale (`lib/ultimaResposta.js`); trocar de unidade (clique, teclado ou acompanhando o Controle de comandas) invalida as consultas em andamento. 

@@ -35,6 +35,7 @@ import RelatorioNfce from './screens/RelatorioNfce.jsx';
 import CupomFiscal from './screens/CupomFiscal.jsx';
 import ConfigWhatsapp from './screens/ConfigWhatsapp.jsx';
 import AcessoRemoto from './screens/AcessoRemoto.jsx';
+import BackupRestauracao from './screens/BackupRestauracao.jsx';
 import ConfigFiscal from './screens/ConfigFiscal.jsx';
 import Auditoria from './screens/Auditoria.jsx';
 import Aparencia from './screens/Aparencia.jsx';
@@ -79,6 +80,7 @@ const TELAS = {
   cupomfiscal: { titulo: 'Cupom Fiscal (PDV)', Tela: CupomFiscal },
   configwhatsapp: { titulo: 'Configuração WhatsApp', Tela: ConfigWhatsapp },
   acessoremoto: { titulo: 'Acesso remoto', Tela: AcessoRemoto },
+  backup: { titulo: 'Backup e restauração', Tela: BackupRestauracao },
   configfiscal: { titulo: 'Configuração Fiscal', Tela: ConfigFiscal },
   nfsconf: { titulo: 'Leitura de NFs confirmadas', Tela: NfsConfirmadas },
 };
@@ -88,7 +90,7 @@ const MENUS = [
   { id: 'fat', rotulo: 'Faturamento', icone: '💳', itens: [['faturamento', 'Faturamento', '💳'], ['comandas', 'Controle de comandas', '🧾'], ['cupomfiscal', 'Cupom Fiscal (PDV)', '🧾'], ['relnfce', 'Relatório de NFC-e', '📊'], ['nfe', 'NFe', '📑'], ['tributos', 'Tributos', '🏷️'], ['quitacao', 'Quitação', '💰']] },
   { id: 'cad', rotulo: 'Cadastros', icone: '👥', itens: [['clientes', 'Clientes', '🏢'], ['produtos', 'Produtos', '🍞'], ['funcionarios', 'Funcionários', '🧑‍🍳'], ['usuarios', 'Usuários', '🔑']] },
   { id: 'outros', rotulo: 'Outros', icone: '📦', itens: [['extrasbaixa', 'Pedidos extras', '🛍'], ['relnfes', 'Relatório de NFEs', '📊'], ['nfsconf', 'Leitura de NFs confirmadas', '📥'], ['configfiscal', 'Configuração Fiscal', '⚙️'], ['configwhatsapp', 'Configuração WhatsApp', '💬'], ['acessoremoto', 'Acesso remoto', '🖥']] },
-  { id: 'ferr', rotulo: 'Ferramentas', icone: '🛠️', itens: [['impressoras', 'Configurar impressoras', '🖨️'], ['instalar', 'Instalar agente de impressão', '⬇️'], ['dispositivos', 'Dispositivos autorizados', '🖥'], ['auditoria', 'Auditoria', '🕵️'], ['telaprincipal', 'Imagem da tela principal', '🖼'], ['vozassistente', 'Voz do assistente', '🔊'], ['aparencia', 'Aparência (cores)', '🎨']] },
+  { id: 'ferr', rotulo: 'Ferramentas', icone: '🛠️', itens: [['impressoras', 'Configurar impressoras', '🖨️'], ['instalar', 'Instalar agente de impressão', '⬇️'], ['dispositivos', 'Dispositivos autorizados', '🖥'], ['auditoria', 'Auditoria', '🕵️'], ['telaprincipal', 'Imagem da tela principal', '🖼'], ['vozassistente', 'Voz do assistente', '🔊'], ['backup', 'Backup e restauração', '💾'], ['aparencia', 'Aparência (cores)', '🎨']] },
 ];
 // telas em que o texto digitado vai sempre em MAIÚSCULAS (Diária/Fixa e Cadastros)
 const CAIXA_ALTA = new Set(['diaria', 'clientes', 'produtos', 'funcionarios']);
@@ -219,7 +221,7 @@ export default function App() {
               </button>
               {aberto && (
                 <ul role="menu">
-                  {m.itens.filter(([k]) => !['dispositivos', 'usuarios', 'telaprincipal', 'vozassistente'].includes(k) || usuario?.admin).map(([k, r, ic]) => (TELAS[k]
+                  {m.itens.filter(([k]) => !['dispositivos', 'usuarios', 'telaprincipal', 'vozassistente', 'backup'].includes(k) || usuario?.admin).map(([k, r, ic]) => (TELAS[k]
                     ? <li key={k} role="none"><button role="menuitem" className={abertas.includes(k) ? 'aberta' : ''} onClick={() => { setMenuAberto(null); abrir(k); }}><span className="mi" aria-hidden="true">{ic}</span><span className="rot">{r}</span>{abertas.includes(k) && <i className="ponto" title="Aberta" />}</button></li>
                     : <li key={k} role="none"><span role="menuitem" aria-disabled="true" className="desab" title="Próxima fase"><span className="mi" aria-hidden="true">{ic}</span><span className="rot">{r}</span><em>em breve</em></span></li>))}
                 </ul>

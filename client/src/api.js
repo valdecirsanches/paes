@@ -41,6 +41,23 @@ async function upload(path, file) {
   if (!res.ok) throw Object.assign(new Error(data.message || 'Erro inesperado.'), { status: res.status, data });
   return data;
 }
+/** Envia um arquivo grande como corpo binário COM progresso (XMLHttpRequest; o fetch não informa o andamento do envio). */
+function uploadProgresso(path, file, aoProgredir) {
+  return new Promise((resolve, reject) => {
+    const x = new XMLHttpRequest();
+    x.open('POST', `/api${path}`);
+    x.setRequestHeader('Content-Type', 'application/octet-stream');
+    const d = lerDispositivo(); if (d) x.setRequestHeader('x-dispositivo', d);
+    x.upload.onprogress = (e) => { if (e.lengthComputable) aoProgredir?.(e.loaded, e.total); };
+    x.onload = () => {
+      let data = {}; try { data = JSON.parse(x.responseText); } catch { /* sem corpo */ }
+      if (x.status === 401 && data.login) window.dispatchEvent(new Event('sessao-expirada'));
+      if (x.status >= 200 && x.status < 300) resolve(data); else reject(Object.assign(new Error(data.message || 'Erro inesperado.'), { status: x.status }));
+    };
+    x.onerror = () => reject(new Error('Sem comunicação com o servidor durante o envio.'));
+    x.send(file);
+  });
+}
 /** Baixa uma imagem da API (com o número do dispositivo no cabeçalho, que o CSS/<img> não enviam) e devolve uma URL local; null se falhar. */
 export async function imagemApi(path) {
   try {
@@ -57,6 +74,7 @@ export async function audioApi(path, body) {
 }
 export const api = {
   upload,
+  uploadProgresso,
   get: (p) => req('GET', p),
   post: (p, b = {}) => req('POST', p, b),
   put: (p, b) => req('PUT', p, b),

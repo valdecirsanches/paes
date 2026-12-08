@@ -1,4 +1,5 @@
 # Uso:  cp server/.env.example server/.env  (preencha DB_*, NFE_*, SESSION_SECRET…)  ->  docker compose up -d --build
+# Backup: a rotina só roda no 192.168.10.50; dentro do Docker ponha BACKUP_IP_HOST=192.168.10.50 no server/.env
 # Acesso: http://<servidor>:5072   (a API fica interna, na porta 5071 só dentro da rede do compose)
 services:
   api:
@@ -9,8 +10,10 @@ services:
     environment:
       PORT: "5071"
       TZ: America/Sao_Paulo
+      BACKUP_DIR: /backups         # pasta da rotina de backup (no servidor: ./backups)
     volumes:
       - dados:/dados               # chaves, layouts, certificado A3, XMLs
+      - ./backups:/backups         # backups .sql.gz do banco
     extra_hosts:
       - "host.docker.internal:host-gateway"   # se o MySQL roda no próprio servidor, use DB_HOST=host.docker.internal
   app:
