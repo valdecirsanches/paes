@@ -1,4 +1,5 @@
 [
+  {"fase": 474, "itens": ["Faturamento: corrigido o salto da grade para outro cliente (resposta atrasada de outra unidade sobrescrevia a grade); trocar de unidade com alteração não gravada no item agora pergunta antes."]},
   {"fase": 473, "itens": ["Programação diária: barra de botões modernizada — mais magra, com ícones de traço fino, atalhos em etiqueta e Salvar em destaque, ganhando espaço na tela."]},
   {"fase": 472, "itens": ["Programação diária: F5 salva e Esc cancela agora ficam na mesma linha no painel do item, ganhando espaço."]},
   {"fase": 471, "itens": ["Programação diária: um pouco mais de respiro entre as linhas da grade."]},

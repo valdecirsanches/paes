@@ -1020,6 +1020,11 @@ O campo numérico da Diária/Programação fixa (Extra, Preço, Cada, Qtde…) p
 ## Fase 220 — Diária: abas na lateral esquerda, na vertical
 As abas **Programação diária / Programação fixa / Reclamações** saíram da linha acima da grade e ficam na **lateral esquerda, na vertical** (texto de baixo para cima, como no sistema antigo), ganhando uma linha inteira para a edição e a grade.
 
+## Fase 474 — Faturamento: a grade não "pula" mais para outro cliente
+- **Causa:** a consulta dos itens (`/faturamento/itens`) não era cancelada ao trocar de unidade. Ao passar rápido por unidades (setas ↑↓, digitar na lista, cliques seguidos) ou quando uma recarga automática (evento de NFe/comanda) chegava no meio, a resposta ATRASADA de outra unidade (ex.: Carbon Blindados) chegava depois e **sobrescrevia a grade**, e o foco ia para a primeira linha dela — com a Casa Suíça ainda marcada na lista.
+- **Correção:** só a última consulta vale (`lib/ultimaResposta.js`); trocar de unidade (clique, teclado ou acompanhando o Controle de comandas) invalida as consultas em andamento. 
+- Trocar de unidade com **alteração não gravada no item da grade** agora pergunta antes de descartar (antes só perguntava pelas informações do cliente e perdia a edição do item em silêncio).
+
 ## Fase 473 — Programação diária: barra de botões moderna e magra
 - Botões de 26 px (antes 38), cantos arredondados, ícones de traço fino que herdam a cor (substituem os bitmaps coloridos), atalhos F2/F3/F4/F5/Esc como etiqueta pequena, grupos separados por divisores, **Salvar** em destaque, **Excluir** avisa em vermelho ao passar o mouse, e "Programação completa" virou uma pastilha que acende quando marcada. A barra inteira ganhou ~6 px de altura.
 

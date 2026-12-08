@@ -1,6 +1,7 @@
 import { abrirNfe } from '../lib/abrirNfe.js';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useDigitaNaLista } from '../lib/digitaNaLista.js';
+import { criaUltimaResposta } from '../lib/ultimaResposta.js';
 import { assinaUnidade, publicaUnidade, unidadeSelecionada, useRolarParaSelecionada } from '../lib/unidadeSel.js';
 import { api } from '../api.js';
 import Calendario from '../components/Calendario.jsx';
@@ -276,6 +277,7 @@ export default function Faturamento({ onFechar, abrirTela }) {
   const [uniDraft, setUniDraft] = useState({});
   const [linhas, setLinhas] = useState(null); // null = grade fechada (prr.close)
   const [foco, setFoco] = useState(null);
+  const consulta = useRef(null); if (!consulta.current) consulta.current = criaUltimaResposta(); // só a última consulta de itens vale
   const [marcados, setMarcados] = useState(() => new Set());
   const [draft, setDraft] = useState({});
   const [comandas, setComandas] = useState([]);
@@ -311,12 +313,14 @@ export default function Faturamento({ onFechar, abrirTela }) {
   const atualizar = useCallback(async (manterFoco) => {
     if (!uniId && cbCliente) { notificar('erro', 'Selecione uma unidade ou desmarque "Conectar cliente".'); return; }
     const q = `inicio=${d1 <= d2 ? d1 : d2}&fim=${d1 <= d2 ? d2 : d1}${cbCliente ? `&unidade=${uniId}` : ''}`;
+    const minha = consulta.current.nova();
     setOcupado(true);
     try {
       const rows = await api.get(`/faturamento/itens?${q}`);
+      if (!consulta.current.vale(minha)) return; // o usuário já trocou de unidade/consulta: esta resposta é de outra e não pode sobrescrever a grade
       setLinhas(rows); setMarcados(new Set()); setDraft({});
       setFoco((f) => (manterFoco && rows.some((r) => r.id === f) ? f : rows[0]?.id ?? null));
-    } catch (e) { notificar('erro', e.message); } finally { setOcupado(false); }
+    } catch (e) { if (consulta.current.vale(minha)) notificar('erro', e.message); } finally { if (consulta.current.vale(minha)) setOcupado(false); }
   }, [uniId, cbCliente, d1, d2, notificar]);
   // localizou a unidade (digitando, setas ou clique): já mostra os itens, sem precisar do botão Atualizar (pequena pausa para rajadas de teclas)
   const autoAtualiza = useRef(false);
@@ -349,9 +353,9 @@ export default function Faturamento({ onFechar, abrirTela }) {
 
   // ---- lista de unidades (gridCliCellClick: trocar de unidade fecha a grade)
   const mudarUnidade = (id) => {
-    const trocar = () => { autoAtualiza.current = true; setUniId(id); setUniDraft({}); setLinhas(null); setFoco(null); setDraft({}); publicaUnidade(id, 'fat'); };
+    const trocar = () => { consulta.current.invalida(); setOcupado(false); autoAtualiza.current = true; setUniId(id); setUniDraft({}); setLinhas(null); setFoco(null); setDraft({}); publicaUnidade(id, 'fat'); };
     if (id === uniId) return;
-    if (Object.keys(uniDraft).length) perguntar({ texto: 'Há alterações não gravadas nas informações do cliente. Descartar?', opcoes: [{ rotulo: 'Descartar', acao: trocar }, { rotulo: 'Voltar' }] });
+    if (Object.keys(uniDraft).length || Object.keys(draft).length) perguntar({ texto: Object.keys(uniDraft).length ? 'Há alterações não gravadas nas informações do cliente. Descartar?' : 'Há alterações não gravadas no item da grade. Descartar e trocar de unidade?', opcoes: [{ rotulo: 'Descartar', acao: trocar }, { rotulo: 'Voltar' }] });
     else trocar();
   };
   // digitou na pesquisa de unidade/cliente: depois de uma pausa, a primeira encontrada vira a unidade atual (sem esperar clique)
@@ -365,7 +369,7 @@ export default function Faturamento({ onFechar, abrirTela }) {
   }, [buscaUni.termo]); // eslint-disable-line react-hooks/exhaustive-deps
   // acompanha a unidade escolhida no Controle de comandas (só se não houver edição pendente aqui)
   const seguir = useRef(null);
-  seguir.current = (id) => { if (id === uniId || !unidades.some((u) => u.id === id) || Object.keys(uniDraft).length || Object.keys(draft).length) return; setUniId(id); setLinhas(null); setFoco(null); };
+  seguir.current = (id) => { if (id === uniId || !unidades.some((u) => u.id === id) || Object.keys(uniDraft).length || Object.keys(draft).length) return; consulta.current.invalida(); setOcupado(false); setUniId(id); setLinhas(null); setFoco(null); };
   useEffect(() => assinaUnidade((id, o) => { if (o !== 'fat') seguir.current?.(id); }), []);
   // com "Conectar cliente" desligado a grade mistura clientes: a linha em foco define o cliente que as outras telas seguem
   useEffect(() => { const r = (linhas ?? []).find((x) => x.id === foco); if (r?.id_unidade) publicaUnidade(Number(r.id_unidade), 'fat'); }, [foco]); // eslint-disable-line react-hooks/exhaustive-deps
