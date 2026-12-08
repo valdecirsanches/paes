@@ -61,9 +61,11 @@ export function divideArquivo(caminho, bytes, pasta) {
  * Envia o backup para `${destinoBase}/${pastaData}`. Devolve { destino, arquivos }.
  * Lança erro se QUALQUER parte falhar (o chamador guarda como pendente e tenta de novo).
  */
-export async function enviaBackup(caminho, { url = URL_PADRAO, destinoBase = DESTINO_PADRAO, pastaData, partesMB = 100, ...op }) {
+export const MAX_PARTE_MB = 90;
+export async function enviaBackup(caminho, { url = URL_PADRAO, destinoBase = DESTINO_PADRAO, pastaData, partesMB = 50, ...op }) {
   const destino = `${String(destinoBase).replace(/\/+$/, '')}/${pastaData}`;
-  const limite = partesMB > 0 ? partesMB * 1024 * 1024 : 0;
+  // o Cloudflare à frente do upload recusa requisição > 100 MB (HTTP 413): parte nunca passa de 90 MB, nem com 0/valor alto salvo
+  const limite = Math.min(partesMB > 0 ? partesMB : MAX_PARTE_MB, MAX_PARTE_MB) * 1024 * 1024;
   if (!limite || fs.statSync(caminho).size <= limite) { await enviaArquivo(url, caminho, destino, op); return { destino, arquivos: 1 }; }
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'paes-envio-'));
   try {

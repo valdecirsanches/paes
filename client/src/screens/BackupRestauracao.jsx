@@ -73,7 +73,7 @@ function Backup({ irRestaurar }) {
           <summary>Destino do envio</summary>
           <label className="bk-campo">Endereço <input value={f.uploadUrl} onChange={(e) => set('uploadUrl', e.target.value)} /></label>
           <label className="bk-campo">Pasta no servidor de upload <input value={f.uploadDestino} onChange={(e) => set('uploadDestino', e.target.value)} /><small>Vai para <code>{f.uploadDestino}/AAAA-MM-DD</code>. Acima de {f.partesMB} MB o arquivo é dividido em partes + manifesto.</small></label>
-          <label className="bk-campo">Dividir em partes de <input type="number" min="0" max="2000" value={f.partesMB} onChange={(e) => set('partesMB', e.target.value)} style={{ width: 80 }} /> MB (0 = não dividir)</label>
+          <label className="bk-campo">Dividir em partes de <input type="number" min="1" max="90" value={f.partesMB} onChange={(e) => set('partesMB', e.target.value)} style={{ width: 80 }} /> MB (máx. 90 — o Cloudflare recusa mais de 100 MB por envio)</label>
         </details>}
         <div className="bk-acoes">
           <button type="button" className="principal" onClick={salva} disabled={ocupado}>Salvar configuração</button>

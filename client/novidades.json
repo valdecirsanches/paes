@@ -1,4 +1,5 @@
 [
+  {"fase": 476, "itens": ["Backup: corrigido o erro 413 no envio ao upload (o Cloudflare recusa mais de 100 MB por envio) — as partes agora têm no máximo 90 MB (padrão 50 MB)."]},
   {"fase": 475, "itens": ["Ferramentas ▸ Backup e restauração (só administrador): rotina de backup agendada (dias, horários, manter N) com envio ao upload.sky9.com.br, que só roda no servidor 192.168.10.50; e restauração de banco a partir de .sql/.sql.gz com análise prévia e confirmação."]},
   {"fase": 474, "itens": ["Faturamento: corrigido o salto da grade para outro cliente (resposta atrasada de outra unidade sobrescrevia a grade); trocar de unidade com alteração não gravada no item agora pergunta antes."]},
   {"fase": 473, "itens": ["Programação diária: barra de botões modernizada — mais magra, com ícones de traço fino, atalhos em etiqueta e Salvar em destaque, ganhando espaço na tela."]},

@@ -1027,6 +1027,10 @@ As abas **Programação diária / Programação fixa / Reclamações** saíram d
 4. Chaves, layouts, certificado A3 e XMLs ficam no volume `dados` (sobrevivem às atualizações). Para a pasta de XML/PDF usar um caminho do host, troque o volume por um *bind mount*.
 5. O **agente de impressão** continua rodando no Windows (fora do Docker); aponte `AGENTE_URL`/`AGENTE_TOKEN` no `.env`. Pasta de rede dos XMLs (`NFE_ARQUIVOS_DIR`) precisa estar montada no container para a API enxergá-la.
 
+## Fase 476 — Backup: envio em partes de no máximo 90 MB
+
+O upload.sky9.com.br fica atrás do Cloudflare, que recusa requisições acima de 100 MB (HTTP 413). Antes a parte era de 100 MB + cabeçalho do multipart. Agora a parte tem no máximo 90 MB (padrão 50 MB); um 100 já salvo na configuração é reduzido sozinho e "0 = não dividir" deixou de existir.
+
 ## Fase 475 — Backup agendado (com envio ao upload.sky9.com.br) e restauração de .sql
 
 Tela **Ferramentas ▸ 💾 Backup e restauração**, visível só ao administrador (SANCHES).

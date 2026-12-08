@@ -52,8 +52,9 @@ test('partes: juntar as partes devolve o arquivo original byte a byte', () => {
 test('config: valida dias, horários, manter, destino e endereço do upload', () => {
   const pasta = fs.mkdtempSync(path.join(os.tmpdir(), 'bkp-'));
   const ok = validaConfig({ ativo: true, pasta, dias: [1, 3, 3, 9], horas: ['14:00', '02:00'], manter: 5 });
-  assert.deepEqual(ok.dias, [1, 3]); assert.deepEqual(ok.horas, ['02:00', '14:00']); assert.equal(ok.enviar, true); assert.equal(ok.uploadDestino, 'levpao/db'); assert.equal(ok.partesMB, 100);
-  for (const ruim of [{ horas: ['25:00'] }, { manter: 0 }, { dias: [] }, { uploadUrl: 'ftp://x' }, { uploadDestino: '../x' }, { partesMB: 5000 }]) {
+  assert.deepEqual(ok.dias, [1, 3]); assert.deepEqual(ok.horas, ['02:00', '14:00']); assert.equal(ok.enviar, true); assert.equal(ok.uploadDestino, 'levpao/db'); assert.equal(ok.partesMB, 50);
+  assert.equal(validaConfig({ ativo: true, pasta, dias: [1], horas: ['02:00'], manter: 7, partesMB: 100 }).partesMB, 90); // 100 salvo antes é reduzido (Cloudflare 413)
+  for (const ruim of [{ horas: ['25:00'] }, { manter: 0 }, { dias: [] }, { uploadUrl: 'ftp://x' }, { uploadDestino: '../x' }, { partesMB: -3 }]) {
     assert.throws(() => validaConfig({ ativo: true, pasta, dias: [1], horas: ['02:00'], manter: 7, ...ruim }), { status: 422 }, JSON.stringify(ruim));
   }
   assert.throws(() => validaConfig({ ativo: true, pasta: 'relativa', dias: [1], horas: ['02:00'], manter: 7 }), /caminho completo/);

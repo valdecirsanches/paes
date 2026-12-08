@@ -18,7 +18,7 @@ const CHAVE = 'backup_config'; const CHAVE_HIST = 'backup_historico';
 const HORA_OK = /^([01]\d|2[0-3]):[0-5]\d$/;
 export const PADRAO = {
   ativo: false, pasta: '', dias: [1, 2, 3, 4, 5], horas: ['02:00'], manter: 7, ultimaData: null, ultimaOk: null,
-  enviar: true, uploadUrl: URL_PADRAO, uploadDestino: DESTINO_PADRAO, partesMB: 100, // cópia externa em upload.sky9.com.br (mesmo protocolo do sky9-backup)
+  enviar: true, uploadUrl: URL_PADRAO, uploadDestino: DESTINO_PADRAO, partesMB: 50, // cópia externa em upload.sky9.com.br (mesmo protocolo do sky9-backup)
   envioPendente: null, // { arquivo, marca, pastaData }: backup salvo na pasta, mas o envio falhou — reenvia a cada 30 min
 };
 
@@ -170,8 +170,9 @@ export function validaConfig(d = {}) {
   if (!/^https?:\/\/[^\s/]+(\/\S*)?$/i.test(uploadUrl)) throw invalid('Endereço de upload inválido (ex.: https://upload.sky9.com.br/upload/).');
   const uploadDestino = String(d.uploadDestino ?? DESTINO_PADRAO).trim().replace(/^\/+|\/+$/g, '') || DESTINO_PADRAO;
   if (!/^[\w.-]+(\/[\w.-]+)*$/.test(uploadDestino) || uploadDestino.split('/').some((x) => x === '..' || x === '.')) throw invalid('Pasta de destino do upload inválida (ex.: levpao/db).');
-  const partesMB = Math.round(Number(d.partesMB ?? 100));
-  if (!(partesMB >= 0 && partesMB <= 2000)) throw invalid('Tamanho das partes inválido (0 a 2000 MB; 0 = não dividir).');
+  let partesMB = Math.round(Number(d.partesMB ?? 50));
+  if (partesMB > 90) partesMB = 90; // valor antigo (100) é reduzido: o Cloudflare do upload recusa > 100 MB
+  if (!(partesMB >= 1)) throw invalid('Tamanho das partes inválido (1 a 90 MB: o Cloudflare do upload recusa mais de 100 MB por envio).');
   if (d.ativo) { if (!dias.length) throw invalid('Escolha pelo menos um dia da semana.'); if (!horas.length) throw invalid('Informe pelo menos um horário.'); }
   if (d.ativo || pasta) validaPasta(pasta);
   return { ativo: Boolean(d.ativo), pasta, dias, horas: horas.length ? horas : ['02:00'], manter, enviar, uploadUrl, uploadDestino, partesMB };
