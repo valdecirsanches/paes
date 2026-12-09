@@ -54,6 +54,13 @@ export function cfopDoCliente(uf) {
     : { codigo: '6102', descricao: 'VENDA FORA DO ESTADO' };
 }
 
+/**
+ * Percentual de redução de base do ICMS (CST 20) que vai para a NF-e. É o MESMO usado para calcular a base ("Red. base (cálc.)", red_b_c_icms):
+ * o XML (pRedBC) e a base/valor do ICMS têm de concordar. "Red. ICMS NF-e" (red_aliq) só vale quando a redução de cálculo não está preenchida.
+ * (Pão francês: 18% com redução de 61,11% = carga efetiva de 7%; com red_aliq = 100 a base saía 0,10 e o ICMS 0,02.)
+ */
+export const reducaoIcmsNfe = (t) => { const calc = num(t?.red_b_c_icms); return calc > 0 ? calc : num(t?.red_aliq); };
+
 /** Impostos de um item (mesma fórmula do Delphi). base = valor do item. */
 export function impostos(base, trib) {
   const red = num(trib?.red_b_c_icms);

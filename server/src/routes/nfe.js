@@ -1318,7 +1318,7 @@ async function autorizaUma(id, usuario, ibsCbs) {
   for (const { id: itemId } of comTrib) await tx((c) => gravaItem(c, itemId, {}));
   // IBS/CBS e cBenef vêm de tb_tributos (aba IBSCBS do item = dsTrib)
   const [itens] = await pool.query(
-    `select i.*, t.cBenef, t.cst, t.cClassTrib, t.pIBS, t.pCBS, t.red_aliq
+    `select i.*, t.cBenef, t.cst, t.cClassTrib, t.pIBS, t.pCBS, if(ifnull(t.red_b_c_icms, 0) > 0, t.red_b_c_icms, t.red_aliq) as red_aliq
        from tb_nfe_itens i left join tb_tributos t on t.id = i.id_tributo where i.id_nfe = ? order by i.id`, [id]);
   const [dup] = await pool.query('select vencto, valor from tb_receita where id_nfe = ?', [id]);
   let [referencias] = await pool.query('select refNFe from tb_nfe_referencia where id_nfe = ? order by id', [id]);

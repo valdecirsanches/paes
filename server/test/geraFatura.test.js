@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ufIbge, trunc3, num, limpaMask, fone, cfopDoCliente, impostos } from '../src/services/geraFatura.js';
+import { ufIbge, trunc3, num, limpaMask, fone, cfopDoCliente, impostos, reducaoIcmsNfe } from '../src/services/geraFatura.js';
 
 test('cfop por UF do cliente', () => {
   assert.equal(cfopDoCliente('SP').codigo, '5102');
@@ -266,4 +266,13 @@ test('nfce: cancelamento — só autorizada, justificativa 15–255, grava CANCE
     corpo = { homologado: false, motivoRetorno: 'Rejeição 501: Pedido de Cancelamento intempestivo' };
     await assert.rejects(m.cancelarNfce(9, 'Erro de digitação na quantidade', 'ANA'), (e) => e.status === 422 && /intempestivo/.test(e.message));
   } finally { pool.query = orig; globalThis.fetch = orig2; }
+});
+
+test('redução de base do ICMS na NF-e: a de cálculo (61,11) vale; "Red. ICMS NF-e" só quando a de cálculo está vazia (pão francês = carga efetiva 7%)', () => {
+  assert.equal(reducaoIcmsNfe({ red_b_c_icms: '61.11', red_aliq: '100' }), 61.11);
+  assert.equal(reducaoIcmsNfe({ red_b_c_icms: 0, red_aliq: 100 }), 100);
+  assert.equal(reducaoIcmsNfe({}), 0);
+  const t = impostos(1044.42, { red_b_c_icms: '61.11', aliq_icms: '18' });
+  assert.equal(Math.round(t.bIcms * 100) / 100, 406.17);
+  assert.equal(Math.round(t.icms * 100) / 100, 73.11); // 7,0% de 1.044,42
 });

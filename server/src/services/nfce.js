@@ -3,7 +3,7 @@ import { AppError, invalid } from '../errors.js';
 import { montaJsonNfe, ieLimpa, aplicaReducaoIbs } from './nfeJson.js';
 import { ncmDoTributo } from './ncm.js';
 import * as api from './nfeApi.js';
-import { impostos } from './geraFatura.js';
+import { impostos, reducaoIcmsNfe } from './geraFatura.js';
 
 /**
  * NFC-e (modelo 65) da Programação diária, modelada no app Facil (loja física): sai pela MESMA API de emissão da NF-e
@@ -145,7 +145,7 @@ export function normalizaPagamentos(lista, total, cfg) {
 function impostosDoItem(i) {
   const t = i.trib; if (!t) return {};
   const x = impostos(Number(i.valor) || 0, t); const n = (v) => Number(v) || 0;
-  return { red_aliq: n(t.red_aliq) > 0 ? n(t.red_aliq) : n(t.red_b_c_icms), icms_base_calculo: r2(x.bIcms), icms_aliquota: n(t.aliq_icms), icms_valor: r2(x.icms),
+  return { red_aliq: reducaoIcmsNfe(t), icms_base_calculo: r2(x.bIcms), icms_aliquota: n(t.aliq_icms), icms_valor: r2(x.icms),
     valor_bc_pis_cofins: r2(x.bc), pis_aliquota: n(t.aliq_pis), pis_valor: r2(x.pis), cofins_aliquota: n(t.aliq_cofins), cofins_valor: r2(x.cofins) };
 }
 export function montaJsonNfce({ emi, cfg, numero, itens, cpf, nome, pagamentos, usuario, data, texto, agora = new Date() }) {
