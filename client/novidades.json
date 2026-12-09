@@ -1,4 +1,5 @@
 [
+  {"fase": 485, "itens": ["Relatório de NFEs: ao pesquisar por Nº da NF-e o período é ignorado (procura em todas as datas), com aviso na tela e datas desabilitadas até limpar o número."]},
   {"fase": 484, "itens": ["Relatórios de NFEs e NFC-e: digitar a data não trava mais a tela — a consulta só roda quando a data está completa (ano de 4 dígitos); antes cada dígito do ano disparava uma consulta enorme."]},
   {"fase": 483, "itens": ["Relatório de NFEs: filtro por Nº da NF-e (um número, faixa 70731-70750 ou vários separados por vírgula), junto com o período; vale para a grade, totais, impressão e Excel."]},
   {"fase": 482, "itens": ["Relatório de NFEs: filtro Todas / Confirmadas / Não confirmadas (vale também para os totais, a impressão e a planilha Excel)."]},

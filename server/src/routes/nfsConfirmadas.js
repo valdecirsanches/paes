@@ -18,7 +18,8 @@ async function relatorio(req) {
   const { cliente, de, ate } = req.query;
   const todos = String(cliente ?? '') === 'todos';
   if (!todos && !/^\d+$/.test(String(cliente ?? ''))) throw invalid('Selecione o cliente ou "Todos".');
-  if (!isIsoDate(de) || !isIsoDate(ate)) throw invalid('Informe o período (AAAA-MM-DD).');
+  const casaNfe = filtroNfe(req.query.nfe); // com Nº da NF informado, o período é ignorado
+  if (!casaNfe && (!isIsoDate(de) || !isIsoDate(ate))) throw invalid('Informe o período (AAAA-MM-DD).');
   let cli = { id: null, razao_social: 'TODOS OS CLIENTES' };
   if (!todos) {
     const [[c]] = await pool.query('select id, razao_social, percentual_desc from tb_clientes where id = ?', [cliente]);
@@ -37,10 +38,10 @@ async function relatorio(req) {
        left join tb_clientes k on k.id = n.id_cliente
        left join tb_nfs_confirmadas c on c.nf = n.nfe_numero
       where (? or n.id_cliente = ?) and n.status_e = 'AUTORIZADA' and n.nfe_referencia is null
-        and n.data_emissao between ? and ?
-      order by n.data_emissao, n.nfe_numero`, [todos ? 1 : 0, cli.id, de, ate]);
+        and (? or n.data_emissao between ? and ?)
+      order by n.data_emissao, n.nfe_numero`, [todos ? 1 : 0, cli.id, casaNfe ? 1 : 0, casaNfe ? '1900-01-01' : de, casaNfe ? '1900-01-01' : ate]);
   // filtro opcional: situacao=sim (só confirmadas) | nao (só não confirmadas)
-  const sit = String(req.query.situacao ?? ''); const casaNfe = filtroNfe(req.query.nfe);
+  const sit = String(req.query.situacao ?? '');
   const linhas = rows.filter((r) => (sit === 'sim' ? r.confirmada === 'SIM' : sit === 'nao' ? r.confirmada !== 'SIM' : true) && (!casaNfe || casaNfe(r.nfe_numero)));
   return { cliente: cli, linhas };
 }
