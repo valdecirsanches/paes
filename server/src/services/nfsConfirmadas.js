@@ -26,7 +26,8 @@ export function nfDe(v) {
   if (v == null) return '';
   let s = typeof v === 'number' ? String(Math.trunc(v)) : String(v).trim();
   if (s.includes('-')) s = s.slice(0, -4);
-  return s.trim();
+  s = s.trim();
+  return /^0+\d+$/.test(s) ? s.replace(/^0+/, '') : s; // "000070156" (zeros à esquerda da planilha do banco) = NF 70156
 }
 const ehNf = (s) => /^\d{1,10}$/.test(s);
 const linha = (nf, bruto, liquido, desconto) => ({ nf, bruto, liquido, desconto: desconto ?? (bruto != null && liquido != null ? arred(bruto - liquido) : null) });

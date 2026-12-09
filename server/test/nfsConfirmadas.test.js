@@ -42,3 +42,9 @@ test('planilha de duplicatas do banco: NF | venc | valor | taxa | juros | líqui
   assert.deepEqual(lerPlanilha(buf, 'duplicatas'), esperado);
   assert.deepEqual(lerPlanilha(buf, 'planilha'), esperado);
 });
+
+test('planilha de duplicatas: NF em texto com zeros à esquerda e valores em texto BR', () => {
+  const cab = ['Duplicata/Título', 'Vencimento da Duplicata', 'Valor da Duplicata', 'Taxa de Juros (% a.m.)', 'Valor dos Juros', 'Valor Líquido'];
+  const buf = planilha([cab, ['000070156', '04-01-2027', '1.477,80', '1.1203', '17,11', '1.460,69']]);
+  assert.deepEqual(lerPlanilha(buf, 'planilha'), [{ nf: '70156', bruto: 1477.8, liquido: 1460.69, desconto: 17.11 }]);
+});
