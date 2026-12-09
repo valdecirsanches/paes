@@ -1027,6 +1027,10 @@ As abas **Programação diária / Programação fixa / Reclamações** saíram d
 4. Chaves, layouts, certificado A3 e XMLs ficam no volume `dados` (sobrevivem às atualizações). Para a pasta de XML/PDF usar um caminho do host, troque o volume por um *bind mount*.
 5. O **agente de impressão** continua rodando no Windows (fora do Docker); aponte `AGENTE_URL`/`AGENTE_TOKEN` no `.env`. Pasta de rede dos XMLs (`NFE_ARQUIVOS_DIR`) precisa estar montada no container para a API enxergá-la.
 
+## Fase 480 — Leitura de NFs confirmadas: planilha de crédito (valor de face)
+
+Segunda estrutura do banco: `Tipo do Crédito | Número | Valor de Face (em Reais) | Vencimento Crédito` (várias abas, rodapé de texto ignorado). O valor de face já é o **líquido** (nota × 0,88, conferido nas notas 71145 e 71316 da tela); o bruto vem do valor da nota no banco e o desconto é a diferença. Reconhecida pelo cabeçalho, como a de duplicatas (fase 478/479).
+
 ## Fase 479 — Leitura de NFs confirmadas: zeros à esquerda
 
 Na planilha do banco o Nº da duplicata vem como `000070156`. Se a célula for texto, a NF agora é normalizada para `70156` (senão a nota não era localizada). Teste com NF e valores em texto BR.

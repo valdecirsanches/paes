@@ -39,10 +39,16 @@ export function lerPlanilha(buf, formato) {
     const rows = XLSX.utils.sheet_to_json(wb.Sheets[nome], { header: 1, raw: true, defval: null });
     // planilha do banco (Duplicata/Título … Valor da Duplicata … Valor Líquido): reconhecida pelo cabeçalho, qualquer que seja o formato escolhido
     const cab = String(rows[0]?.[2] ?? '').toLowerCase();
-    const formatoAba = /duplicata/.test(cab) && /duplicata|t[ií]tulo/i.test(String(rows[0]?.[0] ?? '')) ? 'duplicatas' : formato;
+    const cabFace = /tipo do cr[eé]dito/i.test(String(rows[0]?.[0] ?? '')) && /face/i.test(String(rows[0]?.[2] ?? ''));
+    const formatoAba = cabFace ? 'face' : /duplicata/.test(cab) && /duplicata|t[ií]tulo/i.test(String(rows[0]?.[0] ?? '')) ? 'duplicatas' : formato;
     rows.forEach((r, i) => {
       const formato = formatoAba; // eslint-disable-line no-shadow
-      if (formato === 'duplicatas') { // Duplicata/Título | Vencimento | Valor da Duplicata | Taxa | Valor dos Juros | Valor Líquido (desconto = juros)
+      if (formato === 'face') { // Tipo do Crédito | Número | Valor de Face | Vencimento: o valor de face já é o LÍQUIDO (nota − desconto); o bruto vem do valor da nota (enriquece)
+        if (i === 0) return;
+        const nf = nfDe(r[1]);
+        const liquido = numeroBr(r[2]);
+        if (ehNf(nf) && liquido != null) saida.push({ nf, bruto: 0, liquido, desconto: null });
+      } else if (formato === 'duplicatas') { // Duplicata/Título | Vencimento | Valor da Duplicata | Taxa | Valor dos Juros | Valor Líquido (desconto = juros)
         const nf = nfDe(r[0]);
         if (ehNf(nf) && (r[2] != null || r[5] != null)) saida.push(linha(nf, numeroBr(r[2]), numeroBr(r[5]), numeroBr(r[4])));
       } else if (formato === 'planilha2') { // cabeçalho na linha 1; NF = 6 primeiros caracteres da 3ª coluna, bruto na 6ª, líquido na 7ª
@@ -75,7 +81,7 @@ export function lerTexto(texto, formato) {
 
 export function lerArquivo(buf, formato) {
   if (formato === 'txt' || formato === 'txt2') return lerTexto(buf.toString('latin1'), formato);
-  if (formato === 'planilha' || formato === 'planilha2' || formato === 'duplicatas') return lerPlanilha(buf, formato);
+  if (formato === 'planilha' || formato === 'planilha2' || formato === 'duplicatas' || formato === 'face') return lerPlanilha(buf, formato);
   throw Object.assign(new Error('Formato de arquivo desconhecido.'), { status: 400 });
 }
 
@@ -101,7 +107,7 @@ export async function enriquece(pool, linhas) {
     if (liquido == null || bruto == null) avisos.push('valor ilegível');
     if (!bruto && valorNota != null) { bruto = valorNota; desconto = null; avisos.push('bruto = valor da nota'); }
     if (valorNota == null) avisos.push('nota não localizada');
-    if (bruto != null && liquido != null && (desconto == null)) desconto = arred(bruto - liquido);
+    if (bruto > 0 && liquido != null && (desconto == null)) desconto = arred(bruto - liquido);
     return { nf: l.nf, bruto, liquido, desconto, valorNota: valorNota ?? null, existente: ja.has(l.nf), avisos, ok: bruto != null && liquido != null };
   });
 }

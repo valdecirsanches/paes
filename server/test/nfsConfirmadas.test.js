@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as XLSX from 'xlsx';
-import { lerPlanilha, lerTexto, nfDe, numeroBr } from '../src/services/nfsConfirmadas.js';
+import { enriquece, lerPlanilha, lerTexto, nfDe, numeroBr } from '../src/services/nfsConfirmadas.js';
 
 test('numeroBr: número puro, texto BR e sinal descartado', () => {
   assert.equal(numeroBr(12.5), 12.5);
@@ -47,4 +47,13 @@ test('planilha de duplicatas: NF em texto com zeros à esquerda e valores em tex
   const cab = ['Duplicata/Título', 'Vencimento da Duplicata', 'Valor da Duplicata', 'Taxa de Juros (% a.m.)', 'Valor dos Juros', 'Valor Líquido'];
   const buf = planilha([cab, ['000070156', '04-01-2027', '1.477,80', '1.1203', '17,11', '1.460,69']]);
   assert.deepEqual(lerPlanilha(buf, 'planilha'), [{ nf: '70156', bruto: 1477.8, liquido: 1460.69, desconto: 17.11 }]);
+});
+
+test('planilha de crédito (Tipo do Crédito | Número | Valor de Face): face = líquido, bruto vem da nota', async () => {
+  const buf = planilha([['Tipo do Crédito', 'Número', 'Valor de Face (em Reais)', 'Vencimento Crédito'], ['Duplicata', '000071145', '182,16', '02-02-2027'], ['Duplicata', 71316, 971.52, '02-02-2027'], ['risco-sacado@itau-unibanco.com.br-54.232.45.144-2026-11-13 15:21']]);
+  const linhas = lerPlanilha(buf, 'planilha');
+  assert.deepEqual(linhas, [{ nf: '71145', bruto: 0, liquido: 182.16, desconto: null }, { nf: '71316', bruto: 0, liquido: 971.52, desconto: null }]);
+  const pool = { query: async (sql) => (/tb_notas_fiscais/.test(sql) ? [[{ nf: '71145', v: 207 }, { nf: '71316', v: 1104 }]] : [[]]) };
+  const r = await enriquece(pool, linhas);
+  assert.deepEqual(r.map((x) => [x.bruto, x.liquido, x.desconto]), [[207, 182.16, 24.84], [1104, 971.52, 132.48]]);
 });
