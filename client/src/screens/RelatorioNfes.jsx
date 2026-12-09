@@ -24,6 +24,7 @@ export default function RelatorioNfes({ onFechar }) {
   const [d1, setD1] = useState(() => `${hoje().slice(0, 8)}01`);
   const [d2, setD2] = useState(hoje());
   const [linhas, setLinhas] = useState(null);
+  const [sit, setSit] = useState('todas'); // todas | sim (confirmadas) | nao (não confirmadas)
   const [ord, setOrd] = useState(null); // [coluna, 1|-1]
   const [ocupado, setOcupado] = useState(false);
   const [aviso, setAviso] = useState(null);
@@ -33,9 +34,9 @@ export default function RelatorioNfes({ onFechar }) {
 
   const atualizar = useCallback(async () => {
     setOcupado(true);
-    try { const r = await api.get(`/nfs/relatorio?cliente=${cli.id}&de=${d1}&ate=${d2}`); setLinhas(r.linhas); }
+    try { const r = await api.get(`/nfs/relatorio?cliente=${cli.id}&de=${d1}&ate=${d2}&situacao=${sit}`); setLinhas(r.linhas); }
     catch (e) { setLinhas([]); setAviso({ tipo: 'erro', m: e.message }); } finally { setOcupado(false); }
-  }, [cli, d1, d2]);
+  }, [cli, d1, d2, sit]);
   useEffect(() => { atualizar(); }, [atualizar]);
 
   const cols = useMemo(() => COLS.filter(([k]) => k !== 'cliente_nome' || cli.id === 'todos'), [cli]);
@@ -72,13 +73,13 @@ export default function RelatorioNfes({ onFechar }) {
     if (!linhas?.length) { setAviso({ tipo: 'erro', m: 'Não há NFs para imprimir.' }); return; }
     const cab = cols.map(([, r]) => `<th>${r}</th>`).join('');
     const corpo = ordenadas.map((r) => `<tr>${cols.map((c) => `<td class="${['m', 'p'].includes(c[2]) ? 'n' : ''}">${esc(cel(r, c))}</td>`).join('')}</tr>`).join('');
-    imprimirHtml(`<h1>Relatório de NFEs — ${esc(cli.razao_social)}</h1><p>Período: ${brData(d1)} a ${brData(d2)}</p><table><thead><tr>${cab}</tr></thead><tbody>${corpo}</tbody><tfoot><tr>${cols.map(([k], i) => `<td class="n">${i === 0 ? `Total (${tot.n} NFs)` : k === 'nf_valor_total' ? moeda(tot.orig) : k === 'valor_liquido' ? moeda(tot.liq) : k === 'vr_a_receber' ? moeda(tot.rec) : ''}</td>`).join('')}</tr></tfoot></table>`,
+    imprimirHtml(`<h1>Relatório de NFEs — ${esc(cli.razao_social)}</h1><p>Período: ${brData(d1)} a ${brData(d2)}${sit === 'sim' ? ' — somente confirmadas' : sit === 'nao' ? ' — somente NÃO confirmadas' : ''}</p><table><thead><tr>${cab}</tr></thead><tbody>${corpo}</tbody><tfoot><tr>${cols.map(([k], i) => `<td class="n">${i === 0 ? `Total (${tot.n} NFs)` : k === 'nf_valor_total' ? moeda(tot.orig) : k === 'valor_liquido' ? moeda(tot.liq) : k === 'vr_a_receber' ? moeda(tot.rec) : ''}</td>`).join('')}</tr></tfoot></table>`,
       'body{font:11px Arial}h1{font-size:16px;margin:0}p{margin:2px 0 8px}table{border-collapse:collapse;width:100%}th,td{border-bottom:1px solid #999;padding:2px 4px;text-align:left}td.n{text-align:right}tfoot td{font-weight:700;border-top:2px solid #000}');
   };
   const excel = async () => {
     setOcupado(true);
     try {
-      const res = await fetch(`/api/nfs/relatorio/xlsx?cliente=${cli.id}&de=${d1}&ate=${d2}`);
+      const res = await fetch(`/api/nfs/relatorio/xlsx?cliente=${cli.id}&de=${d1}&ate=${d2}&situacao=${sit}`);
       if (!res.ok) throw new Error((await res.json().catch(() => ({}))).message || 'Falha ao gerar a planilha.');
       const url = URL.createObjectURL(await res.blob());
       const a = document.createElement('a'); a.href = url; a.download = `${cli.razao_social}_${hoje()}.xlsx`; a.click(); URL.revokeObjectURL(url);
@@ -115,6 +116,9 @@ export default function RelatorioNfes({ onFechar }) {
             <button type="button" className="rn-bt prim" disabled={ocupado} onClick={atualizar}>↻ Atualizar</button>
             <button type="button" className="rn-bt" disabled={ocupado} onClick={imprimir}>🖨 Imprimir</button>
             <button type="button" className="rn-bt" disabled={ocupado} onClick={excel}>📗 Gerar planilha Excel</button>
+            <span className="rn-seg" role="group" aria-label="Situação">
+              {[['todas', 'Todas'], ['sim', '✔ Confirmadas'], ['nao', '✖ Não confirmadas']].map(([v, r]) => <button key={v} type="button" className={sit === v ? 'on' : ''} aria-pressed={sit === v} onClick={() => setSit(v)}>{r}</button>)}
+            </span>
             <span className="rn-chips">
               <span><b>{tot.n}</b> NFs</span><span className="ok"><b>{tot.conf}</b> confirmadas</span>
               <span>Original <b>{moeda(tot.orig)}</b></span><span>Líquido <b>{moeda(tot.liq)}</b></span><span className="rec">A receber <b>{moeda(tot.rec)}</b></span>
@@ -125,7 +129,7 @@ export default function RelatorioNfes({ onFechar }) {
               <thead><tr><th className="rn-ic" title="Confirmada?">✔/✖</th>{cols.map(([k, r, t]) => <th key={k} className={['m', 'p'].includes(t) ? 'n' : ''} onClick={() => alternar(k)}>{r}{ord?.[0] === k ? (ord[1] === 1 ? ' ⏶' : ' ⏷') : ''}</th>)}</tr></thead>
               <tbody>
                 {ordenadas.map((r) => <tr key={r.id} className={Number(r.valor_liquido) > 0 ? 'conf' : ''}><td className="rn-ic"><button type="button" className={`rn-conf ${r.confirmada === 'SIM' ? 'sim' : 'nao'}`} title={r.confirmada === 'SIM' ? 'Confirmada — clique para desfazer' : 'Não confirmada — clique para informar que foi confirmada'} aria-label="Alternar confirmação" onClick={() => alternaConfirmada(r)}>{r.confirmada === 'SIM' ? '✔' : '✖'}</button></td>{cols.map((c) => <td key={c[0]} className={['m', 'p'].includes(c[2]) ? 'n' : ''}>{cel(r, c)}</td>)}</tr>)}
-                {linhas && !linhas.length && <tr className="rn-vazio"><td colSpan={cols.length + 1}>Não há NFs neste período.</td></tr>}
+                {linhas && !linhas.length && <tr className="rn-vazio"><td colSpan={cols.length + 1}>{sit === 'todas' ? 'Não há NFs neste período.' : `Não há NFs ${sit === 'sim' ? 'confirmadas' : 'não confirmadas'} neste período.`}</td></tr>}
                               </tbody>
             </table>
           </div>

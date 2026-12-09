@@ -1,4 +1,5 @@
 [
+  {"fase": 482, "itens": ["Relatório de NFEs: filtro Todas / Confirmadas / Não confirmadas (vale também para os totais, a impressão e a planilha Excel)."]},
   {"fase": 481, "itens": ["NF-e CST 20 (pão francês): a redução de base enviada passa a ser a de cálculo (61,11%), igual à usada na base e no valor do ICMS. Antes, o campo \"Red. ICMS NF-e\" = 100 derrubava a base para R$ 0,10 e o ICMS para R$ 0,02 (o correto é carga de 7%)."]},
   {"fase": 480, "itens": ["Leitura de NFs confirmadas: nova planilha de crédito do banco (Tipo do Crédito | Número | Valor de Face | Vencimento) — reconhecida sozinha; o valor de face é o líquido e o bruto vem do valor da nota."]},
   {"fase": 479, "itens": ["Leitura de NFs confirmadas: Nº da NF com zeros à esquerda (000070156) é lido como 70156."]},

@@ -1027,6 +1027,10 @@ As abas **Programação diária / Programação fixa / Reclamações** saíram d
 4. Chaves, layouts, certificado A3 e XMLs ficam no volume `dados` (sobrevivem às atualizações). Para a pasta de XML/PDF usar um caminho do host, troque o volume por um *bind mount*.
 5. O **agente de impressão** continua rodando no Windows (fora do Docker); aponte `AGENTE_URL`/`AGENTE_TOKEN` no `.env`. Pasta de rede dos XMLs (`NFE_ARQUIVOS_DIR`) precisa estar montada no container para a API enxergá-la.
 
+## Fase 482 — Relatório de NFEs: filtro por situação
+
+Botões segmentados **Todas | ✔ Confirmadas | ✖ Não confirmadas** na barra do relatório. O filtro vai ao servidor (`/api/nfs/relatorio?...&situacao=sim|nao`), então os totais, a impressão (que indica o filtro) e o Excel acompanham.
+
 ## Fase 481 — NF-e CST 20: redução de base coerente (pão francês, carga efetiva 7%)
 
 Problema: no tributo do pão francês (CST 20, 18%, "Red. base (cálc.)" 61,11%, cBenef SP020030) o campo "Red. ICMS NF-e" estava em 100. A montagem do JSON usava ESSE campo como `percentualReducaoBcIcms` (99,99%) e recalculava a base: DANFE com base R$ 0,10 e ICMS R$ 0,02 em vez de base 406,17 e ICMS 73,11 (7,0% de 1.044,42). Agora `reducaoIcmsNfe()` (geraFatura.js) devolve a redução de cálculo quando preenchida e só então "Red. ICMS NF-e"; vale para NF-e (consulta dos itens), NFC-e e a auditoria de tributos. Rótulos/dicas dos dois campos explicam a regra. **Notas já autorizadas com a base errada não mudam** — ver com o contador (NF-e de substituição/ajuste fiscal conforme o caso).

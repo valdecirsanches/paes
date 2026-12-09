@@ -39,7 +39,9 @@ async function relatorio(req) {
       where (? or n.id_cliente = ?) and n.status_e = 'AUTORIZADA' and n.nfe_referencia is null
         and n.data_emissao between ? and ?
       order by n.data_emissao, n.nfe_numero`, [todos ? 1 : 0, cli.id, de, ate]);
-  return { cliente: cli, linhas: rows };
+  // filtro opcional: situacao=sim (só confirmadas) | nao (só não confirmadas)
+  const sit = String(req.query.situacao ?? '');
+  return { cliente: cli, linhas: sit === 'sim' ? rows.filter((r) => r.confirmada === 'SIM') : sit === 'nao' ? rows.filter((r) => r.confirmada !== 'SIM') : rows };
 }
 router.get('/relatorio', async (req, res) => { res.json(await relatorio(req)); });
 
