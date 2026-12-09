@@ -34,3 +34,11 @@ test('txt: colunas fixas, só linhas iniciadas por dígito', () => {
   const linha = l('1234567', 36) + l('1.000,00', 14) + l('120,00', 10) + l('880,00', 13);
   assert.deepEqual(lerTexto(`CABEC\n${linha}\n`, 'txt'), [{ nf: '1234567', bruto: 1000, liquido: 880, desconto: 120 }]);
 });
+
+test('planilha de duplicatas do banco: NF | venc | valor | taxa | juros | líquido (também reconhecida no formato "planilha")', () => {
+  const cab = ['Duplicata/Título', 'Vencimento da Duplicata', 'Valor da Duplicata', 'Taxa de Juros (% a.m.)', 'Valor dos Juros', 'Valor Líquido'];
+  const buf = planilha([cab, [70156, new Date(2027, 0, 4), 1477.8, '1.1203', 17.11, 1460.69], [71856, new Date(2027, 2, 2), 135.71, '1.1808', 4.7, 131.01], ['Osasco - SP, 04 de dezembro de 2026.'], ['BANCO: BRADESCO']]);
+  const esperado = [{ nf: '70156', bruto: 1477.8, liquido: 1460.69, desconto: 17.11 }, { nf: '71856', bruto: 135.71, liquido: 131.01, desconto: 4.7 }];
+  assert.deepEqual(lerPlanilha(buf, 'duplicatas'), esperado);
+  assert.deepEqual(lerPlanilha(buf, 'planilha'), esperado);
+});

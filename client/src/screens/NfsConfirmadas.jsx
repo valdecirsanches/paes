@@ -4,6 +4,7 @@ import { Toast } from '../components/toast.jsx';
 
 const FORMATOS = [
   ['planilha', 'Planilha Excel — colunas: NF | valor bruto | valor líquido (todas as abas)'],
+  ['duplicatas', 'Planilha do banco (duplicatas) — NF | vencimento | valor da duplicata | taxa | juros | líquido'],
   ['planilha2', 'Planilha Excel 2 — cabeçalho na linha 1; NF na 3ª coluna, bruto na 6ª, líquido na 7ª'],
   ['txt', 'Texto (relatório do cliente) — layout 1'],
   ['txt2', 'Texto (relatório do cliente) — layout 2'],

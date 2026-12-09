@@ -36,8 +36,15 @@ export function lerPlanilha(buf, formato) {
   const saida = [];
   for (const nome of wb.SheetNames) {
     const rows = XLSX.utils.sheet_to_json(wb.Sheets[nome], { header: 1, raw: true, defval: null });
+    // planilha do banco (Duplicata/Título … Valor da Duplicata … Valor Líquido): reconhecida pelo cabeçalho, qualquer que seja o formato escolhido
+    const cab = String(rows[0]?.[2] ?? '').toLowerCase();
+    const formatoAba = /duplicata/.test(cab) && /duplicata|t[ií]tulo/i.test(String(rows[0]?.[0] ?? '')) ? 'duplicatas' : formato;
     rows.forEach((r, i) => {
-      if (formato === 'planilha2') { // cabeçalho na linha 1; NF = 6 primeiros caracteres da 3ª coluna, bruto na 6ª, líquido na 7ª
+      const formato = formatoAba; // eslint-disable-line no-shadow
+      if (formato === 'duplicatas') { // Duplicata/Título | Vencimento | Valor da Duplicata | Taxa | Valor dos Juros | Valor Líquido (desconto = juros)
+        const nf = nfDe(r[0]);
+        if (ehNf(nf) && (r[2] != null || r[5] != null)) saida.push(linha(nf, numeroBr(r[2]), numeroBr(r[5]), numeroBr(r[4])));
+      } else if (formato === 'planilha2') { // cabeçalho na linha 1; NF = 6 primeiros caracteres da 3ª coluna, bruto na 6ª, líquido na 7ª
         if (i === 0) return;
         const nf = String(r[2] ?? '').trim().slice(0, 6);
         if (ehNf(nf)) saida.push(linha(nf, numeroBr(r[5]), numeroBr(r[6])));
@@ -67,7 +74,7 @@ export function lerTexto(texto, formato) {
 
 export function lerArquivo(buf, formato) {
   if (formato === 'txt' || formato === 'txt2') return lerTexto(buf.toString('latin1'), formato);
-  if (formato === 'planilha' || formato === 'planilha2') return lerPlanilha(buf, formato);
+  if (formato === 'planilha' || formato === 'planilha2' || formato === 'duplicatas') return lerPlanilha(buf, formato);
   throw Object.assign(new Error('Formato de arquivo desconhecido.'), { status: 400 });
 }
 

@@ -1,4 +1,5 @@
 [
+  {"fase": 478, "itens": ["Leitura de NFs confirmadas: nova planilha do banco (Duplicata/Título | vencimento | valor da duplicata | taxa | juros | líquido) — reconhecida sozinha pelo cabeçalho; bruto = valor da duplicata, desconto = juros. Antes a data de vencimento era lida como valor."]},
   {"fase": 477, "itens": ["Restaurar banco: aceita backup em partes (.part-001, .part-002… selecionadas de uma vez) e envia qualquer arquivo em pedaços de 50 MB (o Cloudflare barrava arquivos grandes e a barra ficava em 0%)."]},
   {"fase": 476, "itens": ["Backup: corrigido o erro 413 no envio ao upload (o Cloudflare recusa mais de 100 MB por envio) — as partes agora têm no máximo 90 MB (padrão 50 MB)."]},
   {"fase": 475, "itens": ["Ferramentas ▸ Backup e restauração (só administrador): rotina de backup agendada (dias, horários, manter N) com envio ao upload.sky9.com.br, que só roda no servidor 192.168.10.50; e restauração de banco a partir de .sql/.sql.gz com análise prévia e confirmação."]},
