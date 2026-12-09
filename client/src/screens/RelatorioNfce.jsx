@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import CampoData from '../components/CampoData.jsx';
 import { api, imagemApi } from '../api.js';
 import { mensagem } from '../components/toast.jsx';
 import { Modal } from '../components/ui.jsx';
@@ -38,8 +39,8 @@ export default function RelatorioNfce() {
     <div style={{ padding: 12, display: 'grid', gap: 10, height: '100%', boxSizing: 'border-box', gridTemplateRows: 'auto auto 1fr', minHeight: 0 }}>
       <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'end' }}>
         <b style={{ fontSize: 16, alignSelf: 'center' }}>🧾 Relatório de NFC-e</b>
-        <label style={L}>De<input type="date" value={de} onChange={(e) => setDe(e.target.value)} /></label>
-        <label style={L}>Até<input type="date" value={ate} onChange={(e) => setAte(e.target.value)} /></label>
+        <label style={L}>De<CampoData value={de} onChange={setDe} /></label>
+        <label style={L}>Até<CampoData value={ate} onChange={setAte} /></label>
         <label style={L}>Ambiente<select value={ambiente} onChange={(e) => setAmbiente(e.target.value)}><option value="producao">Produção</option><option value="homologacao">Homologação</option><option value="todos">Todos</option></select></label>
         <label style={L}>Situação<select value={status} onChange={(e) => setStatus(e.target.value)}><option value="padrao">Autorizadas e canceladas</option><option value="autorizadas">Só autorizadas</option><option value="todas">Todas (com rejeições)</option></select></label>
         <button type="button" className="dr2-b prim" disabled={carregando} onClick={gera}>{carregando ? 'Buscando…' : '🔍 Gerar'}</button>

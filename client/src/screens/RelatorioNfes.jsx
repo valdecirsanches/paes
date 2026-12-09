@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { api } from '../api.js';
 import Calendario from '../components/Calendario.jsx';
+import CampoData from '../components/CampoData.jsx';
 import { Busca, useBusca } from '../components/cad.jsx';
 import { Toast, confirmar, entrada } from '../components/toast.jsx';
 import { imprimirHtml } from '../lib/print.js';
@@ -100,7 +101,7 @@ export default function RelatorioNfes({ onFechar }) {
         <aside className="rn-lado">
           <div className="rn-card rn-datas">
             <div className="rn-t">Período <button type="button" className="rn-cal-bt" onClick={() => setCalAberto((v) => !v)} aria-expanded={calAberto}>{calAberto ? '▴ recolher calendários' : '📅 calendários'}</button></div>
-            <div className="rn-datas-in"><label>De<input type="date" value={d1} onChange={(e) => e.target.value && setD1(e.target.value)} /></label><label>Até<input type="date" value={d2} onChange={(e) => e.target.value && setD2(e.target.value)} /></label></div>
+            <div className="rn-datas-in"><label>De<CampoData value={d1} onChange={setD1} /></label><label>Até<CampoData value={d2} onChange={setD2} /></label></div>
             <label className="rn-nfe">Nº da NF-e<input type="search" inputMode="numeric" value={nfeTxt} onChange={(e) => setNfeTxt(e.target.value)} placeholder="ex.: 70731 · 70731-70750 · 70731, 70735" title="Um número, uma faixa (70731-70750) ou vários separados por vírgula. Vale junto com o período." />{nfeTxt && <button type="button" className="rn-nfe-x" aria-label="Limpar o número da NF" onClick={() => setNfeTxt('')}>✕</button>}</label>
           </div>
           {calAberto && <div className="rn-card"><div className="rn-t">De</div><Calendario data={d1} onChange={setD1} /></div>}

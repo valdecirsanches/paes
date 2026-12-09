@@ -1027,6 +1027,10 @@ As abas **Programação diária / Programação fixa / Reclamações** saíram d
 4. Chaves, layouts, certificado A3 e XMLs ficam no volume `dados` (sobrevivem às atualizações). Para a pasta de XML/PDF usar um caminho do host, troque o volume por um *bind mount*.
 5. O **agente de impressão** continua rodando no Windows (fora do Docker); aponte `AGENTE_URL`/`AGENTE_TOKEN` no `.env`. Pasta de rede dos XMLs (`NFE_ARQUIVOS_DIR`) precisa estar montada no container para a API enxergá-la.
 
+## Fase 484 — Campo de data que não trava ao digitar (relatórios de NFEs/NFC-e)
+
+Ao digitar o ano num `<input type="date">`, o navegador devolve datas "válidas" a cada dígito (0002-…, 0020-…); o relatório consultava todas e renderizava milhares de linhas ("Página sem resposta"). Novo `components/CampoData.jsx`: guarda o rascunho e só avisa o pai com data completa e ano 1990–2100; ao sair do campo volta à última data boa. Usado em RelatorioNfes e RelatorioNfce (os demais campos de data do sistema ainda usam o input direto). Teste: `client/src/lib/campoData.test.js`.
+
 ## Fase 483 — Relatório de NFEs: filtro por Nº da NF-e
 
 Campo "Nº da NF-e" no quadro Período: aceita `70731`, faixa `70731-70750` ou lista `70731, 70735`. Combina com o período, o cliente e a situação (`&nfe=` em `/api/nfs/relatorio` e no xlsx; `filtroNfe()` em services/nfsConfirmadas.js).
