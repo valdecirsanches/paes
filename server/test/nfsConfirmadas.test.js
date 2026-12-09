@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as XLSX from 'xlsx';
-import { enriquece, lerPlanilha, lerTexto, nfDe, numeroBr } from '../src/services/nfsConfirmadas.js';
+import { enriquece, filtroNfe, lerPlanilha, lerTexto, nfDe, numeroBr } from '../src/services/nfsConfirmadas.js';
 
 test('numeroBr: número puro, texto BR e sinal descartado', () => {
   assert.equal(numeroBr(12.5), 12.5);
@@ -56,4 +56,13 @@ test('planilha de crédito (Tipo do Crédito | Número | Valor de Face): face = 
   const pool = { query: async (sql) => (/tb_notas_fiscais/.test(sql) ? [[{ nf: '71145', v: 207 }, { nf: '71316', v: 1104 }]] : [[]]) };
   const r = await enriquece(pool, linhas);
   assert.deepEqual(r.map((x) => [x.bruto, x.liquido, x.desconto]), [[207, 182.16, 24.84], [1104, 971.52, 132.48]]);
+});
+
+test('filtro por Nº da NF-e: número, faixa, lista; vazio = sem filtro; lixo não casa nada', () => {
+  assert.equal(filtroNfe(''), null); assert.equal(filtroNfe('   '), null);
+  const f = filtroNfe('70731, 70735 70740-70742');
+  assert.deepEqual([70731, 70732, 70735, 70739, 70740, 70741, 70742, 70743].filter(f), [70731, 70735, 70740, 70741, 70742]);
+  assert.equal(filtroNfe('70750-70745')(70747), true); // faixa invertida
+  assert.equal(filtroNfe('abc')(70731), false);
+  assert.equal(filtroNfe('000070731')('70731'), true);
 });

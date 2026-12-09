@@ -125,3 +125,14 @@ export async function grava(pool, linhas) {
   } catch (e) { await c.rollback(); throw e; } finally { c.release(); }
   return linhas.length;
 }
+
+/** Filtro por Nº da NF-e: "70731", "70731-70750" (faixa) ou lista "70731, 70735 70740-70742". Vazio = sem filtro; texto sem número válido = nada casa. */
+export function filtroNfe(txt) {
+  const t = String(txt ?? '').trim(); if (!t) return null;
+  const itens = [];
+  for (const parte of t.split(/[,;\s]+/).filter(Boolean)) {
+    const m = /^(\d+)(?:\s*[-–aA]\s*(\d+))?$/.exec(parte);
+    if (m) { const a = Number(m[1]); const b = m[2] != null ? Number(m[2]) : a; itens.push([Math.min(a, b), Math.max(a, b)]); }
+  }
+  return (n) => { const x = Number(n); return itens.some(([a, b]) => x >= a && x <= b); };
+}

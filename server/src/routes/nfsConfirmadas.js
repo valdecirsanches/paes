@@ -3,7 +3,7 @@ import * as XLSX from 'xlsx';
 import { pool } from '../db.js';
 import { invalid } from '../errors.js';
 import { isIsoDate } from '../rules.js';
-import { PERC_DESCONTO_PADRAO, enriquece, grava, lerArquivo } from '../services/nfsConfirmadas.js';
+import { PERC_DESCONTO_PADRAO, enriquece, filtroNfe, grava, lerArquivo } from '../services/nfsConfirmadas.js';
 
 const router = Router();
 const arred = (n) => Math.round(n * 100) / 100;
@@ -40,8 +40,9 @@ async function relatorio(req) {
         and n.data_emissao between ? and ?
       order by n.data_emissao, n.nfe_numero`, [todos ? 1 : 0, cli.id, de, ate]);
   // filtro opcional: situacao=sim (só confirmadas) | nao (só não confirmadas)
-  const sit = String(req.query.situacao ?? '');
-  return { cliente: cli, linhas: sit === 'sim' ? rows.filter((r) => r.confirmada === 'SIM') : sit === 'nao' ? rows.filter((r) => r.confirmada !== 'SIM') : rows };
+  const sit = String(req.query.situacao ?? ''); const casaNfe = filtroNfe(req.query.nfe);
+  const linhas = rows.filter((r) => (sit === 'sim' ? r.confirmada === 'SIM' : sit === 'nao' ? r.confirmada !== 'SIM' : true) && (!casaNfe || casaNfe(r.nfe_numero)));
+  return { cliente: cli, linhas };
 }
 router.get('/relatorio', async (req, res) => { res.json(await relatorio(req)); });
 

@@ -1027,6 +1027,10 @@ As abas **Programação diária / Programação fixa / Reclamações** saíram d
 4. Chaves, layouts, certificado A3 e XMLs ficam no volume `dados` (sobrevivem às atualizações). Para a pasta de XML/PDF usar um caminho do host, troque o volume por um *bind mount*.
 5. O **agente de impressão** continua rodando no Windows (fora do Docker); aponte `AGENTE_URL`/`AGENTE_TOKEN` no `.env`. Pasta de rede dos XMLs (`NFE_ARQUIVOS_DIR`) precisa estar montada no container para a API enxergá-la.
 
+## Fase 483 — Relatório de NFEs: filtro por Nº da NF-e
+
+Campo "Nº da NF-e" no quadro Período: aceita `70731`, faixa `70731-70750` ou lista `70731, 70735`. Combina com o período, o cliente e a situação (`&nfe=` em `/api/nfs/relatorio` e no xlsx; `filtroNfe()` em services/nfsConfirmadas.js).
+
 ## Fase 482 — Relatório de NFEs: filtro por situação
 
 Botões segmentados **Todas | ✔ Confirmadas | ✖ Não confirmadas** na barra do relatório. O filtro vai ao servidor (`/api/nfs/relatorio?...&situacao=sim|nao`), então os totais, a impressão (que indica o filtro) e o Excel acompanham.
