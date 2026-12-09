@@ -1027,6 +1027,10 @@ As abas **Programação diária / Programação fixa / Reclamações** saíram d
 4. Chaves, layouts, certificado A3 e XMLs ficam no volume `dados` (sobrevivem às atualizações). Para a pasta de XML/PDF usar um caminho do host, troque o volume por um *bind mount*.
 5. O **agente de impressão** continua rodando no Windows (fora do Docker); aponte `AGENTE_URL`/`AGENTE_TOKEN` no `.env`. Pasta de rede dos XMLs (`NFE_ARQUIVOS_DIR`) precisa estar montada no container para a API enxergá-la.
 
+## Fase 486 — Relatório de NFEs: paginação
+
+Desenhar milhares de linhas travava o navegador. A grade mostra uma página por vez (padrão 100; 50/100/200/500), com « ‹ › » e "Mostrando a–b de N"; volta à página 1 ao mudar filtro, ordem ou tamanho. Os dados continuam vindo inteiros do servidor (totais, impressão e Excel usam todas as notas); só a renderização foi limitada.
+
 ## Fase 485 — Relatório de NFEs: Nº da NF-e ignora o período
 
 Com "Nº da NF-e" preenchido o servidor não filtra por data (`/api/nfs/relatorio?...&nfe=`), a tela avisa ("o período está sendo ignorado") e desabilita De/Até; a impressão indica "todas as datas". Limpando o número, o período volta a valer.

@@ -28,6 +28,7 @@ export default function RelatorioNfes({ onFechar }) {
   const [nfeTxt, setNfeTxt] = useState(''); // Nº da NF: 70731 | 70731-70750 | 70731, 70735
   const [nfe, setNfe] = useState('');
   useEffect(() => { const t = setTimeout(() => setNfe(nfeTxt.trim()), 400); return () => clearTimeout(t); }, [nfeTxt]);
+  const [pag, setPag] = useState(0); const [tam, setTam] = useState(100); // paginação da grade (só o que aparece; totais, impressão e Excel usam tudo)
   const [sit, setSit] = useState('todas'); // todas | sim (confirmadas) | nao (não confirmadas)
   const [ord, setOrd] = useState(null); // [coluna, 1|-1]
   const [ocupado, setOcupado] = useState(false);
@@ -48,6 +49,10 @@ export default function RelatorioNfes({ onFechar }) {
     if (!linhas || !ord) return linhas ?? [];
     return [...linhas].sort((a, b) => cmp(a[ord[0]], b[ord[0]]) * ord[1]);
   }, [linhas, ord]);
+  useEffect(() => { setPag(0); }, [linhas, ord, tam]);
+  const paginas = Math.max(1, Math.ceil(ordenadas.length / tam));
+  const pagAtual = Math.min(pag, paginas - 1);
+  const visiveisGrade = useMemo(() => ordenadas.slice(pagAtual * tam, pagAtual * tam + tam), [ordenadas, pagAtual, tam]);
   const tot = useMemo(() => (linhas ?? []).reduce((t, r) => ({
     n: t.n + 1, orig: t.orig + Number(r.nf_valor_total || 0), liq: t.liq + Number(r.valor_liquido || 0), rec: t.rec + Number(r.vr_a_receber || 0), conf: t.conf + (r.confirmada === 'SIM' ? 1 : 0),
   }), { n: 0, orig: 0, liq: 0, rec: 0, conf: 0 }), [linhas]);
@@ -134,11 +139,22 @@ export default function RelatorioNfes({ onFechar }) {
             <table>
               <thead><tr><th className="rn-ic" title="Confirmada?">✔/✖</th>{cols.map(([k, r, t]) => <th key={k} className={['m', 'p'].includes(t) ? 'n' : ''} onClick={() => alternar(k)}>{r}{ord?.[0] === k ? (ord[1] === 1 ? ' ⏶' : ' ⏷') : ''}</th>)}</tr></thead>
               <tbody>
-                {ordenadas.map((r) => <tr key={r.id} className={Number(r.valor_liquido) > 0 ? 'conf' : ''}><td className="rn-ic"><button type="button" className={`rn-conf ${r.confirmada === 'SIM' ? 'sim' : 'nao'}`} title={r.confirmada === 'SIM' ? 'Confirmada — clique para desfazer' : 'Não confirmada — clique para informar que foi confirmada'} aria-label="Alternar confirmação" onClick={() => alternaConfirmada(r)}>{r.confirmada === 'SIM' ? '✔' : '✖'}</button></td>{cols.map((c) => <td key={c[0]} className={['m', 'p'].includes(c[2]) ? 'n' : ''}>{cel(r, c)}</td>)}</tr>)}
+                {visiveisGrade.map((r) => <tr key={r.id} className={Number(r.valor_liquido) > 0 ? 'conf' : ''}><td className="rn-ic"><button type="button" className={`rn-conf ${r.confirmada === 'SIM' ? 'sim' : 'nao'}`} title={r.confirmada === 'SIM' ? 'Confirmada — clique para desfazer' : 'Não confirmada — clique para informar que foi confirmada'} aria-label="Alternar confirmação" onClick={() => alternaConfirmada(r)}>{r.confirmada === 'SIM' ? '✔' : '✖'}</button></td>{cols.map((c) => <td key={c[0]} className={['m', 'p'].includes(c[2]) ? 'n' : ''}>{cel(r, c)}</td>)}</tr>)}
                 {linhas && !linhas.length && <tr className="rn-vazio"><td colSpan={cols.length + 1}>{nfe ? 'Nenhuma NF-e autorizada com esse número.' : sit === 'todas' ? 'Não há NFs neste período.' : `Não há NFs ${sit === 'sim' ? 'confirmadas' : 'não confirmadas'} neste período.`}</td></tr>}
                               </tbody>
             </table>
           </div>
+          {ordenadas.length > 0 && <nav className="rn-pag" aria-label="Paginação">
+            <span>Mostrando <b>{pagAtual * tam + 1}</b>–<b>{Math.min(ordenadas.length, pagAtual * tam + tam)}</b> de <b>{ordenadas.length}</b></span>
+            <span className="rn-pag-bt">
+              <button type="button" disabled={pagAtual === 0} onClick={() => setPag(0)} aria-label="Primeira página">«</button>
+              <button type="button" disabled={pagAtual === 0} onClick={() => setPag(pagAtual - 1)} aria-label="Página anterior">‹</button>
+              <span>Página <b>{pagAtual + 1}</b> de <b>{paginas}</b></span>
+              <button type="button" disabled={pagAtual >= paginas - 1} onClick={() => setPag(pagAtual + 1)} aria-label="Próxima página">›</button>
+              <button type="button" disabled={pagAtual >= paginas - 1} onClick={() => setPag(paginas - 1)} aria-label="Última página">»</button>
+            </span>
+            <label>Linhas por página <select value={tam} onChange={(e) => setTam(Number(e.target.value))}>{[50, 100, 200, 500].map((n) => <option key={n} value={n}>{n}</option>)}</select></label>
+          </nav>}
         </main>
       </div>
     </div>

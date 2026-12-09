@@ -2601,3 +2601,10 @@ button.lk-versao{background:none!important;border:0!important;box-shadow:none!im
 
 .rn-nfe-av{margin:8px 0 0;padding:8px 10px;border-radius:8px;background:#fff4dc;border:1px solid #e6c675;color:#6a4a00;font-size:12px;line-height:1.35}
 .rn-datas-in input:disabled{opacity:.45;cursor:not-allowed}
+
+/* Fase 486 — paginação do Relatório de NFEs */
+.rn-pag{display:flex;gap:16px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:6px 4px 0;font-size:12.5px;color:#6f5d42}
+.rn-pag-bt{display:inline-flex;gap:6px;align-items:center}
+.rn-pag button{border:1px solid #d8cdbb;background:#fffdf8;border-radius:8px;min-width:32px;height:30px;cursor:pointer;color:#3b2d18;font:inherit}
+.rn-pag button:hover:not(:disabled){background:#f6ecdb;border-color:var(--cor-btn)}.rn-pag button:disabled{opacity:.4;cursor:default}
+.rn-pag select{border:1px solid #d8cdbb;border-radius:8px;padding:4px 6px;background:#fffdf8;font:inherit}
