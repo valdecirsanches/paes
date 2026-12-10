@@ -1,4 +1,5 @@
 [
+  {"fase": 490, "itens": ["Relatório de NFEs: pesquisando pelo Nº da NF-e agora aparece também a nota DEVOLVIDA (marcada \"DEVOLVIDA\", a receber 0,00); sem número, o relatório continua só com as autorizadas."]},
   {"fase": 489, "itens": ["Cadastro de produtos: produto novo já vem com \"Linha de produção\" marcada (para mercadoria, desmarque na mão)."]},
   {"fase": 488, "itens": ["Programação fixa: a regra do produto especial (1 dia antes; dom/seg 2º turno, ter–sáb 3º) agora vale em qualquer edição do item e ao redigitar o mesmo código do produto — antes só ao trocar produto/hora, e nada acontecia ao alterar um item já gravado."]},
   {"fase": 487, "itens": ["Programação fixa — produto especial (de produção): ao digitar o produto ou a hora, produção 1 dia antes e turno pelo dia da entrega: domingo e segunda → 2º turno; terça a sábado → 3º turno. Vale também ao ajustar nos outros dias e ao copiar para o dia seguinte."]},

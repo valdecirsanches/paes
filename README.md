@@ -1027,6 +1027,10 @@ As abas **Programação diária / Programação fixa / Reclamações** saíram d
 4. Chaves, layouts, certificado A3 e XMLs ficam no volume `dados` (sobrevivem às atualizações). Para a pasta de XML/PDF usar um caminho do host, troque o volume por um *bind mount*.
 5. O **agente de impressão** continua rodando no Windows (fora do Docker); aponte `AGENTE_URL`/`AGENTE_TOKEN` no `.env`. Pasta de rede dos XMLs (`NFE_ARQUIVOS_DIR`) precisa estar montada no container para a API enxergá-la.
 
+## Fase 490 — Relatório de NFEs: nota devolvida aparece na pesquisa por número
+
+O relatório só listava `status_e = AUTORIZADA`; uma nota com devolução total (`DEVOLVIDO`, ex.: 71591) sumia mesmo pesquisando o número. Agora, **quando há Nº da NF-e informado**, entram também as DEVOLVIDO (grade mostra "NNNNN (DEVOLVIDA)", a receber = 0, Excel ganha a coluna "Situação da NF"). Sem número o relatório segue só com as autorizadas (devolvidas não entram na cobrança).
+
 ## Fase 489 — Cadastro de produtos: "Linha de produção" marcada por padrão
 
 Produto novo (Incluir) já abre com `produto_producao = True`; para mercadoria o usuário desmarca. Só vale para cadastros novos — produtos existentes não mudam.
