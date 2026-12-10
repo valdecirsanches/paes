@@ -12,7 +12,7 @@ import { brData, hoje } from '../lib/rules.js';
 import { useJanela } from '../components/janela.js';
 import { audita } from '../lib/auditoria.js';
 import { imprimirPdfDireto, lerMapa, salvaXmlLegado, temDestino } from '../lib/impressora.js';
-import { CORPO_LINHAS, GRADE_COLS, GRADE_OPCIONAIS, colunasGrade, ITEM_COLS, REF_LINHAS, alternaPeriodo, corLinha, fmtBr, parseBr, temMarca, foiMarcado } from '../lib/nfeCampos.js';
+import { CORPO_LINHAS, GRADE_COLS, GRADE_OPCIONAIS, colunasGrade, ITEM_COLS, REF_LINHAS, alternaPeriodo, corLinha, rotuloStatus, fmtBr, parseBr, temMarca, foiMarcado } from '../lib/nfeCampos.js';
 import { Confirma, Toast, confirmar, copiaTexto, entrada, limpaMensagem, mensagem } from '../components/toast.jsx';
 
 // Configurações do emitente (tb_nfe_config)
@@ -48,6 +48,7 @@ function textoCelula(r, [k, , t]) {
 }
 function celulaGrade(r, [k, , t]) {
   if (k === 'nfe_impresso') return foiMarcado(r[k]) ? <span className="nf2-imp on" title="Já impresso">🖨️</span> : <span className="nf2-imp" title="Não impresso">—</span>;
+  if (k === 'status_e') return rotuloStatus(r[k]);
   if (t === 'chk') return <input type="checkbox" checked={foiMarcado(r[k])} readOnly tabIndex={-1} />;
   if (t === 'd') return r[k] ? brData(r[k]) : '';
   if (t === 'm') return fmtBr(r[k], 2);
@@ -797,7 +798,7 @@ export default function NFe({ onFechar }) {
         <div className="nf2-id">
           <b>📑 Nota Fiscal Eletrônica</b>
           <span className={`nf2-amb ${ambienteAtual === 1 ? 'prod' : 'hom'}`}>{ambienteAtual === 1 ? '🔴 PRODUÇÃO' : '🟢 Homologação'}</span>
-          {nota && <span className="nf2-nota">NF {nota.nfe_numero || '—'} · <i className={`nf2-st ${nota.status_e}`}>{nota.status_e}</i></span>}
+          {nota && <span className="nf2-nota">NF {nota.nfe_numero || '—'} · <i className={`nf2-st ${nota.status_e}`}>{rotuloStatus(nota.status_e)}</i></span>}
         </div>
         <div className="nf2-acoes">
           <button type="button" className="nf2-b prim" onClick={autorizar} disabled={ocupado || nPendentes === 0} title={nPendentes === 0 ? 'Nada a autorizar: só notas PENDENTES' : 'Autorizar NFe'}>✔ Autorizar{marcados.size > 0 ? ` (${nPendentes})` : ''}</button>
@@ -917,7 +918,7 @@ export default function NFe({ onFechar }) {
               <label className="nf2-c"><span>Nº da NF-e</span><input type="number" min="0" value={ns.numero} onChange={(e) => setNs({ ...ns, numero: e.target.value })} aria-label="Número da NFe" /></label>
               <label className="nf2-c"><span>Status</span>
                 <select value={ns.status} onChange={(e) => setNs({ ...ns, status: e.target.value })} aria-label="Status da NFe">
-                  {['PENDENTE', 'AUTORIZADA', 'CANCELADA', 'INUTILIZADA', 'DEVOLVIDO', 'REJEITADA'].map((x) => <option key={x} value={x}>{x}</option>)}
+                  {['PENDENTE', 'AUTORIZADA', 'CANCELADA', 'INUTILIZADA', 'DEVOLVIDO', 'REJEITADA'].map((x) => <option key={x} value={x}>{rotuloStatus(x)}</option>)}
                 </select></label>
               <button type="button" className="bt" disabled={ocupado || !nsMudou || ns.numero === ''} onClick={gravarNumStatus}>💾 Gravar número/status</button>
             </div>
@@ -1153,7 +1154,7 @@ export default function NFe({ onFechar }) {
                                       <span style={{ display: 'flex', gap: 6 }}>
                                         {k === 'nfe_numero'
                                           ? <input type="number" min="0" style={{ flex: 1 }} value={ns.numero} onChange={(e) => setNs({ ...ns, numero: e.target.value })} />
-                                          : <select style={{ flex: 1 }} value={ns.status} onChange={(e) => setNs({ ...ns, status: e.target.value })}>{['PENDENTE', 'AUTORIZADA', 'CANCELADA', 'INUTILIZADA', 'DEVOLVIDO', 'REJEITADA'].map((x) => <option key={x} value={x}>{x}</option>)}</select>}
+                                          : <select style={{ flex: 1 }} value={ns.status} onChange={(e) => setNs({ ...ns, status: e.target.value })}>{['PENDENTE', 'AUTORIZADA', 'CANCELADA', 'INUTILIZADA', 'DEVOLVIDO', 'REJEITADA'].map((x) => <option key={x} value={x}>{rotuloStatus(x)}</option>)}</select>}
                                         <button type="button" className="nc-b prim" disabled={!nsMudou || ocupado || ns.numero === ''} title="Grava o número e o status mostrados" onClick={gravarNumStatus}>Gravar</button>
                                         <button type="button" className="nc-b" disabled={!nsMudou} onClick={() => setNs({ numero: nota.nfe_numero ?? '', status: nota.status_e ?? '' })}>↩</button>
                                       </span>
@@ -1261,9 +1262,9 @@ export default function NFe({ onFechar }) {
                       {audit.semTributo.length > 0 && <p><b>Sem código de tributação:</b> {audit.semTributo.map((x) => `${x.codigo} (${x.motivo})`).join(', ')}</p>}
                     </div>)}
                   </Modal>}
-                  {origem && <Modal titulo={`NFe ${origem.nota?.nfe_numero || ''} — ${origem.nota?.status_e || ''} (somente leitura)`} onFechar={() => setOrigem(null)} largo>
+                  {origem && <Modal titulo={`NFe ${origem.nota?.nfe_numero || ''} — ${rotuloStatus(origem.nota?.status_e)} (somente leitura)`} onFechar={() => setOrigem(null)} largo>
                     <div className="rolagem">
-                      <p><b>{origem.nota?.cliente_razao_social}</b> · {origem.nota?.cliente_cnpj} · {origem.nota?.status_e} · CFOP {origem.nota?.cfop_codigo}</p>
+                      <p><b>{origem.nota?.cliente_razao_social}</b> · {origem.nota?.cliente_cnpj} · {rotuloStatus(origem.nota?.status_e)} · CFOP {origem.nota?.cfop_codigo}</p>
                       <p style={{ wordBreak: 'break-all' }}>Chave: {origem.nota?.nfe_chave || '—'}</p>
                       <table className="tabela"><thead><tr><th>Produto</th><th>Descrição</th><th>Qtde</th><th>Preço</th></tr></thead>
                         <tbody>{(origem.itens || []).map((i) => <tr key={i.id}><td>{i.produto_codigo}</td><td>{i.produto_descricao}</td><td>{i.qtde}</td><td>{i.preco ?? i.valor_unitario}</td></tr>)}</tbody></table>

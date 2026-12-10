@@ -1,4 +1,5 @@
 [
+  {"fase": 491, "itens": ["NF-e: o status \"DEVOLVIDO\" passa a ser exibido como \"DEVOLVIDA\" (grade, cabeçalho da nota, lista de status e janelas). O valor gravado no banco continua o mesmo."]},
   {"fase": 490, "itens": ["Relatório de NFEs: pesquisando pelo Nº da NF-e agora aparece também a nota DEVOLVIDA (marcada \"DEVOLVIDA\", a receber 0,00); sem número, o relatório continua só com as autorizadas."]},
   {"fase": 489, "itens": ["Cadastro de produtos: produto novo já vem com \"Linha de produção\" marcada (para mercadoria, desmarque na mão)."]},
   {"fase": 488, "itens": ["Programação fixa: a regra do produto especial (1 dia antes; dom/seg 2º turno, ter–sáb 3º) agora vale em qualquer edição do item e ao redigitar o mesmo código do produto — antes só ao trocar produto/hora, e nada acontecia ao alterar um item já gravado."]},

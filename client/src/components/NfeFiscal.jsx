@@ -1,3 +1,4 @@
+import { rotuloStatus } from '../lib/nfeCampos.js';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { api } from '../api.js';
 import { Modal } from './ui.jsx';
@@ -98,7 +99,7 @@ export default function NfeFiscal({ nota, eventos = [], aba: abaInicial = 'cance
         </nav>
         <section className="fs-corpo">
           <div className="fs-ambiente"><span className={prod ? 'prod' : 'homol'}>{prod ? 'PRODUÇÃO — vale perante a SEFAZ' : 'HOMOLOGAÇÃO — sem valor fiscal'}</span>
-            {nota && <span className="fs-nota">{nota.cliente_razao_social || nota.cliente_pedido || 'Nota'} · <em>{nota.status_e}</em></span>}</div>
+            {nota && <span className="fs-nota">{nota.cliente_razao_social || nota.cliente_pedido || 'Nota'} · <em>{rotuloStatus(nota.status_e)}</em></span>}</div>
           {erro && <div className="fs-erro" role="alert">{erro}</div>}
           {aba === 'cancelar' && <Cancelar {...{ nota, autorizada, temNumero, prod, ocupado, executa, sucesso }} />}
           {aba === 'carta' && <Carta {...{ nota, eventos, autorizada, temNumero, ocupado, executa, sucesso }} />}
@@ -121,7 +122,7 @@ function Cancelar({ nota, autorizada, temNumero, prod, ocupado, executa, sucesso
     <div className="fs-painel">
       <h3>Cancelamento de NF-e</h3>
       <p className="fs-ajuda">Evento 110111 enviado à SEFAZ. Prazo normal de 24h após a autorização (a SEFAZ pode recusar fora dele). Ao cancelar, as comandas da nota são liberadas e as duplicatas removidas. Repetir o pedido é seguro: a API é idempotente.</p>
-      {!autorizada && <div className="fs-aviso">Só nota <b>AUTORIZADA</b> pode ser cancelada{nota ? ` (esta está ${nota.status_e})` : ''}.</div>}
+      {!autorizada && <div className="fs-aviso">Só nota <b>AUTORIZADA</b> pode ser cancelada{nota ? ` (esta está ${rotuloStatus(nota.status_e)})` : ''}.</div>}
       <dl className="fs-chave"><dt>Chave</dt><dd>{nota?.nfe_chave || '—'}</dd></dl>
       <label className="campo"><span>Justificativa (15 a 255 caracteres)</span>
         <textarea rows={4} maxLength={255} value={just} onChange={(e) => setJust(e.target.value)} placeholder="Ex.: Pedido em duplicidade, cliente não recebeu a mercadoria." disabled={!autorizada} />

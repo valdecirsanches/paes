@@ -1027,6 +1027,10 @@ As abas **Programação diária / Programação fixa / Reclamações** saíram d
 4. Chaves, layouts, certificado A3 e XMLs ficam no volume `dados` (sobrevivem às atualizações). Para a pasta de XML/PDF usar um caminho do host, troque o volume por um *bind mount*.
 5. O **agente de impressão** continua rodando no Windows (fora do Docker); aponte `AGENTE_URL`/`AGENTE_TOKEN` no `.env`. Pasta de rede dos XMLs (`NFE_ARQUIVOS_DIR`) precisa estar montada no container para a API enxergá-la.
 
+## Fase 491 — "DEVOLVIDA" na tela (sem mexer no banco)
+
+`rotuloStatus()` (client/src/lib/nfeCampos.js) mostra `DEVOLVIDO` como **DEVOLVIDA** na grade e no cabeçalho da NFe, nas listas de status e nas janelas da NFe fiscal. O valor gravado em `tb_nfe.status_e` **continua `DEVOLVIDO`**: renomear no banco exigiria migrar os dados e mexer em tudo que lê esse valor (relatórios, dashboard, devolução, o sistema antigo em Delphi se ainda ler a mesma tabela). Se for desejado, é uma fase à parte.
+
 ## Fase 490 — Relatório de NFEs: nota devolvida aparece na pesquisa por número
 
 O relatório só listava `status_e = AUTORIZADA`; uma nota com devolução total (`DEVOLVIDO`, ex.: 71591) sumia mesmo pesquisando o número. Agora, **quando há Nº da NF-e informado**, entram também as DEVOLVIDO (grade mostra "NNNNN (DEVOLVIDA)", a receber = 0, Excel ganha a coluna "Situação da NF"). Sem número o relatório segue só com as autorizadas (devolvidas não entram na cobrança).

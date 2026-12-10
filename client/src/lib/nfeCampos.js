@@ -8,6 +8,8 @@ export const COR_STATUS = {
   DEVOLVIDO: ['#3e3e3e', '#ffffff', '#696969', '#ffffff'],
   REJEITADA: ['#ff0000', '#000000', '#ff0000', '#000000'],
 };
+/** Nome do status para exibir: no banco continua DEVOLVIDO, na tela é DEVOLVIDA (como AUTORIZADA/CANCELADA). */
+export const rotuloStatus = (s) => (s === 'DEVOLVIDO' ? 'DEVOLVIDA' : s ?? '');
 export const corLinha = (status, selecionada) => {
   const c = COR_STATUS[status];
   if (!c) return null;
