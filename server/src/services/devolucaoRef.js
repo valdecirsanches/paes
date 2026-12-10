@@ -31,7 +31,7 @@ export async function analisaReferencias(nfe, referencias, itens = [], db = pool
     a.encontrada = true; a.original = resumo(o);
     if (dig(o.cliente_cnpj) && dig(nfe?.cliente_cnpj) && dig(o.cliente_cnpj) !== dig(nfe.cliente_cnpj)) a.erros.push(`O destinatário da nota original (${dig(o.cliente_cnpj)}) é diferente do desta devolução (${dig(nfe.cliente_cnpj)}).`);
     if (o.status_e === 'CANCELADA') a.erros.push('A nota original está CANCELADA: não se devolve nota cancelada.');
-    else if (!['AUTORIZADA', 'DEVOLVIDO'].includes(o.status_e)) a.erros.push(`A nota original não está autorizada (situação: ${o.status_e}).`);
+    else if (!['AUTORIZADA', 'DEVOLVIDA', 'DEVOLVIDO'].includes(o.status_e)) a.erros.push(`A nota original não está autorizada (situação: ${o.status_e}).`);
     if (nfe?.id) {
       const [outras] = await db.query('select n.id, n.nfe_numero, n.status_e from tb_nfe_referencia r join tb_nfe n on n.id = r.id_nfe where r.refNFe = ? and n.id <> ? and n.status_e in (?, ?) ', [chave, nfe.id, 'AUTORIZADA', 'PENDENTE']);
       for (const x of outras) a.avisos.push(`Já existe outra devolução referenciando esta nota (${x.status_e === 'PENDENTE' ? 'pendente' : 'autorizada'}, nº ${x.nfe_numero || `interno ${x.id}`}): confira para não devolver duas vezes.`);
@@ -56,7 +56,7 @@ export async function candidatasOriginal(nfe, db = pool, limite = 15) {
   if (!cnpj) return [];
   const [rows] = await db.query(
     `select id, nfe_numero, nfe_serie, data_emissao, cliente_razao_social, cliente_cnpj, nf_valor_total, status_e, nfe_chave from tb_nfe
-      where replace(replace(replace(cliente_cnpj, '.', ''), '/', ''), '-', '') = ? and status_e in ('AUTORIZADA', 'DEVOLVIDO') and nfe_chave is not null and nfe_chave <> '' and id <> ?
+      where replace(replace(replace(cliente_cnpj, '.', ''), '/', ''), '-', '') = ? and status_e in ('AUTORIZADA', 'DEVOLVIDA', 'DEVOLVIDO') and nfe_chave is not null and nfe_chave <> '' and id <> ?
       order by data_emissao desc, id desc limit ${Number(limite) || 15}`, [cnpj, nfe?.id ?? 0]);
   return rows.map((o) => ({ ...resumo(o), chave: o.nfe_chave }));
 }

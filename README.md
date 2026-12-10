@@ -1027,6 +1027,10 @@ As abas **Programação diária / Programação fixa / Reclamações** saíram d
 4. Chaves, layouts, certificado A3 e XMLs ficam no volume `dados` (sobrevivem às atualizações). Para a pasta de XML/PDF usar um caminho do host, troque o volume por um *bind mount*.
 5. O **agente de impressão** continua rodando no Windows (fora do Docker); aponte `AGENTE_URL`/`AGENTE_TOKEN` no `.env`. Pasta de rede dos XMLs (`NFE_ARQUIVOS_DIR`) precisa estar montada no container para a API enxergá-la.
 
+## Fase 492 — Status DEVOLVIDA no banco e na pesquisa por número
+
+O banco passou a ter `status_e = 'DEVOLVIDA'`, mas o filtro "Devolvidas" mandava `DEVOLVIDO` e a **busca pelo Nº da NFe** só olhava autorizadas/canceladas/inutilizadas — por isso a 71591 não aparecia (mesmo existindo no DBeaver). Agora: filtro e devolução total usam `DEVOLVIDA`; todas as leituras (filtros, busca por número, dashboard, devolução/WhatsApp, relatório de NFEs) aceitam **também o nome antigo `DEVOLVIDO`** (`comDevolvida()` em routes/nfe.js), e a busca por número inclui devolvidas. Para padronizar as notas antigas: `update tb_nfe set status_e = 'DEVOLVIDA' where status_e = 'DEVOLVIDO';` (só se a coluna aceitar o valor).
+
 ## Fase 491 — "DEVOLVIDA" na tela (sem mexer no banco)
 
 `rotuloStatus()` (client/src/lib/nfeCampos.js) mostra `DEVOLVIDO` como **DEVOLVIDA** na grade e no cabeçalho da NFe, nas listas de status e nas janelas da NFe fiscal. O valor gravado em `tb_nfe.status_e` **continua `DEVOLVIDO`**: renomear no banco exigiria migrar os dados e mexer em tudo que lê esse valor (relatórios, dashboard, devolução, o sistema antigo em Delphi se ainda ler a mesma tabela). Se for desejado, é uma fase à parte.

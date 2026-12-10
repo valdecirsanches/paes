@@ -5,7 +5,8 @@ export const COR_STATUS = {
   PENDENTE: ['#ffff00', '#ff0000', '#ffd700', '#000000'],
   AUTORIZADA: ['#008000', '#ffffff', '#00a000', '#000000'],
   CANCELADA: ['#a9a9a9', '#000000', '#878787', '#ffffff'],
-  DEVOLVIDO: ['#3e3e3e', '#ffffff', '#696969', '#ffffff'],
+  DEVOLVIDA: ['#3e3e3e', '#ffffff', '#696969', '#ffffff'],
+  DEVOLVIDO: ['#3e3e3e', '#ffffff', '#696969', '#ffffff'], // nome antigo
   REJEITADA: ['#ff0000', '#000000', '#ff0000', '#000000'],
 };
 /** Nome do status para exibir: no banco continua DEVOLVIDO, na tela é DEVOLVIDA (como AUTORIZADA/CANCELADA). */

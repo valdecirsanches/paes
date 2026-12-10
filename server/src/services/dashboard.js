@@ -34,7 +34,7 @@ async function notasDoDia(data) {
   const [r] = await pool.query('select status_e as s, count(*) as q from tb_nfe where data_emissao = ? group by status_e', [data]);
   const por = {}; let total = 0;
   for (const x of r) { por[String(x.s || '').toUpperCase()] = n(x.q); total += n(x.q); }
-  return { emitidas: por.AUTORIZADA || 0, canceladas: por.CANCELADA || 0, devolvidas: por.DEVOLVIDO || 0, rejeitadas: por.REJEITADA || 0, pendentes: por.PENDENTE || 0, total };
+  return { emitidas: por.AUTORIZADA || 0, canceladas: por.CANCELADA || 0, devolvidas: (por.DEVOLVIDA || 0) + (por.DEVOLVIDO || 0), rejeitadas: por.REJEITADA || 0, pendentes: por.PENDENTE || 0, total };
 }
 
 /** Monta o painel do dia: totais, comparativos (dia anterior e mesmo dia da semana passada) e quebras. */

@@ -33,13 +33,13 @@ async function relatorio(req) {
             c.valor_bruto, c.valor_desconto, c.valor_liquido,
             round(((n.nf_valor_total - ifnull(c.valor_liquido, 0)) / nullif(n.nf_valor_total, 0)) * 100, 2) as percentual,
             if(ifnull(c.valor_liquido, 0) > 0, 'SIM', 'NÃO') as confirmada,
-            if(n.status_e = 'DEVOLVIDO', 0, greatest(round(n.nf_valor_total * (100 - ifnull(k.percentual_desc, 0)) / 100, 2) - ifnull(c.valor_liquido, 0), 0)) as vr_a_receber
+            if(n.status_e in ('DEVOLVIDA', 'DEVOLVIDO'), 0, greatest(round(n.nf_valor_total * (100 - ifnull(k.percentual_desc, 0)) / 100, 2) - ifnull(c.valor_liquido, 0), 0)) as vr_a_receber
        from tb_nfe n
        left join tb_clientes k on k.id = n.id_cliente
        left join tb_nfs_confirmadas c on c.nf = n.nfe_numero
-      where (? or n.id_cliente = ?) and n.status_e in ('AUTORIZADA', ?) and n.nfe_referencia is null
+      where (? or n.id_cliente = ?) and n.status_e in ('AUTORIZADA', ?, ?) and n.nfe_referencia is null
         and (? or n.data_emissao between ? and ?)
-      order by n.data_emissao, n.nfe_numero`, [todos ? 1 : 0, cli.id, casaNfe ? 'DEVOLVIDO' : 'AUTORIZADA', casaNfe ? 1 : 0, casaNfe ? '1900-01-01' : de, casaNfe ? '1900-01-01' : ate]);
+      order by n.data_emissao, n.nfe_numero`, [todos ? 1 : 0, cli.id, casaNfe ? 'DEVOLVIDA' : 'AUTORIZADA', casaNfe ? 'DEVOLVIDO' : 'AUTORIZADA', casaNfe ? 1 : 0, casaNfe ? '1900-01-01' : de, casaNfe ? '1900-01-01' : ate]);
   // filtro opcional: situacao=sim (só confirmadas) | nao (só não confirmadas)
   const sit = String(req.query.situacao ?? '');
   const linhas = rows.filter((r) => (sit === 'sim' ? r.confirmada === 'SIM' : sit === 'nao' ? r.confirmada !== 'SIM' : true) && (!casaNfe || casaNfe(r.nfe_numero)));
@@ -52,7 +52,7 @@ router.get('/relatorio/xlsx', async (req, res) => {
   const { cliente, linhas } = await relatorio(req);
   const d = (v) => (v ? new Date(v).toISOString().slice(0, 10).split('-').reverse().join('/') : '');
   const aoa = [['Emissão', 'Vencto', 'NFe', 'Cliente', 'Pedido', 'VR original', 'VR digitado', 'Desconto', 'VR líquido', '%', 'Confirmada', 'A receber', 'Situação da NF'],
-    ...linhas.map((l) => [d(l.data_emissao), d(l.vencto), l.nfe_numero, l.cliente_nome, l.cliente_pedido, Number(l.nf_valor_total), l.valor_bruto == null ? '' : Number(l.valor_bruto), l.valor_desconto == null ? '' : Number(l.valor_desconto), l.valor_liquido == null ? '' : Number(l.valor_liquido), l.percentual == null ? '' : Number(l.percentual), l.confirmada, Number(l.vr_a_receber), l.status_e === 'DEVOLVIDO' ? 'DEVOLVIDA' : 'AUTORIZADA'])];
+    ...linhas.map((l) => [d(l.data_emissao), d(l.vencto), l.nfe_numero, l.cliente_nome, l.cliente_pedido, Number(l.nf_valor_total), l.valor_bruto == null ? '' : Number(l.valor_bruto), l.valor_desconto == null ? '' : Number(l.valor_desconto), l.valor_liquido == null ? '' : Number(l.valor_liquido), l.percentual == null ? '' : Number(l.percentual), l.confirmada, Number(l.vr_a_receber), ['DEVOLVIDA', 'DEVOLVIDO'].includes(l.status_e) ? 'DEVOLVIDA' : 'AUTORIZADA'])];
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(aoa), 'NFEs');
   const nome = `${String(cliente.razao_social).replace(/[^\w-]+/g, '_')}_${new Date().toISOString().slice(0, 10)}.xlsx`;

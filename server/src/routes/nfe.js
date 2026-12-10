@@ -65,7 +65,9 @@ const idValido = (v, rotulo = 'Nota') => {
   return n;
 };
 const txt = (s) => String(s ?? '').trim();
-const STATUS = ['PENDENTE', 'AUTORIZADA', 'CANCELADA', 'INUTILIZADA', 'DEVOLVIDO', 'REJEITADA'];
+// DEVOLVIDA é o nome atual; DEVOLVIDO é o antigo (notas ainda não migradas): os dois valem em filtros e leituras
+const STATUS = ['PENDENTE', 'AUTORIZADA', 'CANCELADA', 'INUTILIZADA', 'DEVOLVIDA', 'DEVOLVIDO', 'REJEITADA'];
+const comDevolvida = (lista) => (lista.some((x) => x === 'DEVOLVIDA' || x === 'DEVOLVIDO') ? [...new Set([...lista, 'DEVOLVIDA', 'DEVOLVIDO'])] : lista);
 
 /** Pasta dos XML/PDF: NFE_XML_DIR ou server/xmls, uma subpasta por CNPJ e ambiente. */
 const pastaBase = baseGravacao;
@@ -241,8 +243,8 @@ router.get('/', async (req, res) => {
   const nfe1 = Number(q.nfe1 || 0); const nfe2 = Number(q.nfe2 || 0);
   let status = String(q.status ?? '').split(',').filter((s) => STATUS.includes(s));
   if (nfe1 > 0) {
-    // busca por número ignora os outros filtros e olha só autorizadas/canceladas/inutilizadas
-    status = ['AUTORIZADA', 'CANCELADA', 'INUTILIZADA'];
+    // busca por número ignora os outros filtros e olha autorizadas/canceladas/inutilizadas/devolvidas
+    status = ['AUTORIZADA', 'CANCELADA', 'INUTILIZADA', 'DEVOLVIDA', 'DEVOLVIDO'];
     onde += ' and nfe_numero >= ? and nfe_numero <= ?'; par.push(nfe1, nfe2 || nfe1);
   } else {
     if (q.cliente) { onde += ' and n.id_cliente = ?'; par.push(idValido(q.cliente, 'Cliente')); }
@@ -253,6 +255,7 @@ router.get('/', async (req, res) => {
     }
     if (txt(q.ref)) { onde += ' and cliente_pedido like ?'; par.push(`%${txt(q.ref)}%`); }
   }
+  status = comDevolvida(status);
   onde += status.length ? ` and status_e in (${status.map(() => '?').join(',')})` : " and status_e in ('')";
   par.push(...status);
   const fixa = Number(q.fixa) > 0 ? idValido(q.fixa) : 0; // nota em foco: continua na lista mesmo que o filtro (ex.: só PENDENTE) já não a inclua
@@ -317,13 +320,13 @@ const campoNumero = (amb) => (Number(amb) === 1 ? 'nfe_numero' : 'nfe_numero_hom
 const ultimoNumero = (cfg, amb = ambienteCfg(cfg)) => Number(cfg[campoNumero(amb)] || 0);
 const ehAdmin = (req) => String(req.user?.usuario ?? '').toUpperCase() === 'SANCHES';
 
-/** Devolução total (bDevolucaoNFeClick): cria a nota de entrada CFOP 1202 referenciando a original, que vira DEVOLVIDO. */
+/** Devolução total (bDevolucaoNFeClick): cria a nota de entrada CFOP 1202 referenciando a original, que vira DEVOLVIDA. */
 router.post('/:id/devolucao', async (req, res) => {
   const id = idValido(req.params.id);
   const novo = await tx(async (c) => {
     const [[o]] = await c.query('select * from tb_nfe where id = ? for update', [id]);
     if (!o) throw notFound('Nota');
-    if (o.status_e === 'DEVOLVIDO') throw invalid('Esta nota já foi devolvida.');
+    if (['DEVOLVIDA', 'DEVOLVIDO'].includes(o.status_e)) throw invalid('Esta nota já foi devolvida.');
     if (o.status_e !== 'AUTORIZADA') throw invalid('Só é possível devolver nota AUTORIZADA.');
     if (!txt(o.nfe_chave)) throw invalid('A nota não tem chave de acesso para referenciar.');
     const [[cf]] = await c.query("select descricao from tb_cfop where codigo = '1202'");
@@ -338,7 +341,7 @@ router.post('/:id/devolucao', async (req, res) => {
     const [r] = await c.query('insert into tb_nfe set ?', [copia]);
     const [itens] = await c.query('select * from tb_nfe_itens where id_nfe = ?', [id]);
     for (const it of itens) { const { id: _i, ...resto } = it; await c.query('insert into tb_nfe_itens set ?', [{ ...resto, id_nfe: r.insertId, ...('cfop_codigo' in resto ? { cfop_codigo: '1202' } : {}), cfop_cst_ipi: '03', cfop_cst_pis: '98', cfop_cst_cofins: '98' }]); }
-    await c.query("update tb_nfe set status_e = 'DEVOLVIDO', nfe_email_enviado = null, nfe_impresso = null where id = ?", [id]);
+    await c.query("update tb_nfe set status_e = 'DEVOLVIDA', nfe_email_enviado = null, nfe_impresso = null where id = ?", [id]);
     await c.query('insert into tb_nfe_referencia set id_nfe = ?, refNFe = ?', [r.insertId, o.nfe_chave]);
     await c.query("update tb_comandas set status = 'PROCESSADO', id_nfe = 0, id_nota_fiscal = 0 where id_nfe = ?", [id]);
     await evento(c, id, 'DEVOLUCAO', { resposta: `Nota de devolução ${r.insertId} gerada`, obs: copia.texto_corpo });
@@ -826,11 +829,11 @@ async function numeroSugerido(nfe) {
 }
 router.get('/:id/whatsapp', async (req, res) => {
   const nfe = await getNfe(idValido(req.params.id)); const s = await numeroSugerido(nfe); const w = await wa.getConfig();
-  res.json({ ...s, ativo: !!w.ativo, nota: { numero: nfe.nfe_numero, serie: nfe.nfe_serie, status: nfe.status_e, cliente: nfe.cliente_razao_social ?? '' }, pode: nfe.status_e === 'AUTORIZADA' || nfe.status_e === 'DEVOLVIDO' });
+  res.json({ ...s, ativo: !!w.ativo, nota: { numero: nfe.nfe_numero, serie: nfe.nfe_serie, status: nfe.status_e, cliente: nfe.cliente_razao_social ?? '' }, pode: nfe.status_e === 'AUTORIZADA' || ['DEVOLVIDA', 'DEVOLVIDO'].includes(nfe.status_e) });
 });
 router.post('/:id/whatsapp', async (req, res) => {
   const id = idValido(req.params.id); const nfe = await getNfe(id); const cfg = await getCfg();
-  if (!['AUTORIZADA', 'DEVOLVIDO'].includes(nfe.status_e)) throw invalid('Só NFe AUTORIZADA pode ser enviada por WhatsApp.');
+  if (!['AUTORIZADA', 'DEVOLVIDA', 'DEVOLVIDO'].includes(nfe.status_e)) throw invalid('Só NFe AUTORIZADA pode ser enviada por WhatsApp.');
   const numero = wa.normalizaNumero(req.body?.numero);
   const anexos = await anexosDaNota(nfe, cfg);
   const serie = Number(nfe.nfe_serie) || nfe.nfe_serie || 1;

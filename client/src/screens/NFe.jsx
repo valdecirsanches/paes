@@ -191,8 +191,8 @@ function Nav({ botoes, info }) {
 }
 
 const UFS = ['', 'RO', 'AC', 'AM', 'RR', 'PA', 'AP', 'TO', 'MA', 'PI', 'CE', 'RN', 'PB', 'PE', 'AL', 'SE', 'BA', 'MG', 'ES', 'RJ', 'SP', 'PR', 'SC', 'RS', 'MS', 'MT', 'GO', 'DF'];
-const ST = [['AUTORIZADA', 'Autorizadas'], ['CANCELADA', 'Canceladas'], ['PENDENTE', 'Pendentes'], ['INUTILIZADA', 'Inutilizadas'], ['DEVOLVIDO', 'Devolvidas']];
-const ST_INICIAL = { PENDENTE: true, AUTORIZADA: false, CANCELADA: false, INUTILIZADA: false, DEVOLVIDO: false };
+const ST = [['AUTORIZADA', 'Autorizadas'], ['CANCELADA', 'Canceladas'], ['PENDENTE', 'Pendentes'], ['INUTILIZADA', 'Inutilizadas'], ['DEVOLVIDA', 'Devolvidas']];
+const ST_INICIAL = { PENDENTE: true, AUTORIZADA: false, CANCELADA: false, INUTILIZADA: false, DEVOLVIDA: false };
 
 /** Valor do Código de tributação para comparar com o do item: mostra "Tributo: x" e destaca quando difere. */
 const igualTrib = (a, b) => { const na = Number(String(a ?? '').replace(',', '.')); const nb = Number(String(b ?? '').replace(',', '.')); return String(a ?? '').trim() !== '' && String(b ?? '').trim() !== '' && Number.isFinite(na) && Number.isFinite(nb) ? Math.abs(na - nb) < 0.005 : String(a ?? '').trim() === String(b ?? '').trim(); };
@@ -918,7 +918,7 @@ export default function NFe({ onFechar }) {
               <label className="nf2-c"><span>Nº da NF-e</span><input type="number" min="0" value={ns.numero} onChange={(e) => setNs({ ...ns, numero: e.target.value })} aria-label="Número da NFe" /></label>
               <label className="nf2-c"><span>Status</span>
                 <select value={ns.status} onChange={(e) => setNs({ ...ns, status: e.target.value })} aria-label="Status da NFe">
-                  {['PENDENTE', 'AUTORIZADA', 'CANCELADA', 'INUTILIZADA', 'DEVOLVIDO', 'REJEITADA'].map((x) => <option key={x} value={x}>{rotuloStatus(x)}</option>)}
+                  {['PENDENTE', 'AUTORIZADA', 'CANCELADA', 'INUTILIZADA', 'DEVOLVIDA', 'REJEITADA'].map((x) => <option key={x} value={x}>{rotuloStatus(x)}</option>)}
                 </select></label>
               <button type="button" className="bt" disabled={ocupado || !nsMudou || ns.numero === ''} onClick={gravarNumStatus}>💾 Gravar número/status</button>
             </div>
@@ -1154,7 +1154,7 @@ export default function NFe({ onFechar }) {
                                       <span style={{ display: 'flex', gap: 6 }}>
                                         {k === 'nfe_numero'
                                           ? <input type="number" min="0" style={{ flex: 1 }} value={ns.numero} onChange={(e) => setNs({ ...ns, numero: e.target.value })} />
-                                          : <select style={{ flex: 1 }} value={ns.status} onChange={(e) => setNs({ ...ns, status: e.target.value })}>{['PENDENTE', 'AUTORIZADA', 'CANCELADA', 'INUTILIZADA', 'DEVOLVIDO', 'REJEITADA'].map((x) => <option key={x} value={x}>{rotuloStatus(x)}</option>)}</select>}
+                                          : <select style={{ flex: 1 }} value={ns.status} onChange={(e) => setNs({ ...ns, status: e.target.value })}>{['PENDENTE', 'AUTORIZADA', 'CANCELADA', 'INUTILIZADA', 'DEVOLVIDA', 'REJEITADA'].map((x) => <option key={x} value={x}>{rotuloStatus(x)}</option>)}</select>}
                                         <button type="button" className="nc-b prim" disabled={!nsMudou || ocupado || ns.numero === ''} title="Grava o número e o status mostrados" onClick={gravarNumStatus}>Gravar</button>
                                         <button type="button" className="nc-b" disabled={!nsMudou} onClick={() => setNs({ numero: nota.nfe_numero ?? '', status: nota.status_e ?? '' })}>↩</button>
                                       </span>

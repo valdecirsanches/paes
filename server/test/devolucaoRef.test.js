@@ -28,7 +28,7 @@ const dbCom = (orig, outras = [], itensOrig = []) => ({
 const dev = { id: 50, cliente_cnpj: '12.345.678/0001-90' };
 
 test('analisaReferencias: original certa não gera erro; quantidade maior e devolução duplicada geram aviso', async () => {
-  const orig = { id: 7, nfe_numero: 1234, nfe_serie: 1, data_emissao: '2026-11-05', cliente_razao_social: 'X', cliente_cnpj: '12345678000190', nf_valor_total: 100, status_e: 'DEVOLVIDO' };
+  const orig = { id: 7, nfe_numero: 1234, nfe_serie: 1, data_emissao: '2026-11-05', cliente_razao_social: 'X', cliente_cnpj: '12345678000190', nf_valor_total: 100, status_e: 'DEVOLVIDA' };
   const [a] = await analisaReferencias(dev, [{ refNFe: OK }], [{ produto_codigo: 'A', qtde: 12 }], dbCom(orig, [{ id: 40, nfe_numero: 99, status_e: 'AUTORIZADA' }], [{ produto_codigo: 'A', qtde: 10 }]));
   assert.equal(a.erros.length, 0);
   assert.equal(a.avisos.length, 2);

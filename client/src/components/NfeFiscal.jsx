@@ -160,7 +160,7 @@ function Carta({ nota, eventos, autorizada, temNumero, ocupado, executa, sucesso
 
 function Devolucao({ nota, autorizada, admin, ocupado, executa, sucesso, onFechar }) {
   const [c1, setC1] = useState(false); const [c2, setC2] = useState(false);
-  const devolvida = nota?.status_e === 'DEVOLVIDO';
+  const devolvida = ['DEVOLVIDA', 'DEVOLVIDO'].includes(nota?.status_e);
   return (
     <div className="fs-painel">
       <h3>Devolução e estoque</h3>

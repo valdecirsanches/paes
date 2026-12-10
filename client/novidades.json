@@ -1,4 +1,5 @@
 [
+  {"fase": 492, "itens": ["NF-e: status DEVOLVIDA de verdade (filtro \"Devolvidas\", devolução total grava DEVOLVIDA, dashboard) — o nome antigo DEVOLVIDO continua sendo entendido. Pesquisar pelo Nº da NFe agora também encontra notas devolvidas."]},
   {"fase": 491, "itens": ["NF-e: o status \"DEVOLVIDO\" passa a ser exibido como \"DEVOLVIDA\" (grade, cabeçalho da nota, lista de status e janelas). O valor gravado no banco continua o mesmo."]},
   {"fase": 490, "itens": ["Relatório de NFEs: pesquisando pelo Nº da NF-e agora aparece também a nota DEVOLVIDA (marcada \"DEVOLVIDA\", a receber 0,00); sem número, o relatório continua só com as autorizadas."]},
   {"fase": 489, "itens": ["Cadastro de produtos: produto novo já vem com \"Linha de produção\" marcada (para mercadoria, desmarque na mão)."]},

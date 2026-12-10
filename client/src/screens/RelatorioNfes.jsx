@@ -14,7 +14,7 @@ const COLS = [
   ['nf_valor_total', 'VR original', 'm'], ['valor_bruto', 'VR digitado', 'm'], ['valor_desconto', 'Desconto', 'm'], ['valor_liquido', 'VR líquido', 'm'],
   ['percentual', '%', 'p'], ['confirmada', 'Confirmada', 'c'], ['vr_a_receber', 'A receber', 'm'],
 ];
-const cel = (r, [k, , t]) => (k === 'nfe_numero' && r.status_e === 'DEVOLVIDO' ? `${r[k]} (DEVOLVIDA)` : t === 'd' ? (r[k] ? brData(r[k]) : '') : t === 'm' ? moeda(r[k]) : t === 'p' ? (r[k] == null ? '' : `${moeda(r[k])}%`) : String(r[k] ?? ''));
+const cel = (r, [k, , t]) => (k === 'nfe_numero' && (r.status_e === 'DEVOLVIDA' || r.status_e === 'DEVOLVIDO') ? `${r[k]} (DEVOLVIDA)` : t === 'd' ? (r[k] ? brData(r[k]) : '') : t === 'm' ? moeda(r[k]) : t === 'p' ? (r[k] == null ? '' : `${moeda(r[k])}%`) : String(r[k] ?? ''));
 const cmp = (a, b) => (typeof a === 'number' && typeof b === 'number' ? a - b : String(a ?? '').localeCompare(String(b ?? ''), 'pt-BR', { numeric: true }));
 
 const TODOS = { id: 'todos', codigo: '', razao_social: 'TODOS OS CLIENTES' };
