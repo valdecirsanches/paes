@@ -2,7 +2,7 @@ import { ehFabrica } from '../lib/perfil.js';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../api.js';
 import {
-  ACOMODACOES, DIAS, EXTRAS, bool, cargaPorHora, descricaoExpedicao, fmtMoeda, fmtQtde, hhmm, semanaDia, turnoPorHora,
+  ACOMODACOES, DIAS, EXTRAS, bool, cargaPorHora, descricaoExpedicao, producaoEspecialFixa, fmtMoeda, fmtQtde, hhmm, semanaDia, turnoPorHora,
 } from '../lib/rules.js';
 import * as imp from '../lib/print.js';
 import { BuscaProduto, Modal } from './ui.jsx';
@@ -77,6 +77,8 @@ export default function FixaTab({ status, roteiros, onChanged, notify, onEditand
     if (!base) return d;
     let n = { ...base, ...mud };
     if ('hora' in mud && n.hora) n = { ...n, producao_turno: turnoPorHora(n.hora), carga: cargaPorHora(n.hora) };
+    // regra do produto ESPECIAL (de produção): 1 dia antes; domingo/segunda → 2º turno, terça a sábado → 3º (vale ao digitar produto ou hora; turno/dias escolhidos à mão ficam como o usuário pôs)
+    if (bool(n.produto_producao) && bool(n.produto_especial) && !('producao_turno' in mud) && !('producao_dias' in mud) && ('hora' in mud || 'id_produto' in mud)) n = { ...n, ...producaoEspecialFixa(n.semana_dia ?? dia) };
     if (Object.keys(mud).some((k) => k.startsWith('extra_'))) n = { ...n, produto_descricao_expedicao: descricaoExpedicao(n.referencia_descricao, n) };
     return n;
   });

@@ -276,3 +276,10 @@ test('redução de base do ICMS na NF-e: a de cálculo (61,11) vale; "Red. ICMS 
   assert.equal(Math.round(t.bIcms * 100) / 100, 406.17);
   assert.equal(Math.round(t.icms * 100) / 100, 73.11); // 7,0% de 1.044,42
 });
+
+test('fixa de produto especial: 1 dia antes; domingo/segunda 2º turno, terça a sábado 3º turno', async () => {
+  const { producaoEspecialFixa } = await import('../src/rules.js');
+  assert.deepEqual([1, 2, 3, 4, 5, 6, 7].map((d) => producaoEspecialFixa(d)), [
+    { producao_dias: 1, producao_turno: 2 }, { producao_dias: 1, producao_turno: 2 },
+    { producao_dias: 1, producao_turno: 3 }, { producao_dias: 1, producao_turno: 3 }, { producao_dias: 1, producao_turno: 3 }, { producao_dias: 1, producao_turno: 3 }, { producao_dias: 1, producao_turno: 3 }]);
+});

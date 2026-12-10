@@ -1027,6 +1027,10 @@ As abas **Programação diária / Programação fixa / Reclamações** saíram d
 4. Chaves, layouts, certificado A3 e XMLs ficam no volume `dados` (sobrevivem às atualizações). Para a pasta de XML/PDF usar um caminho do host, troque o volume por um *bind mount*.
 5. O **agente de impressão** continua rodando no Windows (fora do Docker); aponte `AGENTE_URL`/`AGENTE_TOKEN` no `.env`. Pasta de rede dos XMLs (`NFE_ARQUIVOS_DIR`) precisa estar montada no container para a API enxergá-la.
 
+## Fase 487 — Programação fixa: regra de produção dos produtos especiais
+
+Produto **especial e de produção** na fixa: `producao_dias = 1` (um dia antes) e `producao_turno` pelo dia da semana da ENTREGA — domingo e segunda → **2º turno**; terça a sábado → **3º turno** (`producaoEspecialFixa()` em rules.js do servidor e do cliente). Aplicado: ao digitar produto/hora no item da fixa (turno/dias escolhidos à mão continuam valendo); na criação pelo servidor (se o turno não vier); em "Ajustar de segunda a sexta/todos os dias" (cada dia recebe o seu turno); e em "Incluir no dia seguinte" (itens especiais do dia novo são reajustados). Itens já gravados na fixa **não** são alterados. Produtos não especiais seguem a regra antiga (mesmo dia; turno pela hora).
+
 ## Fase 486 — Relatório de NFEs: paginação
 
 Desenhar milhares de linhas travava o navegador. A grade mostra uma página por vez (padrão 100; 50/100/200/500), com « ‹ › » e "Mostrando a–b de N"; volta à página 1 ao mudar filtro, ordem ou tamanho. Os dados continuam vindo inteiros do servidor (totais, impressão e Excel usam todas as notas); só a renderização foi limitada.

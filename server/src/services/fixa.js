@@ -1,4 +1,4 @@
-import { EXTRAS_COLS, dbBool } from '../rules.js';
+import { EXTRAS_COLS, dbBool, producaoEspecialFixa } from '../rules.js';
 import { logFixa } from './log.js';
 
 const CAMPOS_REPLICADOS = [
@@ -17,15 +17,20 @@ export async function replicarFixa(c, item, dias, userId, descricaoLog) {
   valores.id_roteiro = item.id_roteiro || 0;
   valores.carga = item.carga || 0;
 
+  // produto especial de produção: cada dia segue a regra (1 dia antes; dom/seg 2º turno, ter–sáb 3º)
+  const [[esp]] = await c.query(
+    `select 1 as e from tb_produtos pr join tb_referencias r on r.id = pr.id_referencia
+      where pr.id = ? and pr.produto_producao = 'True' and r.produto_especial = 'True'`, [item.id_produto]);
   for (const dia of dias) {
+    const valoresDia = esp ? { ...valores, ...producaoEspecialFixa(dia) } : valores;
     const [[existente]] = await c.query(
       `select id from tb_fixa where id_unidade = ? and hora = ? and id_produto = ? and semana_dia = ? limit 1`,
       [item.id_unidade, item.hora, item.id_produto, dia]);
     if (existente) {
-      await c.query('update tb_fixa set ? where id = ?', [valores, existente.id]);
+      await c.query('update tb_fixa set ? where id = ?', [valoresDia, existente.id]);
     } else {
       await c.query('insert into tb_fixa set ?', [{
-        ...valores,
+        ...valoresDia,
         id_cliente: item.id_cliente, id_unidade: item.id_unidade, id_produto: item.id_produto,
         produto_codigo: item.produto_codigo, hora: item.hora, semana_dia: dia,
       }]);

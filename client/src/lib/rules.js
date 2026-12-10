@@ -36,6 +36,8 @@ export const fmtMoeda = (n) =>
 
 const seg = (h) => { const [a = 0, b = 0, c = 0] = String(h).split(':').map(Number); return a * 3600 + b * 60 + c; };
 export const turnoPorHora = (h) => (seg(h) <= 7 * 3600 ? 1 : seg(h) <= 10 * 3600 ? 2 : 3);
+/** Fixa de produto ESPECIAL (de produção): 1 dia antes; domingo/segunda (semana_dia 1/2) → 2º turno; terça a sábado → 3º turno. */
+export const producaoEspecialFixa = (semanaDia) => ({ producao_dias: 1, producao_turno: Number(semanaDia) === 1 || Number(semanaDia) === 2 ? 2 : 3 });
 export const cargaPorHora = (h) => (seg(h) < 8 * 3600 ? 1 : seg(h) < 11 * 3600 ? 2 : 3);
 
 /** Descrição para expedição = referência + opções marcadas. */

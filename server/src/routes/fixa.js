@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { pool, tx } from '../db.js';
 import { AppError, invalid, notFound, pick } from '../errors.js';
 import {
-  EXTRAS_COLS, acomodacaoPadrao, bool, cargaPorHora, hhmmss, semanaDia, turnoPorHora,
+  EXTRAS_COLS, acomodacaoPadrao, bool, cargaPorHora, hhmmss, producaoEspecialFixa, semanaDia, turnoPorHora,
 } from '../rules.js';
 import { atualizaStatus, getStatus } from '../services/status.js';
 import { produtoPorCodigo } from '../services/produtos.js';
@@ -130,6 +130,8 @@ router.post('/status/:id/fixa', async (req, res) => {
       id_cliente: st.id_cliente,
       id_unidade: st.id_unidade,
     };
+    // produto especial de produção: 1 dia antes e turno pelo dia da entrega (dom/seg 2º; ter–sáb 3º), salvo turno informado
+    if (bool(p.produto_producao) && bool(p.produto_especial) && req.body.producao_turno == null) Object.assign(item, producaoEspecialFixa(item.semana_dia));
     if (!(Number(item.produto_qtde) > 0)) throw invalid('Informe a quantidade.');
     const [r] = await c.query('insert into tb_fixa set ?', [item]);
     await logFixa(c, r.insertId, req.userId,
@@ -218,6 +220,12 @@ router.post('/status/:id/fixa/copiar-dia-seguinte', async (req, res) => {
     const [r] = await c.query(
       `insert into tb_fixa (semana_dia, ${cols}) select ?, ${cols} from tb_fixa
         where id_unidade = ? and semana_dia = ?`, [para, st.id_unidade, de]);
+    // o dia copiado é outro: os itens especiais de produção seguem a regra do turno do NOVO dia
+    await c.query(
+      `update tb_fixa f join tb_produtos pr on pr.id = f.id_produto join tb_referencias r on r.id = pr.id_referencia
+          set f.producao_dias = 1, f.producao_turno = ?
+        where f.id_unidade = ? and f.semana_dia = ? and pr.produto_producao = 'True' and r.produto_especial = 'True'`,
+      [producaoEspecialFixa(para).producao_turno, st.id_unidade, para]);
     return r.affectedRows;
   });
   res.json({ copiados, semana_dia: para });

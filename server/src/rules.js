@@ -31,6 +31,11 @@ export const turnoPorHora = (hora) => {
   const t = segundos(hora);
   return t <= 7 * 3600 ? 1 : t <= 10 * 3600 ? 2 : 3;
 };
+/**
+ * Programação fixa de produto ESPECIAL (de produção): produz 1 dia antes; o turno depende do dia da ENTREGA
+ * (semana_dia 1=Dom … 7=Sáb): domingo e segunda → 2º turno; terça a sábado → 3º turno.
+ */
+export const producaoEspecialFixa = (semanaDia) => ({ producao_dias: 1, producao_turno: Number(semanaDia) === 1 || Number(semanaDia) === 2 ? 2 : 3 });
 /** Carga (1ª, 2ª, 3ª) pela hora de entrega. */
 export const cargaPorHora = (hora) => {
   const t = segundos(hora);
