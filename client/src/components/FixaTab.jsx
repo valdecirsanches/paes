@@ -2,7 +2,7 @@ import { ehFabrica } from '../lib/perfil.js';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../api.js';
 import {
-  ACOMODACOES, DIAS, EXTRAS, bool, cargaPorHora, descricaoExpedicao, producaoEspecialFixa, fmtMoeda, fmtQtde, hhmm, semanaDia, turnoPorHora,
+  ACOMODACOES, DIAS, EXTRAS, bool, cargaPorHora, descricaoExpedicao, aplicaRegraFixa, fmtMoeda, fmtQtde, hhmm, semanaDia, turnoPorHora,
 } from '../lib/rules.js';
 import * as imp from '../lib/print.js';
 import { BuscaProduto, Modal } from './ui.jsx';
@@ -77,8 +77,7 @@ export default function FixaTab({ status, roteiros, onChanged, notify, onEditand
     if (!base) return d;
     let n = { ...base, ...mud };
     if ('hora' in mud && n.hora) n = { ...n, producao_turno: turnoPorHora(n.hora), carga: cargaPorHora(n.hora) };
-    // regra do produto ESPECIAL (de produção): 1 dia antes; domingo/segunda → 2º turno, terça a sábado → 3º (vale ao digitar produto ou hora; turno/dias escolhidos à mão ficam como o usuário pôs)
-    if (bool(n.produto_producao) && bool(n.produto_especial) && !('producao_turno' in mud) && !('producao_dias' in mud) && ('hora' in mud || 'id_produto' in mud)) n = { ...n, ...producaoEspecialFixa(n.semana_dia ?? dia) };
+    n = aplicaRegraFixa(n, mud, dia); // produto especial de produção: 1 dia antes; dom/seg 2º turno, ter–sáb 3º (vale a qualquer edição; turno/dia mexido à mão fica)
     if (Object.keys(mud).some((k) => k.startsWith('extra_'))) n = { ...n, produto_descricao_expedicao: descricaoExpedicao(n.referencia_descricao, n) };
     return n;
   });
@@ -116,7 +115,7 @@ export default function FixaTab({ status, roteiros, onChanged, notify, onEditand
   const resolverCodigo = async (codigo) => {
     const c = String(codigo ?? '').trim();
     if (!c || c === '0') { setModal({ tipo: 'busca' }); return; }
-    if (c === (item?.produto_codigo ?? '') && !novo) return;
+    if (c === (item?.produto_codigo ?? '') && !novo) { editar({ id_produto: item.id_produto }); return; } // mesmo produto redigitado: reaplica a regra de produção do especial
     if (novo && c === (draft?.produto_codigo ?? '') && draft?.id_produto) { avisaExistente(c, draft.produto_descricao_original || c); return; }
     try { aplicarProduto(await api.get(`/produtos/codigo/${encodeURIComponent(c)}${status?.id_cliente ? `?cliente=${status.id_cliente}` : ""}`)); } catch { notify.erro('Produto não encontrado!!!'); foca('codigo'); }
   };

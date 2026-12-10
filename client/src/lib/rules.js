@@ -38,6 +38,19 @@ const seg = (h) => { const [a = 0, b = 0, c = 0] = String(h).split(':').map(Numb
 export const turnoPorHora = (h) => (seg(h) <= 7 * 3600 ? 1 : seg(h) <= 10 * 3600 ? 2 : 3);
 /** Fixa de produto ESPECIAL (de produção): 1 dia antes; domingo/segunda (semana_dia 1/2) → 2º turno; terça a sábado → 3º turno. */
 export const producaoEspecialFixa = (semanaDia) => ({ producao_dias: 1, producao_turno: Number(semanaDia) === 1 || Number(semanaDia) === 2 ? 2 : 3 });
+/**
+ * Rascunho de item da fixa depois de uma edição `mud`: produto especial de produção segue a regra (1 dia antes; dom/seg 2º, ter–sáb 3º).
+ * Mexer SÓ no select de turno ou de dia de produção marca o item como manual (não é mais sobrescrito); trocar o produto volta ao automático.
+ */
+export function aplicaRegraFixa(n, mud, dia) {
+  const ks = Object.keys(mud); const manual = ks.length === 1 && (ks[0] === 'producao_turno' || ks[0] === 'producao_dias');
+  let r = n;
+  if ('id_produto' in mud && !manual) r = { ...r, turnoManual: false };
+  const on = (v) => v === true || v === 'True' || v === 1 || v === '1';
+  if (on(r.produto_producao) && on(r.produto_especial) && !r.turnoManual && !manual) r = { ...r, ...producaoEspecialFixa(r.semana_dia ?? dia) };
+  if (manual) r = { ...r, turnoManual: true };
+  return r;
+}
 export const cargaPorHora = (h) => (seg(h) < 8 * 3600 ? 1 : seg(h) < 11 * 3600 ? 2 : 3);
 
 /** Descrição para expedição = referência + opções marcadas. */
