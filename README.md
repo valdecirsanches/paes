@@ -1027,6 +1027,10 @@ As abas **Programação diária / Programação fixa / Reclamações** saíram d
 4. Chaves, layouts, certificado A3 e XMLs ficam no volume `dados` (sobrevivem às atualizações). Para a pasta de XML/PDF usar um caminho do host, troque o volume por um *bind mount*.
 5. O **agente de impressão** continua rodando no Windows (fora do Docker); aponte `AGENTE_URL`/`AGENTE_TOKEN` no `.env`. Pasta de rede dos XMLs (`NFE_ARQUIVOS_DIR`) precisa estar montada no container para a API enxergá-la.
 
+## Fase 489 — Cadastro de produtos: "Linha de produção" marcada por padrão
+
+Produto novo (Incluir) já abre com `produto_producao = True`; para mercadoria o usuário desmarca. Só vale para cadastros novos — produtos existentes não mudam.
+
 ## Fase 488 — Fixa: regra do especial também ao alterar item gravado
 
 A fase 487 só reaplicava a regra ao trocar produto ou hora; em um item já gravado (F3 Alterar) nada mudava na tela. Além disso, ao escolher o produto o `editar` recebia `producao_dias` na mesma edição e a regra era pulada. Agora `aplicaRegraFixa()` (client/src/lib/rules.js, testada) reaplica a regra em qualquer edição (produto especial e de produção → 1 dia antes e turno pelo dia da entrega), e redigitar o mesmo código também. Se o usuário escolher turno/dia de produção à mão, esse item não é mais sobrescrito (só mexer no select de turno/dia marca `turnoManual` no rascunho; não vai ao servidor; trocar o produto volta ao automático).
