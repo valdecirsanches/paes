@@ -32,7 +32,7 @@ function urlArquivo(e, nota) {
   return null;
 }
 /** Eventos da nota (autorização, cancelamento, CC-e, rejeições…): cada dado da resposta da API na sua coluna. */
-export function EventosTabela({ eventos, nota, onArquivo }) {
+export function EventosTabela({ eventos, nota, onArquivo, onVerNota }) {
   return (
     <table className="grade nfe-ev">
       <thead><tr><th>Data</th><th>Evento</th><th>Situação</th><th>Código</th><th>Protocolo</th><th>Resposta / motivo</th><th>Observação</th><th>Arquivo</th></tr></thead>
@@ -49,7 +49,7 @@ export function EventosTabela({ eventos, nota, onArquivo }) {
               <td>{ruim ? <span className="ev-st ruim">✖ Recusado</span> : ok ? <span className="ev-st ok">✔ Registrado</span> : <span className="ev-st">—</span>}</td>
               <td className="n">{e.codigo_status ?? ''}</td>
               <td className="nowrap">{e.protocolo ?? ''}</td>
-              <td>{e.resposta}</td>
+              <td>{e.resposta}{e.idNotaRef && onVerNota && <button type="button" className="fs-link" style={{ marginLeft: 8 }} title="Abre esta nota em outra tela, sem perder a pesquisa" onClick={() => onVerNota(e.idNotaRef)}>↗ Abrir nota</button>}</td>
               <td>{e.obs}</td>
               <td>{url ? <button type="button" className="fs-link" onClick={() => onArquivo(url)}>📄 Abrir</button> : ''}</td>
             </tr>

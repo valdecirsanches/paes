@@ -1279,7 +1279,7 @@ export default function NFe({ onFechar }) {
                       <p><b>Total: {origem.nota?.nf_valor_total}</b></p>
                     </div>
                   </Modal>}
-                  {modalNota === 'eventos' && nota && <Modal titulo={`Eventos da NFe ${nota.nfe_numero || ''}`} onFechar={() => setModalNota(null)} largo><div className="nfe-eventos rolagem"><EventosTabela eventos={eventos} nota={nota} onArquivo={(url) => abrirArquivo(url).catch((e) => notificar('erro', e.message))} /></div></Modal>}
+                  {modalNota === 'eventos' && nota && <Modal titulo={`Eventos da NFe ${nota.nfe_numero || ''}`} onFechar={() => setModalNota(null)} largo><div className="nfe-eventos rolagem"><EventosTabela eventos={eventos} nota={nota} onArquivo={(url) => abrirArquivo(url).catch((e) => notificar('erro', e.message))} onVerNota={(id) => { setModalNota(null); verOriginal(id); }} /></div></Modal>}
                 </>
               )}
 

@@ -1,4 +1,5 @@
 [
+  {"fase": 495, "itens": ["Eventos da NFe: botão 'Abrir nota' na devolução abre a nota ligada em outra tela, mantendo a pesquisa"]},
   {"fase": 494, "itens": ["Eventos da NFe: devolução mostra o número da NF (e a situação) em vez do id interno, inclusive nos eventos antigos"]},
   {"fase": 493, "itens": ["Devolução: ao cancelar ou excluir a nota de devolução, a nota original deixa de ficar DEVOLVIDA e volta a AUTORIZADA", "Nota marcada DEVOLVIDA sem devolução autorizada ganha o botão 'Voltar para AUTORIZADA'", "Evento da devolução passa a registrar o número da NF (e não só o id interno) na autorização", "Nova conferência de devoluções (API /nfe/devolucoes/conferencia)"]},
   {"fase": 492, "itens": ["NF-e: status DEVOLVIDA de verdade (filtro \"Devolvidas\", devolução total grava DEVOLVIDA, dashboard) — o nome antigo DEVOLVIDO continua sendo entendido. Pesquisar pelo Nº da NFe agora também encontra notas devolvidas."]},
