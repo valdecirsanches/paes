@@ -57,3 +57,34 @@ test('devolucoesDe: lista as devoluções que referenciam a nota; sem chave vál
   assert.equal(r.length, 1); assert.equal(r[0].id, 9); assert.equal(r[0].numero, 55);
   assert.deepEqual(await devolucoesDe({ id: 1, nfe_chave: '' }, { query: () => { throw new Error('não deveria consultar'); } }), []);
 });
+
+import { situacaoDevolucao, reavaliaOriginal, conferenciaDevolucoes } from '../src/services/devolucaoRef.js';
+const CH = '3'.repeat(44);
+test('situacaoDevolucao cobre os casos da conferência', () => {
+  const o = { nf_valor_total: 100 };
+  assert.equal(situacaoDevolucao(o, []), 'SEM_DEVOLUCAO');
+  assert.equal(situacaoDevolucao(o, [{ status_e: 'CANCELADA', nf_valor_total: 100 }]), 'NAO_AUTORIZADA');
+  assert.equal(situacaoDevolucao(o, [{ status_e: 'PENDENTE', nf_valor_total: 100 }]), 'PENDENTE');
+  assert.equal(situacaoDevolucao(o, [{ status_e: 'AUTORIZADA', nf_valor_total: 100 }]), 'OK');
+  assert.equal(situacaoDevolucao(o, [{ status_e: 'AUTORIZADA', nf_valor_total: 90 }]), 'VALOR_DIFERENTE');
+  assert.equal(situacaoDevolucao(o, [{ status_e: 'AUTORIZADA', nf_valor_total: 100 }, { status_e: 'AUTORIZADA', nf_valor_total: 100 }]), 'DUPLICADA');
+});
+const dbReav = (orig, devs) => { const log = []; return { log, async query(sql, p) {
+  if (/^select id, nfe_numero, nfe_chave/.test(sql)) return [[orig]];
+  if (/from tb_nfe_referencia/.test(sql)) return [devs];
+  log.push([sql, p]); return [{}];
+} }; };
+test('reavaliaOriginal: sem devolução ativa volta a AUTORIZADA e registra evento; com ativa não mexe', async () => {
+  const orig = { id: 1, nfe_numero: 10, nfe_chave: CH, status_e: 'DEVOLVIDA', nf_valor_total: 100 };
+  const eventos = [];
+  const ev = async (_db, id, nome) => eventos.push([id, nome]);
+  const d1 = dbReav(orig, [{ id: 2, status_e: 'CANCELADA' }]);
+  assert.equal(await reavaliaOriginal(1, { evento: ev, db: d1 }), true);
+  assert.ok(d1.log.some(([s]) => /status_e = 'AUTORIZADA'/.test(s)));
+  assert.deepEqual(eventos, [[1, 'DEVOLUCAO DESFEITA']]);
+  const d2 = dbReav(orig, [{ id: 3, status_e: 'AUTORIZADA' }]);
+  assert.equal(await reavaliaOriginal(1, { evento: ev, db: d2 }), false);
+  assert.equal(d2.log.length, 0);
+  const d3 = dbReav({ ...orig, status_e: 'AUTORIZADA' }, []);
+  assert.equal(await reavaliaOriginal(1, { db: d3 }), false);
+});

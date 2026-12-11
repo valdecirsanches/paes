@@ -1197,6 +1197,14 @@ export default function NFe({ onFechar }) {
                                 {ref && !refEditando && <button type="button" className="nc-b perigo" disabled={!pendente || ocupado} onClick={apagarRef}>🗑 Excluir</button>}
                               </span>
                             </h4>
+                            {['DEVOLVIDA', 'DEVOLVIDO'].includes(nota.status_e) && analise && !analise.devolucoes.some((d) => ['AUTORIZADA', 'PENDENTE'].includes(d.status)) && (
+                              <div className="nc-dev" role="group" aria-label="Nota devolvida sem devolução">
+                                <div className="nc-dev-card erro">
+                                  <b>⚠ Marcada como DEVOLVIDA, mas sem nota de devolução autorizada</b>
+                                  <button type="button" className="nc-b" style={{ marginLeft: 8 }} disabled={ocupado} onClick={() => acao(async () => { if (!(await confirmar('Esta nota não tem devolução autorizada nem pendente.\n\nVoltar o status para AUTORIZADA?'))) return; await api.post(`/nfe/${nota.id}/desfazer-devolvida`, {}); cacheDet.current.clear(); recarregaDetalhe.current?.(nota.id); notificar('ok', 'Nota voltou a AUTORIZADA.'); })}>↩ Voltar para AUTORIZADA</button>
+                                </div>
+                              </div>
+                            )}
                             {analise?.devolucoes?.length > 0 && (
                               <div className="nc-dev" role="group" aria-label="Devoluções desta nota">
                                 {analise.devolucoes.map((d) => (

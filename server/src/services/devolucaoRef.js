@@ -71,3 +71,60 @@ export async function devolucoesDe(nfe, db = pool) {
   const [rows] = await db.query('select distinct n.id, n.nfe_numero, n.nfe_serie, n.data_emissao, n.nf_valor_total, n.status_e from tb_nfe_referencia r join tb_nfe n on n.id = r.id_nfe where r.refNFe = ? and n.id <> ? order by n.id desc limit 20', [chave, nfe.id]);
   return rows.map(resumo);
 }
+
+// ------------------------------------------------------------------ conferência original ↔ devolução (fase 493)
+const ATIVAS = ['AUTORIZADA', 'PENDENTE'];
+const EH_DEVOLVIDA = ['DEVOLVIDA', 'DEVOLVIDO'];
+
+/** Situação de uma nota devolvida, dadas as notas que a referenciam (cada uma com status_e e nf_valor_total). */
+export function situacaoDevolucao(original, devolucoes) {
+  const aut = devolucoes.filter((d) => d.status_e === 'AUTORIZADA');
+  if (aut.length > 1) return 'DUPLICADA';
+  if (aut.length === 1) return Math.abs(num(aut[0].nf_valor_total) - num(original.nf_valor_total)) > 0.005 ? 'VALOR_DIFERENTE' : 'OK';
+  if (devolucoes.some((d) => d.status_e === 'PENDENTE')) return 'PENDENTE';
+  if (devolucoes.length) return 'NAO_AUTORIZADA';
+  return 'SEM_DEVOLUCAO';
+}
+
+/** Notas ORIGINAIS referenciadas por uma nota de devolução (pela chave) que estão marcadas como devolvidas. */
+export async function originaisDaDevolucao(idDevolucao, db = pool) {
+  const [rows] = await db.query(
+    `select distinct o.id, o.nfe_numero from tb_nfe_referencia r join tb_nfe o on o.nfe_chave = r.refNFe
+      where r.id_nfe = ? and o.id <> ? and o.status_e in (?, ?)`, [idDevolucao, idDevolucao, ...EH_DEVOLVIDA]);
+  return rows;
+}
+
+/** Notas que referenciam a chave da original (exceto ela mesma e `ignorarId`). */
+async function devolucoesAtivasDe(original, ignorarId, db) {
+  const [rows] = await db.query(
+    'select distinct n.id, n.nfe_numero, n.status_e, n.nf_valor_total from tb_nfe_referencia r join tb_nfe n on n.id = r.id_nfe where r.refNFe = ? and n.id <> ? and n.id <> ?',
+    [dig(original.nfe_chave), original.id, ignorarId ?? 0]);
+  return rows;
+}
+
+/** Se a original está DEVOLVIDA mas não sobrou nenhuma devolução autorizada/pendente, volta a AUTORIZADA e registra o evento.
+ *  `evento(db, id, nome, {resposta, obs})` é injetado pela rota. Devolve true se desfez. */
+export async function reavaliaOriginal(idOriginal, { ignorarId = 0, motivo = '', evento = null, db = pool } = {}) {
+  const [[o]] = await db.query('select id, nfe_numero, nfe_chave, status_e, nf_valor_total from tb_nfe where id = ?', [idOriginal]);
+  if (!o || !EH_DEVOLVIDA.includes(o.status_e)) return false;
+  const ativas = (await devolucoesAtivasDe(o, ignorarId, db)).filter((d) => ATIVAS.includes(d.status_e));
+  if (ativas.length) return false;
+  await db.query("update tb_nfe set status_e = 'AUTORIZADA' where id = ?", [o.id]);
+  if (evento) await evento(db, o.id, 'DEVOLUCAO DESFEITA', { resposta: 'Nota voltou a AUTORIZADA: não há devolução autorizada/pendente.', obs: motivo });
+  return true;
+}
+
+/** Lista para conferência: cada nota devolvida com suas devoluções e a situação. `somenteProblemas` esconde as OK. */
+export async function conferenciaDevolucoes({ somenteProblemas = true, limite = 500 } = {}, db = pool) {
+  const [origs] = await db.query(
+    `select id, nfe_numero, nfe_serie, data_emissao, cliente_razao_social, nf_valor_total, nfe_chave, status_e from tb_nfe
+      where status_e in (?, ?) order by data_emissao desc, id desc limit ${Math.min(Number(limite) || 500, 5000)}`, EH_DEVOLVIDA);
+  const out = [];
+  for (const o of origs) {
+    const devs = dig(o.nfe_chave).length === 44 ? await devolucoesAtivasDe(o, 0, db) : [];
+    const situacao = situacaoDevolucao(o, devs);
+    if (somenteProblemas && situacao === 'OK') continue;
+    out.push({ ...resumo(o), situacao, devolucoes: devs.map((d) => ({ id: d.id, numero: d.nfe_numero, status: d.status_e, valor: num(d.nf_valor_total) })) });
+  }
+  return out;
+}

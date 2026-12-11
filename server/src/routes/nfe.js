@@ -25,7 +25,7 @@ import { limpaIncompletas, listaIncompletas } from '../services/nfeResiduos.js';
 import { limpa as limpaTributo } from './tributos.js';
 import { auditaTributos } from '../services/auditaTributos.js';
 import { migraPastasXml } from '../services/migraXmlPastas.js';
-import { analisaReferencias, candidatasOriginal, devolucoesDe, errosDaAnalise } from '../services/devolucaoRef.js';
+import { analisaReferencias, candidatasOriginal, conferenciaDevolucoes, devolucoesDe, errosDaAnalise, originaisDaDevolucao, reavaliaOriginal } from '../services/devolucaoRef.js';
 
 const router = Router();
 
@@ -304,11 +304,13 @@ router.delete('/:id', async (req, res) => {
     const [[n]] = await c.query('select id, status_e from tb_nfe where id = ? for update', [id]);
     if (!n) throw notFound('Nota');
     if (['AUTORIZADA', 'CANCELADA'].includes(n.status_e)) throw invalid('Nota autorizada/cancelada não pode ser apagada (guarda fiscal).');
+    const originais = await originaisDaDevolucao(id, c); // devolução apagada: a nota original deixa de ficar DEVOLVIDA
     await c.query('delete from tb_nfe_itens where id_nfe = ?', [id]);
     await c.query('delete from tb_nfe_detalhes where id_nfe = ?', [id]);
     await c.query("update tb_comandas set status = 'PROCESSADO', id_nfe = 0, id_nota_fiscal = 0 where id_nfe = ?", [id]);
     await c.query('delete from tb_receita where id_nfe = ?', [id]);
     await c.query('delete from tb_nfe where id = ?', [id]);
+    for (const o of originais) await reavaliaOriginal(o.id, { ignorarId: id, motivo: `Devolução (id ${id}) excluída`, evento, db: c });
   });
   res.json({ ok: true });
 });
@@ -319,6 +321,20 @@ const ambienteCfg = (cfg) => (Number(cfg.nfe_configuracoes_webservice_ambiente) 
 const campoNumero = (amb) => (Number(amb) === 1 ? 'nfe_numero' : 'nfe_numero_hom');
 const ultimoNumero = (cfg, amb = ambienteCfg(cfg)) => Number(cfg[campoNumero(amb)] || 0);
 const ehAdmin = (req) => String(req.user?.usuario ?? '').toUpperCase() === 'SANCHES';
+
+/** Conferência: notas devolvidas × devoluções (situação OK, SEM_DEVOLUCAO, NAO_AUTORIZADA, VALOR_DIFERENTE, DUPLICADA, PENDENTE). ?todas=1 inclui as OK. */
+router.get('/devolucoes/conferencia', async (req, res) => {
+  res.json(await conferenciaDevolucoes({ somenteProblemas: req.query.todas !== '1' }));
+});
+/** Desfaz o status DEVOLVIDA de uma nota que não tem devolução autorizada/pendente (volta a AUTORIZADA). */
+router.post('/:id/desfazer-devolvida', async (req, res) => {
+  const id = idValido(req.params.id);
+  const n = await getNfe(id);
+  if (!['DEVOLVIDA', 'DEVOLVIDO'].includes(n.status_e)) throw invalid('A nota não está DEVOLVIDA.');
+  const feito = await tx((c) => reavaliaOriginal(id, { motivo: `Desfeito manualmente por ${req.user?.usuario ?? ''}`, evento, db: c }));
+  if (!feito) throw invalid('Existe devolução autorizada ou pendente ligada a esta nota: o status DEVOLVIDA está correto.');
+  res.json({ ok: true, mensagem: 'Nota voltou a AUTORIZADA.' });
+});
 
 /** Devolução total (bDevolucaoNFeClick): cria a nota de entrada CFOP 1202 referenciando a original, que vira DEVOLVIDA. */
 router.post('/:id/devolucao', async (req, res) => {
@@ -344,7 +360,7 @@ router.post('/:id/devolucao', async (req, res) => {
     await c.query("update tb_nfe set status_e = 'DEVOLVIDA', nfe_email_enviado = null, nfe_impresso = null where id = ?", [id]);
     await c.query('insert into tb_nfe_referencia set id_nfe = ?, refNFe = ?', [r.insertId, o.nfe_chave]);
     await c.query("update tb_comandas set status = 'PROCESSADO', id_nfe = 0, id_nota_fiscal = 0 where id_nfe = ?", [id]);
-    await evento(c, id, 'DEVOLUCAO', { resposta: `Nota de devolução ${r.insertId} gerada`, obs: copia.texto_corpo });
+    await evento(c, id, 'DEVOLUCAO', { resposta: `Nota de devolução (id interno ${r.insertId}) gerada — o nº da NF sai na autorização`, obs: copia.texto_corpo });
     return r.insertId;
   });
   res.status(201).json({ ok: true, id: novo, mensagem: 'Nota de devolução criada (PENDENTE). Confira e autorize.' });
@@ -1288,6 +1304,7 @@ async function gravaAutorizada(id, cfg, doc, { ambiente, numero, usuario, increm
       nfe_numero: Number(String(doc.chaveAcesso).slice(25, 34)) || numero, usuario_autorizacao_nfe: await usuarioNfe(pool, usuario), nfe_recibo_datahora: quando, nfe_protocolo: txt(doc.protocolo), nfe_protocolo_data_hora: quando,
     }, id]);
     if (incrementa) { const col = campoNumero(ambiente); await c.query(`update tb_nfe_config set ${col} = greatest(${col}, ?) where id = ?`, [numero, cfg.id]); } // incrementa o número da nota fiscal
+    for (const o of await originaisDaDevolucao(id, c)) await evento(c, o.id, 'DEVOLUCAO', { resposta: `Devolução autorizada: NF ${Number(String(doc.chaveAcesso).slice(25, 34)) || numero}`, obs: `id interno ${id}` });
     await evento(c, id, 'AUTORIZACAO', { resposta: txt(doc.motivoRetorno) || 'Autorizado o uso da NF-e', retorno: JSON.stringify({ ...doc, xmlBase64: undefined, danfePdfBase64: undefined }), obs: `NFe ${numero}`, xml: xmlFile });
   });
   if ((!xmlFile || !pdfFile) && doc.id) { // a resposta veio sem XML ou DANFE: busca na API para o sistema antigo achar os dois arquivos nos campos da nota
@@ -1439,10 +1456,12 @@ router.post('/:id/cancelar', async (req, res) => {
   let xml = '';
   try { const x = await api.chamar('GET', `/api/nfe/${docId}/cancelamento.xml`, { binario: true }); if (x.status === 200) xml = await gravaArquivo(cfg.cnpj, Number(cfg.nfe_configuracoes_webservice_ambiente) === 1 ? 1 : 2, `${nfe.nfe_chave}-cancelamento.xml`, x.buffer); } catch { /* guarda do XML é melhor esforço */ }
   await tx(async (c) => {
+    const originais = await originaisDaDevolucao(id, c); // devolução cancelada: a original volta a AUTORIZADA
     await evento(c, id, 'CANCELAMENTO', { resposta: motivo(b), retorno: JSON.stringify(b), obs: just, xml });
     await c.query("update tb_nfe set status_e = 'CANCELADA', nfe_cancelamento_justificativa = ? where id = ?", [just, id]);
     await c.query("update tb_comandas set status = 'PROCESSADO', id_nfe = 0, id_nota_fiscal = 0 where id_nfe = ?", [id]);
     await c.query('delete from tb_receita where id_nfe = ?', [id]);
+    for (const o of originais) await reavaliaOriginal(o.id, { ignorarId: id, motivo: `Devolução NF ${nfe.nfe_numero || id} cancelada`, evento, db: c });
   });
   res.json({ ok: true, mensagem: 'NFe C A N C E L A D A com sucesso!', protocolo: b.protocoloEvento });
 });

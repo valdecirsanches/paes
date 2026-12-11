@@ -1027,6 +1027,14 @@ As abas **Programação diária / Programação fixa / Reclamações** saíram d
 4. Chaves, layouts, certificado A3 e XMLs ficam no volume `dados` (sobrevivem às atualizações). Para a pasta de XML/PDF usar um caminho do host, troque o volume por um *bind mount*.
 5. O **agente de impressão** continua rodando no Windows (fora do Docker); aponte `AGENTE_URL`/`AGENTE_TOKEN` no `.env`. Pasta de rede dos XMLs (`NFE_ARQUIVOS_DIR`) precisa estar montada no container para a API enxergá-la.
 
+## Fase 493 — Conferência de devoluções (original ↔ nota de devolução)
+
+Diagnóstico nos dados reais: a original virava DEVOLVIDA assim que a devolução era criada (PENDENTE) e nunca voltava se a devolução fosse cancelada/excluída; o evento mostrava o id interno e não o nº da NF.
+- Cancelar ou excluir a nota de devolução faz a original voltar a AUTORIZADA (se não houver outra devolução autorizada/pendente), com evento `DEVOLUCAO DESFEITA`.
+- Botão "Voltar para AUTORIZADA" na nota DEVOLVIDA sem devolução autorizada/pendente (`POST /nfe/:id/desfazer-devolvida`).
+- Autorização da devolução registra na original o evento "Devolução autorizada: NF nº".
+- `GET /nfe/devolucoes/conferencia[?todas=1]`: situação OK / SEM_DEVOLUCAO / NAO_AUTORIZADA / VALOR_DIFERENTE / DUPLICADA / PENDENTE.
+
 ## Fase 492 — Status DEVOLVIDA no banco e na pesquisa por número
 
 O banco passou a ter `status_e = 'DEVOLVIDA'`, mas o filtro "Devolvidas" mandava `DEVOLVIDO` e a **busca pelo Nº da NFe** só olhava autorizadas/canceladas/inutilizadas — por isso a 71591 não aparecia (mesmo existindo no DBeaver). Agora: filtro e devolução total usam `DEVOLVIDA`; todas as leituras (filtros, busca por número, dashboard, devolução/WhatsApp, relatório de NFEs) aceitam **também o nome antigo `DEVOLVIDO`** (`comDevolvida()` em routes/nfe.js), e a busca por número inclui devolvidas. Para padronizar as notas antigas: `update tb_nfe set status_e = 'DEVOLVIDA' where status_e = 'DEVOLVIDO';` (só se a coluna aceitar o valor).
