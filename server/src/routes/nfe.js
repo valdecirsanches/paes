@@ -927,10 +927,10 @@ export async function numeraDevolucaoNoEvento(eventos, db = pool) {
   const por = new Map(rows.map((n) => [Number(n.id), n]));
   return eventos.map((e) => {
     const m = re.exec(String(e.resposta ?? ''));
-    if (!m) { const i = idDe(e); return i && por.has(Number(i)) ? { ...e, idNotaRef: Number(i) } : e; }
+    if (!m) { const i = idDe(e); return i && por.has(Number(i)) ? { ...e, idNotaRef: Number(i), numeroNotaRef: por.get(Number(i)).nfe_numero || undefined } : e; }
     const n = por.get(Number(m[1]));
     const rotulo = !n ? 'nota excluída' : n.nfe_numero ? `NF ${n.nfe_numero}${n.nfe_serie ? `/${n.nfe_serie}` : ''} · ${n.status_e === 'DEVOLVIDO' ? 'DEVOLVIDA' : n.status_e}` : `ainda sem número · ${n.status_e}`;
-    return { ...e, idNotaRef: n ? Number(n.id) : undefined, resposta: String(e.resposta).replace(re, `Nota de devolução${m[2]}: ${rotulo}`) };
+    return { ...e, idNotaRef: n ? Number(n.id) : undefined, numeroNotaRef: n?.nfe_numero || undefined, resposta: String(e.resposta).replace(re, `Nota de devolução${m[2]}: ${rotulo}`) };
   });
 }
 const eventosDaNota = async (id) => { const [r] = await pool.query(SQL_EVENTOS, [id]); return numeraDevolucaoNoEvento(r.map((e) => { const x = enriquece(e); return { ...x, arquivo: arquivoDoEvento(x) }; })); };

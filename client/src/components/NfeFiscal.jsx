@@ -49,7 +49,7 @@ export function EventosTabela({ eventos, nota, onArquivo, onVerNota }) {
               <td>{ruim ? <span className="ev-st ruim">✖ Recusado</span> : ok ? <span className="ev-st ok">✔ Registrado</span> : <span className="ev-st">—</span>}</td>
               <td className="n">{e.codigo_status ?? ''}</td>
               <td className="nowrap">{e.protocolo ?? ''}</td>
-              <td>{e.resposta}{e.idNotaRef && onVerNota && <button type="button" className="fs-link" style={{ marginLeft: 8 }} title="Abre esta nota em outra tela, sem perder a pesquisa" onClick={() => onVerNota(e.idNotaRef)}>↗ Abrir nota</button>}</td>
+              <td>{e.resposta}{e.idNotaRef && onVerNota && <button type="button" className="fs-link" style={{ marginLeft: 8 }} title="Abre esta nota em uma nova aba, pesquisada pelo número, sem perder a pesquisa atual" onClick={() => onVerNota(e.idNotaRef, e.numeroNotaRef)}>↗ Abrir nota</button>}</td>
               <td>{e.obs}</td>
               <td>{url ? <button type="button" className="fs-link" onClick={() => onArquivo(url)}>📄 Abrir</button> : ''}</td>
             </tr>

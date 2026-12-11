@@ -1,4 +1,4 @@
-import { CHAVE_NFE_FOCO } from '../lib/abrirNfe.js';
+import { CHAVE_NFE_BUSCA, CHAVE_NFE_FOCO, abrirNfeEmNovaAba } from '../lib/abrirNfe.js';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../api.js';
 import { Modal } from '../components/ui.jsx';
@@ -205,7 +205,10 @@ function DoTributo({ atual, trib, valor, norm = (x) => x, liberado = false }) {
 }
 
 export default function NFe({ onFechar }) {
-  const [f, setF] = useState({ periodo: true, campo: 'emissao', d1: hoje(), d2: hoje(), cli: false, cliente: '', st: ST_INICIAL, nfe1: '', nfe2: '', ref: '' });
+  const [f, setF] = useState(() => {
+    let busca = ''; try { busca = sessionStorage.getItem(CHAVE_NFE_BUSCA) || ''; sessionStorage.removeItem(CHAVE_NFE_BUSCA); } catch { /* sem storage */ } // aba aberta por "Abrir nota": já pesquisa pelo número
+    return { periodo: true, campo: 'emissao', d1: hoje(), d2: hoje(), cli: false, cliente: '', st: ST_INICIAL, nfe1: busca, nfe2: '', ref: '' };
+  });
   const [clientes, setClientes] = useState([]);
   const [extras, setExtras] = useState(() => { try { return JSON.parse(localStorage.getItem('nfe_colunas_extras') || '[]'); } catch { return []; } }); // colunas opcionais da grade escolhidas pelo usuário
   const [menuCols, setMenuCols] = useState(null); // { x, y } do menu de colunas (posição fixa, fora da rolagem)
@@ -1279,7 +1282,7 @@ export default function NFe({ onFechar }) {
                       <p><b>Total: {origem.nota?.nf_valor_total}</b></p>
                     </div>
                   </Modal>}
-                  {modalNota === 'eventos' && nota && <Modal titulo={`Eventos da NFe ${nota.nfe_numero || ''}`} onFechar={() => setModalNota(null)} largo><div className="nfe-eventos rolagem"><EventosTabela eventos={eventos} nota={nota} onArquivo={(url) => abrirArquivo(url).catch((e) => notificar('erro', e.message))} onVerNota={(id) => { setModalNota(null); verOriginal(id); }} /></div></Modal>}
+                  {modalNota === 'eventos' && nota && <Modal titulo={`Eventos da NFe ${nota.nfe_numero || ''}`} onFechar={() => setModalNota(null)} largo><div className="nfe-eventos rolagem"><EventosTabela eventos={eventos} nota={nota} onArquivo={(url) => abrirArquivo(url).catch((e) => notificar('erro', e.message))} onVerNota={(id, numero) => { if (numero) { abrirNfeEmNovaAba(numero); return; } setModalNota(null); verOriginal(id); }} /></div></Modal>}
                 </>
               )}
 

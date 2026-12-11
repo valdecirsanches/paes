@@ -17,6 +17,7 @@ import RelatorioNfes from './screens/RelatorioNfes.jsx';
 import NfsConfirmadas from './screens/NfsConfirmadas.jsx';
 import Faturamento from './screens/Faturamento.jsx';
 import NFe from './screens/NFe.jsx';
+import { CHAVE_NFE_BUSCA, numeroNfeDaUrl } from './lib/abrirNfe.js';
 import Comandas from './screens/Comandas.jsx';
 import Tributos from './screens/Tributos.jsx';
 import { statusAgente, lerMapa, AGENTE } from './lib/impressora.js';
@@ -122,6 +123,7 @@ export default function App() {
   const [saude, setSaude] = useState(null);
   const [impr, setImpr] = useState(null); // estado do agente de impressão desta estação
   const [ambiente, setAmbiente] = useState(null); // 1 produção · 2 homologação (emissão de NFe)
+  const nfeDaUrl = useRef(numeroNfeDaUrl()); // aba aberta por "Abrir nota": ?nfe=NÚMERO
   const [usuario, setUsuario] = useState(null); // null = sem sessão (tela de login)
   useEffect(() => { if (usuario) carregaFundo(); }, [usuario, carregaFundo]);
   const [verificando, setVerificando] = useState(true);
@@ -200,7 +202,7 @@ export default function App() {
   };
   
   useEffect(() => aoPedirConflitos(() => abrir('conflitos')), []); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { if (usuario && !usuario.fabrica) abrir('dashboard'); }, [usuario?.usuario]); // ao entrar, o Dashboard é a primeira tela (some só se o usuário fechar a aba)
+  useEffect(() => { if (usuario && !usuario.fabrica) { if (nfeDaUrl.current) { try { sessionStorage.setItem(CHAVE_NFE_BUSCA, nfeDaUrl.current); } catch { /* sem storage */ } nfeDaUrl.current = ''; abrir('nfe'); } else abrir('dashboard'); } }, [usuario?.usuario]); // ao entrar, o Dashboard é a primeira tela (some só se o usuário fechar a aba)
 
   const naFabrica = Boolean((usuario?.fabrica || (usuario && ambas && modoFab)) && !bloqueio);
   setFabrica(naFabrica); // perfil Fábrica (só consulta, sem botões de ajuste) vale apenas na janela da Fábrica; o Faturamento fica liberado
