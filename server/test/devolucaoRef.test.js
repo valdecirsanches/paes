@@ -88,3 +88,11 @@ test('reavaliaOriginal: sem devolução ativa volta a AUTORIZADA e registra even
   const d3 = dbReav({ ...orig, status_e: 'AUTORIZADA' }, []);
   assert.equal(await reavaliaOriginal(1, { db: d3 }), false);
 });
+
+import { numeraDevolucaoNoEvento } from '../src/routes/nfe.js';
+test('numeraDevolucaoNoEvento troca o id interno pelo nº da NF', async () => {
+  const db = { async query() { return [[{ id: 77288, nfe_numero: 71786, nfe_serie: 1, status_e: 'AUTORIZADA' }]]; } };
+  const [a, b] = await numeraDevolucaoNoEvento([{ resposta: 'Nota de devolução 77288 gerada' }, { resposta: 'outro' }], db);
+  assert.equal(a.resposta, 'Nota de devolução gerada: NF 71786/1 · AUTORIZADA');
+  assert.equal(b.resposta, 'outro');
+});

@@ -916,7 +916,21 @@ router.get('/:id/detalhe', async (req, res) => {
 });
 router.get('/:id/itens', async (req, res) => { const [r] = await pool.query('select * from tb_nfe_itens where id_nfe = ? order by id', [idValido(req.params.id)]); res.json(r); });
 const SQL_EVENTOS = 'select id, id_nfe, nome_evento, data_evento, resposta, obs, evento_xml, retorno from tb_nfe_eventos where id_nfe = ? order by id';
-const eventosDaNota = async (id) => { const [r] = await pool.query(SQL_EVENTOS, [id]); return r.map((e) => { const x = enriquece(e); return { ...x, arquivo: arquivoDoEvento(x) }; }); };
+/** Eventos antigos de devolução guardam o id interno ("Nota de devolução 77288 gerada"): mostra o nº da NF (e a situação) no lugar. */
+export async function numeraDevolucaoNoEvento(eventos, db = pool) {
+  const re = /Nota de devolu[cç][aã]o (?:\(id interno )?(\d+)\)?( gerada)(?: — o nº da NF sai na autorização)?/;
+  const ids = [...new Set(eventos.map((e) => re.exec(String(e.resposta ?? ''))?.[1]).filter(Boolean).map(Number))];
+  if (!ids.length) return eventos;
+  const [rows] = await db.query('select id, nfe_numero, nfe_serie, status_e from tb_nfe where id in (?)', [ids]);
+  const por = new Map(rows.map((n) => [Number(n.id), n]));
+  return eventos.map((e) => {
+    const m = re.exec(String(e.resposta ?? '')); if (!m) return e;
+    const n = por.get(Number(m[1]));
+    const rotulo = !n ? 'nota excluída' : n.nfe_numero ? `NF ${n.nfe_numero}${n.nfe_serie ? `/${n.nfe_serie}` : ''} · ${n.status_e === 'DEVOLVIDO' ? 'DEVOLVIDA' : n.status_e}` : `ainda sem número · ${n.status_e}`;
+    return { ...e, resposta: String(e.resposta).replace(re, `Nota de devolução${m[2]}: ${rotulo}`) };
+  });
+}
+const eventosDaNota = async (id) => { const [r] = await pool.query(SQL_EVENTOS, [id]); return numeraDevolucaoNoEvento(r.map((e) => { const x = enriquece(e); return { ...x, arquivo: arquivoDoEvento(x) }; })); };
 router.get('/:id/eventos', async (req, res) => res.json(await eventosDaNota(idValido(req.params.id))));
 router.get('/:id/duplicatas', async (req, res) => { const [r] = await pool.query('select * from tb_receita where id_nfe = ? order by vencto, id', [idValido(req.params.id)]); res.json(r); });
 // pgComanda: tbcmdCB (comandas da nota, por id_nota_fiscal) e tbcmdIT (itens da comanda em foco)

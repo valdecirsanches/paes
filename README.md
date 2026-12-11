@@ -1027,6 +1027,10 @@ As abas **Programação diária / Programação fixa / Reclamações** saíram d
 4. Chaves, layouts, certificado A3 e XMLs ficam no volume `dados` (sobrevivem às atualizações). Para a pasta de XML/PDF usar um caminho do host, troque o volume por um *bind mount*.
 5. O **agente de impressão** continua rodando no Windows (fora do Docker); aponte `AGENTE_URL`/`AGENTE_TOKEN` no `.env`. Pasta de rede dos XMLs (`NFE_ARQUIVOS_DIR`) precisa estar montada no container para a API enxergá-la.
 
+## Fase 494 — Número da NF no evento de devolução
+
+A tela de eventos troca, na leitura, "Nota de devolução 77288 gerada" por "Nota de devolução gerada: NF 71786/1 · AUTORIZADA" (ou "ainda sem número" / "nota excluída"). Vale para eventos antigos, sem alterar o banco.
+
 ## Fase 493 — Conferência de devoluções (original ↔ nota de devolução)
 
 Diagnóstico nos dados reais: a original virava DEVOLVIDA assim que a devolução era criada (PENDENTE) e nunca voltava se a devolução fosse cancelada/excluída; o evento mostrava o id interno e não o nº da NF.
