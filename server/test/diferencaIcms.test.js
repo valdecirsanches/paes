@@ -83,3 +83,14 @@ test('complementar: dhSaiEnt = emissão + 1 dia (mesma hora)', () => {
   assert.equal(j.dataEmissao, '2026-12-14T19:05:00-03:00');
   assert.equal(j.dataSaidaEntrada, '2026-12-15T19:05:00-03:00');
 });
+
+import { errosAmbienteDaReferencia } from '../src/routes/nfe.js';
+test('errosAmbienteDaReferencia barra chave de produção em homologação (e o inverso), sem barrar chave desconhecida', async () => {
+  const K1 = '1'.repeat(44); const K2 = '2'.repeat(44);
+  const db = { async query() { return [[{ nfe_chave: K1, nfe_numero: 71591, amb: 1 }, { nfe_chave: K2, nfe_numero: 5, amb: 2 }]]; } };
+  const hom = await errosAmbienteDaReferencia([{ refNFe: K1 }, { refNFe: K2 }, { refNFe: '3'.repeat(44) }], 2, db);
+  assert.equal(hom.length, 1); assert.match(hom[0], /PRODUÇÃO.*HOMOLOGAÇÃO.*267/s);
+  const prod = await errosAmbienteDaReferencia([{ refNFe: K1 }, { refNFe: K2 }], 1, db);
+  assert.equal(prod.length, 1); assert.match(prod[0], /HOMOLOGAÇÃO e a emissão está em PRODUÇÃO|HOMOLOGAÇÃO e a emissão/);
+  assert.deepEqual(await errosAmbienteDaReferencia([], 2, db), []);
+});

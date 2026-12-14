@@ -1027,6 +1027,10 @@ As abas **Programação diária / Programação fixa / Reclamações** saíram d
 4. Chaves, layouts, certificado A3 e XMLs ficam no volume `dados` (sobrevivem às atualizações). Para a pasta de XML/PDF usar um caminho do host, troque o volume por um *bind mount*.
 5. O **agente de impressão** continua rodando no Windows (fora do Docker); aponte `AGENTE_URL`/`AGENTE_TOKEN` no `.env`. Pasta de rede dos XMLs (`NFE_ARQUIVOS_DIR`) precisa estar montada no container para a API enxergá-la.
 
+## Fase 509 — Rejeição 267 evitada antes do envio
+
+`errosAmbienteDaReferencia`: na complementar/devolução, se a chave referenciada pertence a uma nota do sistema autorizada em OUTRO ambiente (`nfe_ambiente`; vazio = produção), a autorização é barrada com a explicação, sem enviar. Chave que não existe em tb_nfe não é barrada.
+
 ## Fase 508 — Saída da complementar = emissão + 1 dia
 
 `umDiaDepois(dhEmi)` define `dataSaidaEntrada` das notas com `nfe_finalidade = 2`; o gerador também grava `data_saida` = amanhã. As demais notas seguem com a regra da 507 (saída nunca antes da emissão).

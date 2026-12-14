@@ -319,6 +319,15 @@ router.delete('/:id', async (req, res) => {
 });
 
 // ------------------------------------------------------------------ eventos fiscais modernizados (docs: EMISSAO_NFE.md)
+/** Chaves referenciadas que o sistema sabe serem de OUTRO ambiente (nota autorizada aqui em produção × homologação). Sem a nota no banco, não bloqueia. */
+export async function errosAmbienteDaReferencia(referencias, ambiente, db = pool) {
+  const chaves = [...new Set((referencias ?? []).map((r) => String(r.refNFe ?? r.chave ?? '').replace(/\D/g, '')).filter((c) => c.length === 44))];
+  if (!chaves.length) return [];
+  const [rows] = await db.query("select nfe_chave, nfe_numero, coalesce(nfe_ambiente, 1) as amb from tb_nfe where nfe_chave in (?) and status_e in ('AUTORIZADA','CANCELADA','DEVOLVIDA','DEVOLVIDO')", [chaves]);
+  return rows.filter((r) => Number(r.amb) !== ambiente).map((r) => (ambiente === 2
+    ? `A nota referenciada (NF ${r.nfe_numero}, chave ${r.nfe_chave}) foi autorizada em PRODUÇÃO e a emissão está em HOMOLOGAÇÃO: a SEFAZ de homologação não conhece essa chave (rejeição 267). Em "NFe referenciada", troque pela chave de uma NF-e autorizada em homologação, ou emita em produção. Nada foi enviado.`
+    : `A nota referenciada (NF ${r.nfe_numero}, chave ${r.nfe_chave}) foi autorizada em HOMOLOGAÇÃO e a emissão está em PRODUÇÃO: a SEFAZ não conhece essa chave (rejeição 267). Corrija a referência. Nada foi enviado.`));
+}
 const ambienteCfg = (cfg) => (Number(cfg.nfe_configuracoes_webservice_ambiente) === 1 ? 1 : 2);
 /** Contador de numeração por ambiente: produção = nfe_numero (compartilhado com o sistema antigo); homologação = nfe_numero_hom. Guarda o ÚLTIMO emitido. */
 const campoNumero = (amb) => (Number(amb) === 1 ? 'nfe_numero' : 'nfe_numero_hom');
@@ -1472,6 +1481,8 @@ async function autorizaUma(id, usuario, ibsCbs) {
   referencias = await completaReferenciaDevolucao(id, nfe, referencias);
   const erros = validaParaAutorizar(nfe, itens, cfg, { vencimentos: dup.map((d) => d.vencto), referencias });
   if (ehDevolucao(nfe)) erros.push(...errosDaAnalise(await analisaReferencias(nfe, referencias, itens))); // devolução: a referência precisa ser coerente (chave válida, mesmo cliente, original não cancelada)
+  // Rejeição 267: a SEFAZ só conhece, em cada ambiente, as chaves emitidas NAQUELE ambiente. Barra antes de enviar.
+  if (ehComplementar(nfe) || ehDevolucao(nfe)) erros.push(...(await errosAmbienteDaReferencia(referencias, ambienteCfg(cfg))));
   if (erros.length) return { id, ok: false, log: erros };
 
   const empId = await api.empresaId(cfg.cnpj);
