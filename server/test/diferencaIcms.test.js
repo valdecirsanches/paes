@@ -50,3 +50,10 @@ test('ambienteDoDocumento entende os formatos comuns e devolve 0 quando não inf
   assert.equal(ambienteDoDocumento({ ambiente: 'Producao' }), 1);
   assert.equal(ambienteDoDocumento({ existe: true, status: 'Autorizado' }), 0);
 });
+
+import { detalhesApi } from '../src/routes/nfe.js';
+test('detalhesApi lista os campos apontados pela API em formatos comuns', () => {
+  assert.equal(detalhesApi({ erros: [{ campo: 'itens[0].quantidade', mensagem: 'deve ser maior que zero' }, 'serie inválida'] }), 'itens[0].quantidade: deve ser maior que zero | serie inválida');
+  assert.equal(detalhesApi({ errors: { 'itens[0].valorBruto': ['inválido'] } }), 'itens[0].valorBruto: inválido');
+  assert.match(detalhesApi({ mensagem: 'x' }), /"mensagem":"x"/);
+});

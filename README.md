@@ -1027,6 +1027,10 @@ As abas **Programação diária / Programação fixa / Reclamações** saíram d
 4. Chaves, layouts, certificado A3 e XMLs ficam no volume `dados` (sobrevivem às atualizações). Para a pasta de XML/PDF usar um caminho do host, troque o volume por um *bind mount*.
 5. O **agente de impressão** continua rodando no Windows (fora do Docker); aponte `AGENTE_URL`/`AGENTE_TOKEN` no `.env`. Pasta de rede dos XMLs (`NFE_ARQUIVOS_DIR`) precisa estar montada no container para a API enxergá-la.
 
+## Fase 505 — Detalhe dos campos no erro 400 da API
+
+`detalhesApi(doc)` junta as listas de erros que a API devolve no HTTP 400 e acrescenta "— Campos: …" à mensagem (o corpo completo já ia no evento ERRO TRANSMISSAO).
+
 ## Fase 504 — Numeração × ambiente da API
 
 `ocupado()` ignora o documento da API cujo ambiente (`documento.ambiente|tipoAmbiente|tpAmb`) difere do ambiente atual; se a API não informa o ambiente, continua tratando como ocupado e o erro "30 números seguidos" mostra a resposta bruta da API para diagnóstico.

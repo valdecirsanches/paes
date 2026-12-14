@@ -1389,6 +1389,19 @@ router.post('/:id/destinatario', async (req, res) => {
 const evento = (c, id, nome, { resposta, retorno, obs, xml }) => c.query(
   'insert into tb_nfe_eventos set id_nfe = ?, nome_evento = ?, evento = ?, data_evento = now(), resposta = ?, retorno = ?, obs = ?, evento_xml = ?',
   [id, nome, nome, resposta ?? '', retorno ?? '', obs ?? '', xml ?? '']);
+/** Campos que a API apontou num HTTP 400 ("Dados da nota inválidos"): lê as listas comuns (erros/errors/detalhes/campos…) ou devolve o corpo resumido. */
+export function detalhesApi(b) {
+  if (!b || typeof b !== 'object') return '';
+  const item = (x) => (typeof x === 'string' ? x : x && typeof x === 'object' ? [x.campo ?? x.field ?? x.propriedade ?? x.path ?? x.nome, x.mensagem ?? x.message ?? x.erro ?? x.motivo ?? x.descricao].filter(Boolean).join(': ') || JSON.stringify(x) : String(x ?? ''));
+  const partes = [];
+  for (const k of ['erros', 'errors', 'detalhes', 'details', 'campos', 'violacoes', 'validationErrors', 'inconsistencias']) {
+    const v = b[k];
+    if (Array.isArray(v)) partes.push(...v.map(item));
+    else if (v && typeof v === 'object') partes.push(...Object.entries(v).map(([c, m]) => `${c}: ${Array.isArray(m) ? m.join(', ') : typeof m === 'object' ? JSON.stringify(m) : m}`));
+  }
+  const lista = partes.filter(Boolean).slice(0, 30);
+  return lista.length ? lista.join(' | ') : JSON.stringify(b).slice(0, 800);
+}
 const motivo = (b) => b?.motivoRetorno || b?.motivo || b?.ultimoErro || b?.erro || b?.mensagem || JSON.stringify(b ?? {}).slice(0, 300);
 
 // ------------------------------------------------------------------ autorizar (btnCriarEnviarClick / AutorizarNFe)
@@ -1530,7 +1543,7 @@ async function autorizaUma(id, usuario, ibsCbs) {
     log.push(...sucesso);
     return { id, ok: true, log, resumo };
   }
-  const m = r.status === 422 ? `${doc.status === 300 ? 'Denegada' : 'Rejeitada'} pela SEFAZ: ${doc.codigoStatusRetorno ?? ''} ${motivo(doc)}`.trim() : `Erro da API de NF-e (HTTP ${r.status}): ${motivo(doc)}`;
+  const m = r.status === 422 ? `${doc.status === 300 ? 'Denegada' : 'Rejeitada'} pela SEFAZ: ${doc.codigoStatusRetorno ?? ''} ${motivo(doc)}`.trim() : `Erro da API de NF-e (HTTP ${r.status}): ${motivo(doc)}${r.status === 400 ? ` — Campos: ${detalhesApi(doc)}` : ''}`;
   log.push(m);
   // a trilha da nota guarda também o que NÃO deu certo (antes só aparecia no log da tela e se perdia)
   try { await evento(pool, id, doc.status === 300 ? 'DENEGACAO' : r.status === 422 && doc.status !== 900 ? 'REJEICAO' : 'ERRO TRANSMISSAO', { resposta: m, retorno: JSON.stringify({ ...doc, xmlBase64: undefined, danfePdfBase64: undefined, httpStatus: r.status }), obs: `NFe ${numero}`, xml: '' }); } catch (e) { console.warn(`[nfe] evento de rejeição: ${e.message}`); }
