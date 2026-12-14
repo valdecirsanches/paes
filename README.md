@@ -1027,6 +1027,10 @@ As abas **Programação diária / Programação fixa / Reclamações** saíram d
 4. Chaves, layouts, certificado A3 e XMLs ficam no volume `dados` (sobrevivem às atualizações). Para a pasta de XML/PDF usar um caminho do host, troque o volume por um *bind mount*.
 5. O **agente de impressão** continua rodando no Windows (fora do Docker); aponte `AGENTE_URL`/`AGENTE_TOKEN` no `.env`. Pasta de rede dos XMLs (`NFE_ARQUIVOS_DIR`) precisa estar montada no container para a API enxergá-la.
 
+## Fase 497 — Relatório de diferença de ICMS (base para nota complementar/estorno)
+
+Erro de cálculo da redução de base (CST 20) destacou ICMS a menos. `services/diferencaIcms.js` lê o XML autorizado de cada nota do período e compara `vBC/vICMS` com o devido (`reducaoIcmsNfe` do tb_tributos do produto, alíquota do tributo). `GET /nfe/diferenca-icms?inicio&fim&produtos` e `/xlsx` (abas "Por nota" e "Por item"); tela Outros › Diferença de ICMS. Somente leitura. A emissão da NF-e complementar (finalidade 2) NÃO foi implementada: depende do layout do contador e do suporte da API (testar em homologação).
+
 ## Fase 496 — Abrir a nota em nova aba
 
 "↗ Abrir nota" (eventos da NFe) abre `/?nfe=NÚMERO` em nova aba; o App tira o parâmetro da URL, abre a tela NFe e ela já pesquisa por "NFe nº" (sessão por cookie vale na nova aba). Sem número (nota pendente) usa a consulta em janela.

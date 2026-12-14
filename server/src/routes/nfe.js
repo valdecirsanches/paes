@@ -24,6 +24,8 @@ import { audita, registra } from '../services/auditoria.js';
 import { limpaIncompletas, listaIncompletas } from '../services/nfeResiduos.js';
 import { limpa as limpaTributo } from './tributos.js';
 import { auditaTributos } from '../services/auditaTributos.js';
+import { relatorioDiferencaIcms } from '../services/diferencaIcms.js';
+import * as XLSX from 'xlsx';
 import { migraPastasXml } from '../services/migraXmlPastas.js';
 import { analisaReferencias, candidatasOriginal, conferenciaDevolucoes, devolucoesDe, errosDaAnalise, originaisDaDevolucao, reavaliaOriginal } from '../services/devolucaoRef.js';
 
@@ -886,6 +888,32 @@ router.get('/impressos', async (req, res) => {
 // Conferência (somente leitura): o que saiu nos últimos XMLs autorizados × Código de tributação de cada produto
 router.get('/auditoria-tributos', async (req, res) => {
   res.json(await auditaTributos(pool, { limite: req.query.n, arqApp }));
+});
+// Diferença de ICMS (somente leitura): destacado no XML autorizado × devido (CST 20, base reduzida), para o contador decidir a correção.
+const paramsDifIcms = (q) => {
+  const ok = (d) => /^\d{4}-\d{2}-\d{2}$/.test(String(d ?? ''));
+  if (!ok(q.inicio) || !ok(q.fim)) throw invalid('Informe o período (início e fim).');
+  if (q.inicio > q.fim) throw invalid('A data inicial é maior que a final.');
+  const codigos = String(q.produtos ?? '').split(/[,;\s]+/).map((x) => x.trim()).filter(Boolean);
+  return { inicio: q.inicio, fim: q.fim, codigos: codigos.length ? codigos : null, arqApp };
+};
+router.get('/diferenca-icms', async (req, res) => { res.json(await relatorioDiferencaIcms(pool, paramsDifIcms(req.query))); });
+router.get('/diferenca-icms/xlsx', async (req, res) => {
+  const r = await relatorioDiferencaIcms(pool, paramsDifIcms(req.query));
+  const d = (v) => (v ? new Date(v).toISOString().slice(0, 10).split('-').reverse().join('/') : '');
+  const resumo = [['NF', 'Série', 'Emissão', 'Cliente', 'Chave', 'Diferença de base', 'Diferença de ICMS']];
+  const itens = [['NF', 'Emissão', 'Cliente', 'Item', 'Código', 'Produto', 'Valor do item', 'CST', 'Alíq. %', 'Red. base % (XML)', 'Base destacada', 'ICMS destacado', 'Red. base % (devida)', 'Base devida', 'ICMS devido', 'Dif. base', 'Dif. ICMS']];
+  for (const n of r.notas) {
+    resumo.push([n.numero, n.serie, d(n.emissao), n.cliente, n.chave, n.difBase, n.difIcms]);
+    for (const i of n.itens) itens.push([n.numero, d(n.emissao), n.cliente, i.item, i.codigo, i.descricao, i.vProd, i.cst, i.pICMS, i.pRedBC, i.vBC, i.vICMS, i.devidoRed, i.devidoBase, i.devidoIcms, i.difBase, i.difIcms]);
+  }
+  resumo.push([], ['TOTAL', '', '', '', `${r.totais.notas} nota(s)`, r.totais.difBase, r.totais.difIcms]);
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(resumo), 'Por nota');
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(itens), 'Por item');
+  res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+  res.setHeader('Content-Disposition', `attachment; filename="diferenca_icms_${r.periodo.inicio}_${r.periodo.fim}.xlsx"`);
+  res.send(XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' }));
 });
 router.get('/api-rotas', async (_req, res) => {
   const tentativas = []; const ops = await api.listaRotas(tentativas);
