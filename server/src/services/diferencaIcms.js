@@ -1,6 +1,3 @@
-import { readFile } from 'node:fs/promises';
-import { existsSync } from 'node:fs';
-import { paraLocal } from './caminhosNfe.js';
 import { reducaoIcmsNfe } from './geraFatura.js';
 
 // Relatório SOMENTE LEITURA: o ICMS que saiu destacado no XML autorizado × o ICMS devido pela regra correta (CST 20, base reduzida),
@@ -48,17 +45,22 @@ export function diferencasDoXml(xml, tributosPorCodigo, { codigos = null } = {})
   return { itens };
 }
 
-export async function relatorioDiferencaIcms(db, { inicio, fim, codigos = null, arqApp, limite = 5000 } = {}) {
+/** `obterXml(nota)` devolve o XML autorizado (Buffer/texto) — do disco ou buscando na API — ou null. */
+export async function relatorioDiferencaIcms(db, { inicio, fim, codigos = null, obterXml, limite = 5000 } = {}) {
   const [notas] = await db.query(
     `select id, nfe_numero, nfe_serie, nfe_chave, data_emissao, cliente_razao_social, nfe_xml_file, nfe_xml_app from tb_nfe
       where status_e in ('AUTORIZADA', 'DEVOLVIDA', 'DEVOLVIDO') and data_emissao between ? and ? order by data_emissao, id limit ?`, [inicio, fim, Math.min(Number(limite) || 5000, 20000)]);
   const [trib] = await db.query('select p.codigo, t.* from tb_produtos p join tb_tributos t on t.id = p.id_tributos');
   const mapa = new Map(trib.map((t) => [String(t.codigo), t]));
   const r = { periodo: { inicio, fim }, notasLidas: 0, semArquivo: 0, notas: [], totais: { notas: 0, itens: 0, difBase: 0, difIcms: 0 } };
-  for (const n of notas) {
-    const f = arqApp(n, 'nfe_xml_file');
-    if (!f || !existsSync(paraLocal(f))) { r.semArquivo += 1; continue; }
-    let xml; try { xml = (await readFile(paraLocal(f))).toString('utf8'); } catch { r.semArquivo += 1; continue; }
+  const LOTE = 4; // buscas em paralelo (a API é chamada quando o arquivo não está no disco)
+  const xmls = new Array(notas.length);
+  for (let i = 0; i < notas.length; i += LOTE) {
+    await Promise.all(notas.slice(i, i + LOTE).map(async (n, k) => { try { const b = await obterXml(n); xmls[i + k] = b?.length ? String(b.toString('utf8')) : null; } catch { xmls[i + k] = null; } }));
+  }
+  for (const [idx, n] of notas.entries()) {
+    const xml = xmls[idx];
+    if (!xml) { r.semArquivo += 1; continue; }
     r.notasLidas += 1;
     const { itens } = diferencasDoXml(xml, mapa, { codigos });
     if (!itens.length) continue;

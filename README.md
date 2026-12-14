@@ -1027,6 +1027,10 @@ As abas **Programação diária / Programação fixa / Reclamações** saíram d
 4. Chaves, layouts, certificado A3 e XMLs ficam no volume `dados` (sobrevivem às atualizações). Para a pasta de XML/PDF usar um caminho do host, troque o volume por um *bind mount*.
 5. O **agente de impressão** continua rodando no Windows (fora do Docker); aponte `AGENTE_URL`/`AGENTE_TOKEN` no `.env`. Pasta de rede dos XMLs (`NFE_ARQUIVOS_DIR`) precisa estar montada no container para a API enxergá-la.
 
+## Fase 498 — Diferença de ICMS busca o XML na API
+
+O relatório pegava o XML só do disco (`arqApp`+`paraLocal`) e marcava "sem XML" quando o arquivo não estava no servidor. Agora usa disco e, se faltar, `buscaArquivo` (API → pasta da API → pela chave), 4 em paralelo; a cópia baixada fica guardada.
+
 ## Fase 497 — Relatório de diferença de ICMS (base para nota complementar/estorno)
 
 Erro de cálculo da redução de base (CST 20) destacou ICMS a menos. `services/diferencaIcms.js` lê o XML autorizado de cada nota do período e compara `vBC/vICMS` com o devido (`reducaoIcmsNfe` do tb_tributos do produto, alíquota do tributo). `GET /nfe/diferenca-icms?inicio&fim&produtos` e `/xlsx` (abas "Por nota" e "Por item"); tela Outros › Diferença de ICMS. Somente leitura. A emissão da NF-e complementar (finalidade 2) NÃO foi implementada: depende do layout do contador e do suporte da API (testar em homologação).

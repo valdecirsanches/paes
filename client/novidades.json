@@ -1,4 +1,5 @@
 [
+  {"fase": 498, "itens": ["Diferença de ICMS: quando o XML não está no disco, busca o XML autorizado na API (como o envio por e-mail)"]},
   {"fase": 497, "itens": ["Nova tela Outros › Diferença de ICMS: compara o ICMS destacado no XML autorizado com o devido (CST 20, base reduzida), por nota e por item, com Excel. Somente consulta: nada é emitido"]},
   {"fase": 496, "itens": ["Eventos da NFe: 'Abrir nota' abre uma nova aba do navegador já pesquisando pelo número da NF (a pesquisa atual não se perde)"]},
   {"fase": 495, "itens": ["Eventos da NFe: botão 'Abrir nota' na devolução abre a nota ligada em outra tela, mantendo a pesquisa"]},

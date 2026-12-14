@@ -895,11 +895,17 @@ const paramsDifIcms = (q) => {
   if (!ok(q.inicio) || !ok(q.fim)) throw invalid('Informe o período (início e fim).');
   if (q.inicio > q.fim) throw invalid('A data inicial é maior que a final.');
   const codigos = String(q.produtos ?? '').split(/[,;\s]+/).map((x) => x.trim()).filter(Boolean);
-  return { inicio: q.inicio, fim: q.fim, codigos: codigos.length ? codigos : null, arqApp };
+  return { inicio: q.inicio, fim: q.fim, codigos: codigos.length ? codigos : null };
 };
-router.get('/diferenca-icms', async (req, res) => { res.json(await relatorioDiferencaIcms(pool, paramsDifIcms(req.query))); });
+/** XML autorizado da nota: o do disco; se não houver, busca na API (e guarda uma cópia, como o envio por e-mail faz). */
+const xmlParaRelatorio = (cfg) => async (n) => {
+  const f = arqApp(n, 'nfe_xml_file');
+  if (f && existsSync(paraLocal(f))) return readFile(paraLocal(f));
+  return buscaArquivo(await getNfe(n.id), cfg, 'nfe_xml_file', 'xml', (d) => api.xmlAutorizado(d));
+};
+router.get('/diferenca-icms', async (req, res) => { res.json(await relatorioDiferencaIcms(pool, { ...paramsDifIcms(req.query), obterXml: xmlParaRelatorio(await getCfg()) })); });
 router.get('/diferenca-icms/xlsx', async (req, res) => {
-  const r = await relatorioDiferencaIcms(pool, paramsDifIcms(req.query));
+  const r = await relatorioDiferencaIcms(pool, { ...paramsDifIcms(req.query), obterXml: xmlParaRelatorio(await getCfg()) });
   const d = (v) => (v ? new Date(v).toISOString().slice(0, 10).split('-').reverse().join('/') : '');
   const resumo = [['NF', 'Série', 'Emissão', 'Cliente', 'Chave', 'Diferença de base', 'Diferença de ICMS']];
   const itens = [['NF', 'Emissão', 'Cliente', 'Item', 'Código', 'Produto', 'Valor do item', 'CST', 'Alíq. %', 'Red. base % (XML)', 'Base destacada', 'ICMS destacado', 'Red. base % (devida)', 'Base devida', 'ICMS devido', 'Dif. base', 'Dif. ICMS']];
