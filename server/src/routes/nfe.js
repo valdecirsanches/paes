@@ -937,8 +937,13 @@ router.post('/complementar-icms', async (req, res) => {
       const novo = await tx(async (c) => {
         const [[o]] = await c.query('select * from tb_nfe where id = ? for update', [n.id]);
         if (!o || !txt(o.nfe_chave)) throw new Error('nota sem chave de acesso');
-        const [ja] = await c.query("select x.id, x.nfe_numero from tb_nfe_referencia r join tb_nfe x on x.id = r.id_nfe where r.refNFe = ? and x.nfe_finalidade = 2 and x.status_e <> 'CANCELADA' limit 1", [o.nfe_chave]);
-        if (ja.length) throw new Error(`já existe complementar (id ${ja[0].id}${ja[0].nfe_numero ? `, NF ${ja[0].nfe_numero}` : ''})`);
+        const [ja] = await c.query("select x.id, x.nfe_numero, x.status_e from tb_nfe_referencia r join tb_nfe x on x.id = r.id_nfe where r.refNFe = ? and x.nfe_finalidade = 2 and x.status_e <> 'CANCELADA'", [o.nfe_chave]);
+        const emitida = ja.find((x) => x.status_e !== 'PENDENTE');
+        if (emitida) throw new Error(`já existe complementar (id ${emitida.id}${emitida.nfe_numero ? `, NF ${emitida.nfe_numero}` : ''}, ${emitida.status_e})`);
+        for (const x of ja) { // complementar PENDENTE anterior (ainda não emitida): é refeita do zero
+          await c.query('delete from tb_nfe_itens where id_nfe = ?', [x.id]); await c.query('delete from tb_nfe_detalhes where id_nfe = ?', [x.id]);
+          await c.query('delete from tb_nfe_referencia where id_nfe = ?', [x.id]); await c.query('delete from tb_nfe where id = ?', [x.id]);
+        }
         const [orig] = await c.query('select * from tb_nfe_itens where id_nfe = ? order by id', [n.id]);
         const novosItens = [];
         for (const i of n.itens) {
