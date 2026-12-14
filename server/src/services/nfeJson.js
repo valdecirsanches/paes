@@ -185,6 +185,12 @@ export function dataEmissaoNfe(nfe, agora = new Date()) {
   const ag = agoraBrasilia(agora); const escolhida = iso(nfe?.data_emissao);
   return escolhida && escolhida < ag.slice(0, 10) ? `${escolhida}${ag.slice(10)}` : ag;
 }
+/** dhSaiEnt: a SEFAZ rejeita (506) saída anterior à emissão. Se a data/hora de saída da nota for menor que a de emissão, usa a emissão. */
+export function saidaNaoAnteriorEmissao(saidaIso, emissaoIso) {
+  if (!saidaIso) return saidaIso;
+  const a = Date.parse(saidaIso); const b = Date.parse(emissaoIso);
+  return Number.isFinite(a) && Number.isFinite(b) && a < b ? emissaoIso : saidaIso;
+}
 export function montaJsonNfe(nfe, itens, cfg, { numero, ibsCbs = true, agora = new Date(), referencias = [], orientacao = 'retrato', duplicatas = [] } = {}) {
   const regime = regimeDoCrt(cfg.nfe_crt);
   const simples = regime === 1 || regime === 2;
@@ -256,7 +262,7 @@ export function montaJsonNfe(nfe, itens, cfg, { numero, ibsCbs = true, agora = n
     serie: Number(nfe.nfe_serie) || 1,
     numero,
     dataEmissao: dataEmissaoNfe(nfe, agora),
-    dataSaidaEntrada: nfe.data_saida ? `${String(nfe.data_saida).slice(0, 10)}T${String(nfe.hora_saida || '00:00:00').slice(0, 8)}-03:00` : undefined,
+    dataSaidaEntrada: nfe.data_saida ? saidaNaoAnteriorEmissao(`${String(nfe.data_saida).slice(0, 10)}T${String(nfe.hora_saida || '00:00:00').slice(0, 8)}-03:00`, dataEmissaoNfe(nfe, agora)) : undefined,
     tipoEmissao: 1,
     finalidade: ehComplementar(nfe) ? 2 : ehDevolucao(nfe) ? 4 : 1,
     modelo: Number(nfe.nfe_modelo) || 55,

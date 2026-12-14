@@ -1027,6 +1027,10 @@ As abas **Programação diária / Programação fixa / Reclamações** saíram d
 4. Chaves, layouts, certificado A3 e XMLs ficam no volume `dados` (sobrevivem às atualizações). Para a pasta de XML/PDF usar um caminho do host, troque o volume por um *bind mount*.
 5. O **agente de impressão** continua rodando no Windows (fora do Docker); aponte `AGENTE_URL`/`AGENTE_TOKEN` no `.env`. Pasta de rede dos XMLs (`NFE_ARQUIVOS_DIR`) precisa estar montada no container para a API enxergá-la.
 
+## Fase 507 — Saída nunca antes da emissão (rejeição 506)
+
+`saidaNaoAnteriorEmissao` em `montaJsonNfe`: se `data_saida + hora_saida` for menor que o `dhEmi` enviado, vai o `dhEmi`. A complementar copiava a hora de saída da original (ex.: 13:47) com emissão de agora (19:05).
+
 ## Fase 506 — Item mínimo na complementar
 
 A API recusou (HTTP 400) item com quantidade/valor zero ("Item 1: quantidade deve ser maior que zero"). `montaJsonNfe` envia, na complementar, quantidade 1 e valor R$ 0,01 (vNF 0,01); base/ICMS continuam a diferença gravada. `NFE_COMPL_ITEM_ZERO=true` restaura zero se a API passar a aceitar. **Confirmar com o contador** se o R$ 0,01 é aceitável.
