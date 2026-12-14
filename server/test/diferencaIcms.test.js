@@ -18,3 +18,19 @@ test('diferencasDoXml: destacado a menos entra; correto não; finalidade diferen
   assert.equal(diferencasDoXml(xml('1.00', '0.18', '2'), trib).itens.length, 0);
   assert.equal(diferencasDoXml(xml('1.00', '0.18'), trib, { codigos: ['ZZ'] }).itens.length, 0);
 });
+
+import { montaJsonNfe, validaParaAutorizar, ehComplementar } from '../src/services/nfeJson.js';
+test('complementar: finalidade 2, item zerado com base/ICMS da diferença e referência da original', () => {
+  const nfe = { nfe_finalidade: 2, cfop_codigo: '5102', cliente_cnpj: '12345678000190', cliente_razao_social: 'X', cliente_uf: 'SP', forma_pagamento: '90', data_emissao: '2026-12-14', movimento_es: '1' };
+  const it = { produto_codigo: 'PF', produto_descricao: 'PAO', produto_ncm: '19059090', un: 'KG', qtde: 0, preco: 0, preco_total: 0, cfop_cst_icms: '20', icms_aliquota: 18, icms_base_calculo: 37.89, icms_valor: 6.82, red_aliq: 61.11, cfop_cst_pis: '07', cfop_cst_cofins: '07' };
+  const cfg = { nfe_crt: '3', cnpj: '11222333000181', uf: 'SP', razao: 'E', nfe_configuracoes_webservice_ambiente: 2 };
+  const j = montaJsonNfe(nfe, [it], cfg, { numero: 1, ibsCbs: false, referencias: [{ refNFe: '3'.repeat(44) }] });
+  assert.equal(ehComplementar(nfe), true);
+  assert.equal(j.finalidade, 2);
+  assert.deepEqual(j.documentosReferenciados, [{ chaveNfe: '3'.repeat(44) }]);
+  const i = j.itens[0];
+  assert.equal(i.valorBruto, 0); assert.equal(i.baseCalculoIcms, 37.89); assert.equal(i.valorIcms, 6.82); assert.equal(i.percentualReducaoBcIcms, 61.11);
+  const erros = validaParaAutorizar(nfe, [it], cfg, { referencias: [] });
+  assert.ok(erros.some((e) => /complementar exige a chave/i.test(e)));
+  assert.ok(!erros.some((e) => /quantidade\/preço zerado|Valor total da nota zerado/.test(e)));
+});

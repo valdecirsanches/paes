@@ -49,6 +49,7 @@ export function garanteColunasApp() {
     }
     // NCM digitado no item (vale o digitado, não o do Código de tributação)
     if (!(await tem('tb_nfe_itens', 'ncm_manual'))) await pool.query("alter table tb_nfe_itens add column ncm_manual varchar(5) not null default ''");
+    if (!(await tem('tb_nfe', 'nfe_finalidade'))) await pool.query('alter table tb_nfe add column nfe_finalidade tinyint null'); // 2 = NF-e complementar de ICMS (vazio/1 = normal)
     if (!(await tem('tb_nfe', 'nfe_ambiente'))) await pool.query('alter table tb_nfe add column nfe_ambiente tinyint null'); // 1 produção / 2 homologação (notas antigas: vazio = produção)
   })().catch((e) => { colunasApp = null; throw e; });
   return colunasApp;
@@ -920,6 +921,46 @@ router.get('/diferenca-icms/xlsx', async (req, res) => {
   res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
   res.setHeader('Content-Disposition', `attachment; filename="diferenca_icms_${r.periodo.inicio}_${r.periodo.fim}.xlsx"`);
   res.send(XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' }));
+});
+/** Gera, para cada nota com ICMS destacado a menos no período, uma NF-e COMPLEMENTAR (finalidade 2) PENDENTE com a diferença. Nada é autorizado aqui.
+ *  Só administrador. Pula a nota que já tem complementar (não cancelada) e item cujo produto não confere com o XML. */
+router.post('/complementar-icms', async (req, res) => {
+  if (!ehAdmin(req)) throw new AppError(403, 'Somente o administrador pode gerar notas complementares.');
+  const rel = await relatorioDiferencaIcms(pool, { ...paramsDifIcms(req.body ?? {}), obterXml: xmlParaRelatorio(await getCfg()) });
+  const criadas = []; const puladas = [];
+  const dd = (v) => (v instanceof Date ? v.toLocaleDateString('pt-BR') : String(v ?? '').slice(0, 10).split('-').reverse().join('/'));
+  for (const n of rel.notas) {
+    try {
+      const novo = await tx(async (c) => {
+        const [[o]] = await c.query('select * from tb_nfe where id = ? for update', [n.id]);
+        if (!o || !txt(o.nfe_chave)) throw new Error('nota sem chave de acesso');
+        const [ja] = await c.query("select x.id, x.nfe_numero from tb_nfe_referencia r join tb_nfe x on x.id = r.id_nfe where r.refNFe = ? and x.nfe_finalidade = 2 and x.status_e <> 'CANCELADA' limit 1", [o.nfe_chave]);
+        if (ja.length) throw new Error(`já existe complementar (id ${ja[0].id}${ja[0].nfe_numero ? `, NF ${ja[0].nfe_numero}` : ''})`);
+        const [orig] = await c.query('select * from tb_nfe_itens where id_nfe = ? order by id', [n.id]);
+        const novosItens = [];
+        for (const i of n.itens) {
+          const it = orig[i.item - 1];
+          if (!it || String(it.produto_codigo) !== String(i.codigo)) throw new Error(`item ${i.item} não confere com o XML (${i.codigo})`);
+          novosItens.push({ ...it, qtde: 0, preco: 0, preco_total: 0, icms_base_calculo: i.difBase, icms_valor: i.difIcms, icms_aliquota: i.devidoAliq, red_aliq: i.devidoRed, red_b_c_icms: i.devidoRed,
+            pis_valor: 0, cofins_valor: 0, ipi_valor: 0, valor_bc_pis_cofins: 0 });
+        }
+        const [[cf]] = await c.query('select cfop_descricao from tb_nfe where id = ?', [n.id]);
+        const hojeIso = new Date().toISOString().slice(0, 10);
+        const texto = `NF-e complementar de ICMS referente à NF-e ${o.nfe_numero} emitida em ${dd(o.data_emissao)} (chave ${o.nfe_chave}): diferença de base de cálculo e ICMS por erro no cálculo da redução de base.`;
+        const dados = { nfe_finalidade: 2, forma_pagamento: '90', data_saida: hojeIso, data_emissao: hojeIso, texto_corpo: texto, nf_valor_total: 0, valor_produtos: 0, icms_valor_base: n.difBase, icms_valor: n.difIcms, ipi_valor: 0, pis_valor: 0, cofins_valor: 0, valor_bc_pis_cofins: 0, valor_trib: n.difIcms, cfop_descricao: cf?.cfop_descricao ?? o.cfop_descricao };
+        const copia = { ...o, ...Object.fromEntries(Object.entries(LIMPAR_NA_COPIA).filter(([k]) => k in o)), ...Object.fromEntries(Object.entries(dados).filter(([k]) => k in o || k === 'nfe_finalidade')) };
+        for (const k of Object.keys(copia)) if (/pdf|xml/i.test(k)) copia[k] = '';
+        delete copia.id;
+        const [r] = await c.query('insert into tb_nfe set ?', [copia]);
+        for (const it of novosItens) { const { id: _i, ...resto } = it; await c.query('insert into tb_nfe_itens set ?', [{ ...resto, id_nfe: r.insertId }]); }
+        await c.query('insert into tb_nfe_referencia set id_nfe = ?, refNFe = ?', [r.insertId, o.nfe_chave]);
+        await evento(c, n.id, 'COMPLEMENTAR', { resposta: `NF-e complementar de ICMS gerada (id interno ${r.insertId}): diferença ICMS ${n.difIcms.toFixed(2)}`, obs: texto });
+        return r.insertId;
+      });
+      criadas.push({ original: n.numero, id: novo, difIcms: n.difIcms });
+    } catch (e) { puladas.push({ original: n.numero, motivo: e.message }); }
+  }
+  res.status(201).json({ ok: true, criadas, puladas, mensagem: `${criadas.length} complementar(es) criada(s) como PENDENTE${puladas.length ? `; ${puladas.length} pulada(s)` : ''}. Confira e autorize em HOMOLOGAÇÃO antes de produção.` });
 });
 router.get('/api-rotas', async (_req, res) => {
   const tentativas = []; const ops = await api.listaRotas(tentativas);

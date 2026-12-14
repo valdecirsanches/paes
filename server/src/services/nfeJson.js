@@ -22,6 +22,8 @@ export const normalizaCst = (v) => {
 // Devolução: o CFOP indica a finalidade 4 (devolução de mercadoria), que exige a chave da NF-e original em documentosReferenciados.
 const CFOP_DEVOLUCAO = /^(1201|1202|1208|1209|1410|1411|1503|1504|1553|1555|1660|1661|1662|1918|1919|2201|2202|2208|2209|2410|2411|2503|2504|2553|2555|2660|2661|2662|2918|2919|5201|5202|5208|5209|5410|5411|5503|5504|5553|5555|5660|5661|5662|5918|5919|6201|6202|6208|6209|6410|6411|6503|6504|6553|6555|6660|6661|6662|6918|6919)$/;
 export const ehDevolucao = (nfe) => CFOP_DEVOLUCAO.test(txt(nfe?.cfop_codigo));
+/** NF-e complementar de ICMS (finalidade 2): só declara a diferença de base/imposto; itens com quantidade e valor zerados. Marcada em tb_nfe.nfe_finalidade. */
+export const ehComplementar = (nfe) => Number(nfe?.nfe_finalidade) === 2;
 const chavesDe = (refs) => [...new Set((refs ?? []).map((r) => dig(r.refNFe)).filter((c) => c.length === 44))];
 // CST de PIS/COFINS: 01/02 = tributado por alíquota (PISAliq); 03 = por quantidade (sem suporte na API); 04–09 = não tributado (PISNT); demais = outras operações (PISOutr)
 const grupoPisCofins = (cst) => (['01', '02'].includes(cst) ? 'aliq' : cst === '03' ? 'qtde' : ['04', '05', '06', '07', '08', '09'].includes(cst) ? 'nt' : 'outr');
@@ -41,9 +43,11 @@ export const modalidadeFrete = (v) => { const m = txt(v).match(/^[0-9]/); return
 export function validaParaAutorizar(nfe, itens, cfg, { vencimentos = [], hoje = new Date(), referencias = [] } = {}) {
   const e = [];
   const simplesNota = [1, 2].includes(regimeDoCrt(cfg?.nfe_crt));
+  const compl = ehComplementar(nfe);
+  if (compl && !chavesDe(referencias).length) e.push('NF-e complementar exige a chave (44 dígitos) da NF-e original na seção "NFe referenciada".');
   if (ehDevolucao(nfe) && !chavesDe(referencias).length) e.push('Devolução (CFOP ' + txt(nfe.cfop_codigo) + ') exige a chave (44 dígitos) da NF-e original na seção "NFe referenciada" da nota (o sistema tenta achá-la sozinho pelo número citado no texto da devolução).');
   if (!itens.length) e.push('A nota não tem itens.');
-  else if (nfe.nf_valor_total != null && String(nfe.nf_valor_total).trim() !== '' && !(n(nfe.nf_valor_total) > 0) && !itens.every((it) => n(it.qtde) * n(it.preco) > 0)) e.push('Valor total da nota zerado.');
+  else if (!compl && nfe.nf_valor_total != null && String(nfe.nf_valor_total).trim() !== '' && !(n(nfe.nf_valor_total) > 0) && !itens.every((it) => n(it.qtde) * n(it.preco) > 0)) e.push('Valor total da nota zerado.');
   if (!codigoMunicipio(nfe.entrega_uf, nfe.entrega_cidade)) e.push(`Código IBGE ??? (${nfe.entrega_cidade}/${nfe.entrega_uf})`);
   if (!txt(nfe.forma_pagamento)) e.push('Forma de pagamento não informada.');
   if (!txt(nfe.volume_especie) || !txt(nfe.volume_numero) || !txt(nfe.volume_marca) || !n(nfe.volume_qtde) || !n(nfe.peso_liquido) || !n(nfe.peso_bruto)) {
@@ -63,8 +67,8 @@ export function validaParaAutorizar(nfe, itens, cfg, { vencimentos = [], hoje = 
   if (dig(nfe.cliente_cep) && dig(nfe.cliente_cep).length !== 8) e.push(`CEP do cliente na nota ("${txt(nfe.cliente_cep)}") tem ${dig(nfe.cliente_cep).length} dígitos; o correto tem 8.`);
   for (const [i, it] of itens.entries()) {
     if (dig(it.produto_ncm).length !== 8) e.push(`Item ${i + 1} (${it.produto_codigo}): NCM inválido — informe no Código de tributação do produto.`);
-    if (!(n(it.qtde) > 0) || !(n(it.preco) > 0)) e.push(`Item ${i + 1} (${it.produto_codigo}): quantidade/preço zerado ou negativo.`);
-    else if (it.preco_total != null && String(it.preco_total).trim() !== '' && !(n(it.preco_total) > 0)) e.push(`Item ${i + 1} (${it.produto_codigo}): valor total do item zerado.`);
+    if (compl) { if (!(n(it.icms_valor) > 0)) e.push(`Item ${i + 1} (${it.produto_codigo}): complementar sem diferença de ICMS.`); } else if (!(n(it.qtde) > 0) || !(n(it.preco) > 0)) e.push(`Item ${i + 1} (${it.produto_codigo}): quantidade/preço zerado ou negativo.`);
+    else if (!compl && it.preco_total != null && String(it.preco_total).trim() !== '' && !(n(it.preco_total) > 0)) e.push(`Item ${i + 1} (${it.produto_codigo}): valor total do item zerado.`);
     const rot = `Item ${i + 1} (${it.produto_codigo})`;
     if (dig(it.cClassTrib).length > 6) e.push(`${rot}: cClassTrib "${dig(it.cClassTrib)}" tem ${dig(it.cClassTrib).length} dígitos, mas o correto tem 6 (ex.: 200003). Corrija no Código de tributação do produto.`);
     else if (CST_IBS_REDUZIDO.has(dig(it.cst)) && reducaoIbs(dig(it.cst), dig(it.cClassTrib).padStart(6, '0')) === undefined) e.push(`${rot}: IBS/CBS CST ${dig(it.cst)} (alíquota reduzida) com classificação ${dig(it.cClassTrib).padStart(6, '0')}: o percentual de redução dessa classificação ainda não está cadastrado no sistema (SEFAZ exige o grupo de redução, erro 1033).`);
@@ -78,7 +82,7 @@ export function validaParaAutorizar(nfe, itens, cfg, { vencimentos = [], hoje = 
       const [al, base, val] = [n(it.icms_aliquota), n(it.icms_base_calculo), n(it.icms_valor)];
       if (cstI === '20') {
         // base reduzida: tem de ser MENOR que o valor do item (a API deriva o percentual); com pRedBC no cadastro do tributo, base/valor são recalculados
-        if (!(n(it.red_aliq) > 0) && !(base > 0 && base < total)) e.push(`${rot}: CST 20 (redução de base) — informe o percentual de redução no código de tributação do produto ou uma base de ICMS menor que o valor do item (${total.toFixed(2)}); base atual ${base.toFixed(2)}.`);
+        if (!compl && !(n(it.red_aliq) > 0) && !(base > 0 && base < total)) e.push(`${rot}: CST 20 (redução de base) — informe o percentual de redução no código de tributação do produto ou uma base de ICMS menor que o valor do item (${total.toFixed(2)}); base atual ${base.toFixed(2)}.`);
       } else
       if (al > 0 && base > 0) {
         if (base > total + 0.02) e.push(`${rot}: base de ICMS (${base.toFixed(2)}) maior que o valor do item (${total.toFixed(2)}). Confira base e valor do ICMS.`);
@@ -227,7 +231,12 @@ export function montaJsonNfe(nfe, itens, cfg, { numero, ibsCbs = true, agora = n
       }
     }
     if (!simples && n(it.icms_aliquota) > 0) { o.aliquotaIcms = n(it.icms_aliquota); o.baseCalculoIcms = r2(n(it.icms_base_calculo)); o.valorIcms = r2(n(it.icms_valor)); }
-    if (!simples && cst === '20') {
+    if (!simples && cst === '20' && ehComplementar(nfe)) {
+      // complementar: base e valor são a DIFERENÇA gravada no item (valorBruto 0); mantém o percentual de redução da operação original
+      const red = n(it.red_aliq);
+      if (red > 0) o.percentualReducaoBcIcms = Math.min(red, 99.99);
+      o.aliquotaIcms = n(it.icms_aliquota); o.baseCalculoIcms = r2(n(it.icms_base_calculo)); o.valorIcms = r2(n(it.icms_valor));
+    } else if (!simples && cst === '20') {
       // ICMS20 (redução de base): a API pede o percentual (percentualReducaoBcIcms). Base e valor são recalculados a partir dele, para não depender de base/valor gravados com erro no item.
       const red = n(it.red_aliq) > 0 ? n(it.red_aliq) : (n(it.icms_base_calculo) > 0 && n(it.icms_base_calculo) < o.valorBruto ? r2((1 - n(it.icms_base_calculo) / o.valorBruto) * 100) : 0);
       if (red > 0) { const al = n(it.icms_aliquota); o.percentualReducaoBcIcms = Math.min(red, 99.99); o.baseCalculoIcms = r2(o.valorBruto * (1 - o.percentualReducaoBcIcms / 100)); o.valorIcms = r2(o.baseCalculoIcms * al / 100); }
@@ -247,7 +256,7 @@ export function montaJsonNfe(nfe, itens, cfg, { numero, ibsCbs = true, agora = n
     dataEmissao: dataEmissaoNfe(nfe, agora),
     dataSaidaEntrada: nfe.data_saida ? `${String(nfe.data_saida).slice(0, 10)}T${String(nfe.hora_saida || '00:00:00').slice(0, 8)}-03:00` : undefined,
     tipoEmissao: 1,
-    finalidade: ehDevolucao(nfe) ? 4 : 1,
+    finalidade: ehComplementar(nfe) ? 2 : ehDevolucao(nfe) ? 4 : 1,
     modelo: Number(nfe.nfe_modelo) || 55,
     tipoOperacao: String(nfe.movimento_es) === '0' ? 0 : 1,
     destinoOperacao: ufDest && ufDest !== emitUf ? 2 : 1,

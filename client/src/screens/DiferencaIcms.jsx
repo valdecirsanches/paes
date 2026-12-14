@@ -1,7 +1,7 @@
 import { Fragment, useState } from 'react';
 import { api } from '../api.js';
 import CampoData from '../components/CampoData.jsx';
-import { Toast } from '../components/toast.jsx';
+import { Toast, confirmar } from '../components/toast.jsx';
 import { brData, hoje } from '../lib/rules.js';
 
 const moeda = (n) => Number(n ?? 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -19,6 +19,12 @@ export default function DiferencaIcms({ onFechar }) {
   const consultar = async () => {
     setOcupado(true); setAviso(null);
     try { setR(await api.get(`/nfe/diferenca-icms?${q()}`)); setAberta(null); } catch (e) { setAviso({ tipo: 'erro', m: e.message }); } finally { setOcupado(false); }
+  };
+  const gerar = async () => {
+    if (!(await confirmar(`Gerar ${r.totais.notas} NF-e complementar(es) de ICMS como PENDENTE?\n\nNada é autorizado agora: você confere cada uma na tela NFe e autoriza em HOMOLOGAÇÃO antes de produção.\nNotas que já têm complementar são puladas.`))) return;
+    setOcupado(true);
+    try { const x = await api.post('/nfe/complementar-icms', { inicio: d1, fim: d2, produtos: prod }); setAviso({ tipo: x.puladas?.length ? 'aviso' : 'ok', m: `${x.mensagem}${x.puladas?.length ? ` Puladas: ${x.puladas.map((p) => `NF ${p.original} (${p.motivo})`).join('; ')}` : ''}` }); }
+    catch (e) { setAviso({ tipo: 'erro', m: e.message }); } finally { setOcupado(false); }
   };
   const excel = async () => {
     setOcupado(true);
@@ -43,6 +49,7 @@ export default function DiferencaIcms({ onFechar }) {
           <label>Códigos dos produtos (opcional)<input value={prod} onChange={(e) => setProd(e.target.value)} placeholder="ex.: 12, 15 — vazio = todos com CST 20" style={{ minWidth: 260 }} /></label>
           <button type="button" className="rn-bt prim" disabled={ocupado} onClick={consultar}>{ocupado ? 'Lendo os XMLs…' : '↻ Consultar'}</button>
           <button type="button" className="rn-bt" disabled={ocupado || !r?.notas?.length} onClick={excel}>📗 Gerar planilha Excel</button>
+          <button type="button" className="rn-bt" disabled={ocupado || !r?.notas?.length} onClick={gerar} title="Cria uma NF-e complementar PENDENTE por nota (só administrador). Não autoriza nada.">🧾 Gerar complementares (PENDENTES)</button>
         </div>
         <p style={{ margin: '8px 0', fontSize: 13 }}>Lê o XML autorizado de cada nota do período e compara o ICMS destacado com o devido pela regra correta (base reduzida). Só aparecem notas destacadas <b>a menos</b>. Esta tela não emite nem altera nada: serve de base para o contador decidir a correção.</p>
         {r && (
