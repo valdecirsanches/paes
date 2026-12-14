@@ -1,4 +1,5 @@
 [
+  {"fase": 510, "itens": ["Diferença de ICMS: mostra também a base e o ICMS totais que constam no XML autorizado de cada nota, para conferir com o DANFE"]},
   {"fase": 509, "itens": ["Complementar/devolução: antes de enviar, confere se a nota referenciada é do mesmo ambiente (produção × homologação) e explica a rejeição 267 em vez de enviar"]},
   {"fase": 508, "itens": ["Complementar de ICMS: data/hora de saída enviada = emissão + 1 dia"]},
   {"fase": 507, "itens": ["NF-e: a data/hora de saída nunca vai antes da emissão (evita a rejeição 506 da SEFAZ, que acontecia na complementar e em notas com hora de saída antiga)"]},

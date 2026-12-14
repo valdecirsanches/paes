@@ -17,6 +17,8 @@ export function itensIcmsDoXml(xml) {
   }
   return out;
 }
+/** Totais de ICMS que a nota realmente declarou (ICMSTot do XML autorizado). */
+export const totaisIcmsDoXml = (xml) => { const t = bloco(xml, 'ICMSTot'); return { vBC: num(tag(t, 'vBC')), vICMS: num(tag(t, 'vICMS')), vNF: num(tag(t, 'vNF')) }; };
 export const cabecaDoXml = (xml) => ({ finNFe: tag(xml, 'finNFe'), tpNF: tag(xml, 'tpNF') });
 
 /** Devido pela regra correta para um item, dado o Código de tributação (tb_tributos) do produto. null = item fora do escopo (não é CST 20 com redução). */
@@ -65,7 +67,7 @@ export async function relatorioDiferencaIcms(db, { inicio, fim, codigos = null, 
     const { itens } = diferencasDoXml(xml, mapa, { codigos });
     if (!itens.length) continue;
     const difIcms = r2(itens.reduce((s, i) => s + i.difIcms, 0)); const difBase = r2(itens.reduce((s, i) => s + i.difBase, 0));
-    r.notas.push({ id: n.id, numero: n.nfe_numero, serie: n.nfe_serie, chave: n.nfe_chave, emissao: n.data_emissao, cliente: n.cliente_razao_social, difBase, difIcms, itens });
+    r.notas.push({ id: n.id, numero: n.nfe_numero, serie: n.nfe_serie, chave: n.nfe_chave, emissao: n.data_emissao, cliente: n.cliente_razao_social, difBase, difIcms, xmlTotais: totaisIcmsDoXml(xml), itens });
     r.totais.notas += 1; r.totais.itens += itens.length; r.totais.difBase = r2(r.totais.difBase + difBase); r.totais.difIcms = r2(r.totais.difIcms + difIcms);
   }
   return r;

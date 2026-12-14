@@ -917,13 +917,13 @@ router.get('/diferenca-icms', async (req, res) => { res.json(await relatorioDife
 router.get('/diferenca-icms/xlsx', async (req, res) => {
   const r = await relatorioDiferencaIcms(pool, { ...paramsDifIcms(req.query), obterXml: xmlParaRelatorio(await getCfg()) });
   const d = (v) => (v ? new Date(v).toISOString().slice(0, 10).split('-').reverse().join('/') : '');
-  const resumo = [['NF', 'Série', 'Emissão', 'Cliente', 'Chave', 'Diferença de base', 'Diferença de ICMS']];
+  const resumo = [['NF', 'Série', 'Emissão', 'Cliente', 'Chave', 'Base no XML (total)', 'ICMS no XML (total)', 'Diferença de base', 'Diferença de ICMS']];
   const itens = [['NF', 'Emissão', 'Cliente', 'Item', 'Código', 'Produto', 'Valor do item', 'CST', 'Alíq. %', 'Red. base % (XML)', 'Base destacada', 'ICMS destacado', 'Red. base % (devida)', 'Base devida', 'ICMS devido', 'Dif. base', 'Dif. ICMS']];
   for (const n of r.notas) {
-    resumo.push([n.numero, n.serie, d(n.emissao), n.cliente, n.chave, n.difBase, n.difIcms]);
+    resumo.push([n.numero, n.serie, d(n.emissao), n.cliente, n.chave, n.xmlTotais?.vBC, n.xmlTotais?.vICMS, n.difBase, n.difIcms]);
     for (const i of n.itens) itens.push([n.numero, d(n.emissao), n.cliente, i.item, i.codigo, i.descricao, i.vProd, i.cst, i.pICMS, i.pRedBC, i.vBC, i.vICMS, i.devidoRed, i.devidoBase, i.devidoIcms, i.difBase, i.difIcms]);
   }
-  resumo.push([], ['TOTAL', '', '', '', `${r.totais.notas} nota(s)`, r.totais.difBase, r.totais.difIcms]);
+  resumo.push([], ['TOTAL', '', '', '', `${r.totais.notas} nota(s)`, '', '', r.totais.difBase, r.totais.difIcms]);
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(resumo), 'Por nota');
   XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(itens), 'Por item');

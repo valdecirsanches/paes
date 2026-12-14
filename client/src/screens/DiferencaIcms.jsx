@@ -65,16 +65,16 @@ export default function DiferencaIcms({ onFechar }) {
             </div>
             <div className="rn-grade">
               <table>
-                <thead><tr><th><input type="checkbox" aria-label="Selecionar todas" title="Selecionar todas" checked={r.notas.length > 0 && sel.size === r.notas.length} onChange={(e) => setSel(e.target.checked ? new Set(r.notas.map((n) => n.id)) : new Set())} /></th><th>NF</th><th>Emissão</th><th>Cliente</th><th className="n">Dif. base</th><th className="n">Dif. ICMS</th><th /></tr></thead>
+                <thead><tr><th><input type="checkbox" aria-label="Selecionar todas" title="Selecionar todas" checked={r.notas.length > 0 && sel.size === r.notas.length} onChange={(e) => setSel(e.target.checked ? new Set(r.notas.map((n) => n.id)) : new Set())} /></th><th>NF</th><th>Emissão</th><th>Cliente</th><th className="n" title="Base e ICMS que constam no XML autorizado (totais da nota)">No XML: base</th><th className="n">No XML: ICMS</th><th className="n">Dif. base</th><th className="n">Dif. ICMS</th><th /></tr></thead>
                 <tbody>
                   {r.notas.map((n) => (
                     <Fragment key={n.id}>
-                      <tr><td><input type="checkbox" aria-label={`Selecionar NF ${n.numero}`} checked={sel.has(n.id)} onChange={() => setSel((a) => { const b = new Set(a); if (b.has(n.id)) b.delete(n.id); else b.add(n.id); return b; })} /></td><td>{n.numero}</td><td>{brData(String(n.emissao).slice(0, 10))}</td><td>{n.cliente}</td><td className="n">{moeda(n.difBase)}</td><td className="n">{moeda(n.difIcms)}</td>
+                      <tr><td><input type="checkbox" aria-label={`Selecionar NF ${n.numero}`} checked={sel.has(n.id)} onChange={() => setSel((a) => { const b = new Set(a); if (b.has(n.id)) b.delete(n.id); else b.add(n.id); return b; })} /></td><td>{n.numero}</td><td>{brData(String(n.emissao).slice(0, 10))}</td><td>{n.cliente}</td><td className="n">{moeda(n.xmlTotais?.vBC)}</td><td className="n">{moeda(n.xmlTotais?.vICMS)}</td><td className="n">{moeda(n.difBase)}</td><td className="n">{moeda(n.difIcms)}</td>
                         <td><button type="button" className="fs-link" onClick={() => setAberta(aberta === n.id ? null : n.id)}>{aberta === n.id ? '▴ itens' : '▾ itens'}</button></td></tr>
-                      {aberta === n.id && n.itens.map((i) => <tr key={`${n.id}-${i.item}`} className="rn-vazio"><td /><td /><td>item {i.item}</td><td>{i.codigo} — {i.descricao}</td><td className="n">{moeda(i.vBC)} → {moeda(i.devidoBase)}</td><td className="n">{moeda(i.vICMS)} → {moeda(i.devidoIcms)}</td><td /></tr>)}
+                      {aberta === n.id && n.itens.map((i) => <tr key={`${n.id}-${i.item}`} className="rn-vazio"><td /><td /><td>item {i.item}</td><td>{i.codigo} — {i.descricao}</td><td /><td /><td className="n">{moeda(i.vBC)} → {moeda(i.devidoBase)}</td><td className="n">{moeda(i.vICMS)} → {moeda(i.devidoIcms)}</td><td /></tr>)}
                     </Fragment>
                   ))}
-                  {!r.notas.length && <tr className="rn-vazio"><td colSpan={7}>Nenhuma nota com ICMS destacado a menos neste período.</td></tr>}
+                  {!r.notas.length && <tr className="rn-vazio"><td colSpan={9}>Nenhuma nota com ICMS destacado a menos neste período.</td></tr>}
                 </tbody>
               </table>
             </div>
