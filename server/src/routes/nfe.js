@@ -927,6 +927,9 @@ router.get('/diferenca-icms/xlsx', async (req, res) => {
 router.post('/complementar-icms', async (req, res) => {
   if (!ehAdmin(req)) throw new AppError(403, 'Somente o administrador pode gerar notas complementares.');
   const rel = await relatorioDiferencaIcms(pool, { ...paramsDifIcms(req.body ?? {}), obterXml: xmlParaRelatorio(await getCfg()) });
+  const ids = new Set((Array.isArray(req.body?.ids) ? req.body.ids : []).map(Number).filter((x) => Number.isInteger(x) && x > 0));
+  if (!ids.size) throw invalid('Selecione ao menos uma nota para gerar a complementar.');
+  rel.notas = rel.notas.filter((n) => ids.has(Number(n.id))); // só as selecionadas
   const criadas = []; const puladas = [];
   const dd = (v) => (v instanceof Date ? v.toLocaleDateString('pt-BR') : String(v ?? '').slice(0, 10).split('-').reverse().join('/'));
   for (const n of rel.notas) {

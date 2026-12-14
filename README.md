@@ -1027,6 +1027,10 @@ As abas **Programação diária / Programação fixa / Reclamações** saíram d
 4. Chaves, layouts, certificado A3 e XMLs ficam no volume `dados` (sobrevivem às atualizações). Para a pasta de XML/PDF usar um caminho do host, troque o volume por um *bind mount*.
 5. O **agente de impressão** continua rodando no Windows (fora do Docker); aponte `AGENTE_URL`/`AGENTE_TOKEN` no `.env`. Pasta de rede dos XMLs (`NFE_ARQUIVOS_DIR`) precisa estar montada no container para a API enxergá-la.
 
+## Fase 500 — Complementar só das notas selecionadas
+
+`POST /nfe/complementar-icms` exige `ids` (ids das notas originais, vindos do relatório) e gera apenas essas; a tela tem caixa por nota e "selecionar todas" (nada vem marcado por padrão).
+
 ## Fase 499 — NF-e complementar de ICMS (PENDENTE)
 
 `POST /nfe/complementar-icms {inicio, fim, produtos}` (só SANCHES): para cada nota do relatório de diferença cria tb_nfe PENDENTE copiando a original (mesmo CFOP e CST), `nfe_finalidade = 2` (coluna criada sozinha), forma de pagamento 90, itens com qtde/preço/valor 0 e `icms_base_calculo`/`icms_valor` = diferença, `red_aliq` = redução devida, `tb_nfe_referencia` com a chave original e evento `COMPLEMENTAR` na original. Pula nota que já tem complementar não cancelada. `montaJsonNfe` envia `finalidade: 2` + `documentosReferenciados`; `validaParaAutorizar` dispensa qtde/valor e exige a chave. A autorização continua manual pela tela NFe — testar em HOMOLOGAÇÃO (a API e a SEFAZ podem exigir ajustes de layout).

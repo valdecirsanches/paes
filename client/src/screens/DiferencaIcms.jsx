@@ -13,17 +13,19 @@ export default function DiferencaIcms({ onFechar }) {
   const [prod, setProd] = useState('');
   const [r, setR] = useState(null);
   const [aberta, setAberta] = useState(null);
+  const [sel, setSel] = useState(() => new Set()); // notas escolhidas para gerar a complementar
   const [ocupado, setOcupado] = useState(false);
   const [aviso, setAviso] = useState(null);
   const q = () => `inicio=${d1}&fim=${d2}&produtos=${encodeURIComponent(prod)}`;
   const consultar = async () => {
     setOcupado(true); setAviso(null);
-    try { setR(await api.get(`/nfe/diferenca-icms?${q()}`)); setAberta(null); } catch (e) { setAviso({ tipo: 'erro', m: e.message }); } finally { setOcupado(false); }
+    try { setR(await api.get(`/nfe/diferenca-icms?${q()}`)); setAberta(null); setSel(new Set()); } catch (e) { setAviso({ tipo: 'erro', m: e.message }); } finally { setOcupado(false); }
   };
   const gerar = async () => {
-    if (!(await confirmar(`Gerar ${r.totais.notas} NF-e complementar(es) de ICMS como PENDENTE?\n\nNada é autorizado agora: você confere cada uma na tela NFe e autoriza em HOMOLOGAÇÃO antes de produção.\nNotas que já têm complementar são puladas.`))) return;
+    if (!sel.size) return;
+    if (!(await confirmar(`Gerar ${sel.size} NF-e complementar(es) de ICMS como PENDENTE?\n\nNada é autorizado agora: você confere cada uma na tela NFe e autoriza em HOMOLOGAÇÃO antes de produção.\nSó as notas selecionadas. Notas que já têm complementar são puladas.`))) return;
     setOcupado(true);
-    try { const x = await api.post('/nfe/complementar-icms', { inicio: d1, fim: d2, produtos: prod }); setAviso({ tipo: x.puladas?.length ? 'aviso' : 'ok', m: `${x.mensagem}${x.puladas?.length ? ` Puladas: ${x.puladas.map((p) => `NF ${p.original} (${p.motivo})`).join('; ')}` : ''}` }); }
+    try { const x = await api.post('/nfe/complementar-icms', { inicio: d1, fim: d2, produtos: prod, ids: [...sel] }); setAviso({ tipo: x.puladas?.length ? 'aviso' : 'ok', m: `${x.mensagem}${x.puladas?.length ? ` Puladas: ${x.puladas.map((p) => `NF ${p.original} (${p.motivo})`).join('; ')}` : ''}` }); }
     catch (e) { setAviso({ tipo: 'erro', m: e.message }); } finally { setOcupado(false); }
   };
   const excel = async () => {
@@ -49,7 +51,7 @@ export default function DiferencaIcms({ onFechar }) {
           <label>Códigos dos produtos (opcional)<input value={prod} onChange={(e) => setProd(e.target.value)} placeholder="ex.: 12, 15 — vazio = todos com CST 20" style={{ minWidth: 260 }} /></label>
           <button type="button" className="rn-bt prim" disabled={ocupado} onClick={consultar}>{ocupado ? 'Lendo os XMLs…' : '↻ Consultar'}</button>
           <button type="button" className="rn-bt" disabled={ocupado || !r?.notas?.length} onClick={excel}>📗 Gerar planilha Excel</button>
-          <button type="button" className="rn-bt" disabled={ocupado || !r?.notas?.length} onClick={gerar} title="Cria uma NF-e complementar PENDENTE por nota (só administrador). Não autoriza nada.">🧾 Gerar complementares (PENDENTES)</button>
+          <button type="button" className="rn-bt" disabled={ocupado || !sel.size} onClick={gerar} title="Cria uma NF-e complementar PENDENTE para cada nota SELECIONADA (só administrador). Não autoriza nada.">🧾 Gerar complementares das selecionadas ({sel.size})</button>
         </div>
         <p style={{ margin: '8px 0', fontSize: 13 }}>Lê o XML autorizado de cada nota do período e compara o ICMS destacado com o devido pela regra correta (base reduzida). Só aparecem notas destacadas <b>a menos</b>. Esta tela não emite nem altera nada: serve de base para o contador decidir a correção.</p>
         {r && (
@@ -57,22 +59,22 @@ export default function DiferencaIcms({ onFechar }) {
             <div className="rn-chips" style={{ margin: '6px 0' }}>
               <span><b>{r.notasLidas}</b> XMLs lidos</span>
               {r.semArquivo > 0 && <span title="Notas sem arquivo XML localizável: não entram na conferência">⚠ <b>{r.semArquivo}</b> sem XML</span>}
-              <span><b>{r.totais.notas}</b> notas com diferença</span>
+              <span><b>{r.totais.notas}</b> notas com diferença</span><span><b>{sel.size}</b> selecionada(s)</span>
               <span>Dif. base <b>{moeda(r.totais.difBase)}</b></span>
               <span className="rec">Dif. ICMS <b>{moeda(r.totais.difIcms)}</b></span>
             </div>
             <div className="rn-grade">
               <table>
-                <thead><tr><th>NF</th><th>Emissão</th><th>Cliente</th><th className="n">Dif. base</th><th className="n">Dif. ICMS</th><th /></tr></thead>
+                <thead><tr><th><input type="checkbox" aria-label="Selecionar todas" title="Selecionar todas" checked={r.notas.length > 0 && sel.size === r.notas.length} onChange={(e) => setSel(e.target.checked ? new Set(r.notas.map((n) => n.id)) : new Set())} /></th><th>NF</th><th>Emissão</th><th>Cliente</th><th className="n">Dif. base</th><th className="n">Dif. ICMS</th><th /></tr></thead>
                 <tbody>
                   {r.notas.map((n) => (
                     <Fragment key={n.id}>
-                      <tr><td>{n.numero}</td><td>{brData(String(n.emissao).slice(0, 10))}</td><td>{n.cliente}</td><td className="n">{moeda(n.difBase)}</td><td className="n">{moeda(n.difIcms)}</td>
+                      <tr><td><input type="checkbox" aria-label={`Selecionar NF ${n.numero}`} checked={sel.has(n.id)} onChange={() => setSel((a) => { const b = new Set(a); if (b.has(n.id)) b.delete(n.id); else b.add(n.id); return b; })} /></td><td>{n.numero}</td><td>{brData(String(n.emissao).slice(0, 10))}</td><td>{n.cliente}</td><td className="n">{moeda(n.difBase)}</td><td className="n">{moeda(n.difIcms)}</td>
                         <td><button type="button" className="fs-link" onClick={() => setAberta(aberta === n.id ? null : n.id)}>{aberta === n.id ? '▴ itens' : '▾ itens'}</button></td></tr>
-                      {aberta === n.id && n.itens.map((i) => <tr key={`${n.id}-${i.item}`} className="rn-vazio"><td /><td>item {i.item}</td><td>{i.codigo} — {i.descricao}</td><td className="n">{moeda(i.vBC)} → {moeda(i.devidoBase)}</td><td className="n">{moeda(i.vICMS)} → {moeda(i.devidoIcms)}</td><td /></tr>)}
+                      {aberta === n.id && n.itens.map((i) => <tr key={`${n.id}-${i.item}`} className="rn-vazio"><td /><td /><td>item {i.item}</td><td>{i.codigo} — {i.descricao}</td><td className="n">{moeda(i.vBC)} → {moeda(i.devidoBase)}</td><td className="n">{moeda(i.vICMS)} → {moeda(i.devidoIcms)}</td><td /></tr>)}
                     </Fragment>
                   ))}
-                  {!r.notas.length && <tr className="rn-vazio"><td colSpan={6}>Nenhuma nota com ICMS destacado a menos neste período.</td></tr>}
+                  {!r.notas.length && <tr className="rn-vazio"><td colSpan={7}>Nenhuma nota com ICMS destacado a menos neste período.</td></tr>}
                 </tbody>
               </table>
             </div>
