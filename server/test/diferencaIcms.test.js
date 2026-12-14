@@ -29,7 +29,7 @@ test('complementar: finalidade 2, item zerado com base/ICMS da diferença e refe
   assert.equal(j.finalidade, 2);
   assert.deepEqual(j.documentosReferenciados, [{ chaveNfe: '3'.repeat(44) }]);
   const i = j.itens[0];
-  assert.equal(i.valorBruto, 0); assert.equal(i.baseCalculoIcms, 37.89); assert.equal(i.valorIcms, 6.82); assert.equal(i.percentualReducaoBcIcms, 61.11);
+  assert.equal(i.valorBruto, 0.01); assert.equal(i.quantidade, 1); assert.equal(i.valorUnitario, 0.01); assert.equal(i.baseCalculoIcms, 37.89); assert.equal(i.valorIcms, 6.82); assert.equal(i.percentualReducaoBcIcms, 61.11);
   const erros = validaParaAutorizar(nfe, [it], cfg, { referencias: [] });
   assert.ok(erros.some((e) => /complementar exige a chave/i.test(e)));
   assert.ok(!erros.some((e) => /quantidade\/preço zerado|Valor total da nota zerado/.test(e)));

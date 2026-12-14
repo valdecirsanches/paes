@@ -213,13 +213,15 @@ export function montaJsonNfe(nfe, itens, cfg, { numero, ibsCbs = true, agora = n
 
   const cstIcmsNota = txt(nfe.csosn) || txt(cfg.csosn);
   const itensJson = itens.map((it) => {
-    const qtd = Math.round(n(it.qtde) * 1000) / 1000;
-    const vun = Math.round(n(it.preco) * 1000) / 1000;
+    // complementar: a API exige quantidade e valor > 0, então vai o mínimo (1 × R$ 0,01); NFE_COMPL_ITEM_ZERO=true envia zero (se a API aceitar)
+    const zeraCompl = ehComplementar(nfe) && String(process.env.NFE_COMPL_ITEM_ZERO ?? '').toLowerCase() !== 'true';
+    const qtd = zeraCompl ? 1 : Math.round(n(it.qtde) * 1000) / 1000;
+    const vun = zeraCompl ? 0.01 : Math.round(n(it.preco) * 1000) / 1000;
     const cst = simples ? (normalizaCst(cstIcmsNota) || '102') : (normalizaCst(it.cfop_cst_icms) || normalizaCst(it.situacao_tributaria) || '00');
     const o = {
       codigo: txt(it.produto_codigo), descricao: txt(it.produto_descricao), gtin: gtinValido(it.produto_ean), ncm: dig(it.produto_ncm),
       cBenef: txt(it.cBenef) || undefined, cfop: cfopDoItem(it, nfe),
-      unidadeComercial: txt(it.un) || 'UN', quantidade: qtd, valorUnitario: vun, valorBruto: r2(n(it.preco_total) || qtd * vun),
+      unidadeComercial: txt(it.un) || 'UN', quantidade: qtd, valorUnitario: vun, valorBruto: zeraCompl ? 0.01 : r2(n(it.preco_total) || qtd * vun),
       origemMercadoria: 0, cstIcms: cst, ...(simples ? { aliquotaIcms: 0 } : {}),
       cstPis: normalizaCst(it.cfop_cst_pis) || normalizaCst(cfg.cst_pis_cofins) || '07', cstCofins: normalizaCst(it.cfop_cst_cofins) || normalizaCst(cfg.cst_pis_cofins) || '07',
     };
