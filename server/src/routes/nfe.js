@@ -944,8 +944,10 @@ router.post('/complementar-icms', async (req, res) => {
         for (const i of n.itens) {
           const it = orig[i.item - 1];
           if (!it || String(it.produto_codigo) !== String(i.codigo)) throw new Error(`item ${i.item} não confere com o XML (${i.codigo})`);
-          novosItens.push({ ...it, qtde: 0, preco: 0, preco_total: 0, icms_base_calculo: i.difBase, icms_valor: i.difIcms, icms_aliquota: i.devidoAliq, red_aliq: i.devidoRed, red_b_c_icms: i.devidoRed,
-            pis_valor: 0, cofins_valor: 0, ipi_valor: 0, valor_bc_pis_cofins: 0 });
+          // só altera colunas que EXISTEM em tb_nfe_itens (red_aliq vem do cadastro de tributação na leitura, não é coluna do item)
+          const mudar = { qtde: 0, preco: 0, preco_total: 0, icms_base_calculo: i.difBase, icms_valor: i.difIcms, icms_aliquota: i.devidoAliq, icms_red_base_calculo: i.devidoRed,
+            pis_valor: 0, cofins_valor: 0, ipi_valor: 0, valor_bc_pis_cofins: 0 };
+          novosItens.push({ ...it, ...Object.fromEntries(Object.entries(mudar).filter(([k]) => k in it)) });
         }
         const [[cf]] = await c.query('select cfop_descricao from tb_nfe where id = ?', [n.id]);
         const hojeIso = new Date().toISOString().slice(0, 10);

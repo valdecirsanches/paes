@@ -1027,6 +1027,10 @@ As abas **Programação diária / Programação fixa / Reclamações** saíram d
 4. Chaves, layouts, certificado A3 e XMLs ficam no volume `dados` (sobrevivem às atualizações). Para a pasta de XML/PDF usar um caminho do host, troque o volume por um *bind mount*.
 5. O **agente de impressão** continua rodando no Windows (fora do Docker); aponte `AGENTE_URL`/`AGENTE_TOKEN` no `.env`. Pasta de rede dos XMLs (`NFE_ARQUIVOS_DIR`) precisa estar montada no container para a API enxergá-la.
 
+## Fase 501 — Correção da geração da complementar
+
+`red_aliq` não é coluna de tb_nfe_itens (vem do join com tb_tributos na leitura); a cópia do item só altera colunas existentes (`icms_red_base_calculo` etc.).
+
 ## Fase 500 — Complementar só das notas selecionadas
 
 `POST /nfe/complementar-icms` exige `ids` (ids das notas originais, vindos do relatório) e gera apenas essas; a tela tem caixa por nota e "selecionar todas" (nada vem marcado por padrão).
