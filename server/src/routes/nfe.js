@@ -1430,6 +1430,16 @@ async function completaReferenciaDevolucao(id, nfe, referencias) {
   return [...referencias, { refNFe: chave }];
 }
 
+/** Ambiente (1 produção / 2 homologação) que a resposta de por-numero informa, se informar; 0 = não informado. */
+export function ambienteDoDocumento(body) {
+  const d = body?.documento ?? body ?? {};
+  const v = d.ambiente ?? d.tipoAmbiente ?? d.tpAmb ?? d.ambienteEmissao ?? body?.ambiente;
+  if (v == null || v === '') return 0;
+  const t = String(v).toLowerCase();
+  if (/homolog/.test(t) || t === '2') return 2;
+  if (/produ/.test(t) || t === '1') return 1;
+  return 0;
+}
 async function autorizaUma(id, usuario, ibsCbs) {
   const log = [];
   const nfe = await getNfe(id);
@@ -1459,9 +1469,16 @@ async function autorizaUma(id, usuario, ibsCbs) {
   const serie = Number(nfe.nfe_serie) || 1;
   // a numeração é nossa e pode haver outro terminal emitindo ao mesmo tempo (ou o sistema antigo): a partir do "último + 1", pula sozinho
   // qualquer número que a API ou o banco já tenham usado (autorizado, cancelado, inutilizado, denegado), em vez de acusar duplicidade
+  let amostraApi = null;
   const ocupado = async (n) => {
     const pn = await api.porNumero(empId, n, serie);
-    if (pn.body?.existe && ['Autorizado', 'Cancelado', 'Inutilizado', 'Denegado'].includes(pn.body.status)) return `API (${pn.body.status})`;
+    if (pn.body?.existe && ['Autorizado', 'Cancelado', 'Inutilizado', 'Denegado'].includes(pn.body.status)) {
+      // a API pode ter documentos dos dois ambientes: nota de OUTRO ambiente não ocupa o número (quando a resposta diz o ambiente)
+      const amb = ambienteDoDocumento(pn.body);
+      if (amb && amb !== ambienteCfg(cfg)) return null;
+      amostraApi ??= { numero: n, resposta: JSON.stringify(pn.body).slice(0, 400) };
+      return `API (${pn.body.status}${amb ? `, ${amb === 1 ? 'produção' : 'homologação'}` : ', ambiente não informado'})`;
+    }
     // só conta nota do MESMO ambiente (nota de homologação não ocupa número de produção); sem marca = produção (notas antigas)
     const [[l]] = await pool.query("select id from tb_nfe where nfe_numero = ? and nfe_serie = ? and id <> ? and status_e in ('AUTORIZADA','CANCELADA','INUTILIZADA','DEVOLVIDA') and coalesce(nfe_ambiente, 1) = ? limit 1", [n, serie, id, ambienteCfg(cfg)]);
     return l ? `nota ${l.id} do sistema` : null;
@@ -1469,7 +1486,7 @@ async function autorizaUma(id, usuario, ibsCbs) {
   const livre = async (ini) => {
     let n = ini; const pulados = [];
     for (let k = 0; k < 30; k++, n++) { const o = await ocupado(n); if (!o) return { n, pulados }; pulados.push(`${n} (${o})`); }
-    throw invalid(`Encontrei 30 números seguidos já usados a partir de ${ini}. Confira "Número da última NFe emitida" em Configurações.`);
+    throw invalid(`Encontrei 30 números seguidos já usados a partir de ${ini} (ambiente ${ambienteCfg(cfg) === 1 ? 'PRODUÇÃO' : 'HOMOLOGAÇÃO'}). Confira "Número da última NFe emitida" em Configurações.${amostraApi ? ` Resposta da API para o nº ${amostraApi.numero}: ${amostraApi.resposta}` : ''}`);
   };
   let { n: numero, pulados } = await livre(ultimoNumero(cfg) + 1);
   if (pulados.length) log.push(`Número(s) já usado(s) por outro terminal, pulado(s): ${pulados.join(', ')}. Usando ${numero}.`);

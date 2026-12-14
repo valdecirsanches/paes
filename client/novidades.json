@@ -1,4 +1,5 @@
 [
+  {"fase": 504, "itens": ["Numeração: nota de outro ambiente na API não ocupa o número (quando a API informa o ambiente); o erro de números já usados agora mostra o ambiente e a resposta da API"]},
   {"fase": 503, "itens": ["Complementar de ICMS: gerar de novo refaz as complementares PENDENTES da mesma nota (as geradas antes da fase 502 estavam zeradas); só pula as já emitidas"]},
   {"fase": 502, "itens": ["Complementar de ICMS: a autorização não recalcula mais os impostos do item (isso zerava a diferença e dava 'complementar sem diferença de ICMS'). Apague as complementares PENDENTES já geradas e gere de novo"]},
   {"fase": 501, "itens": ["Complementar de ICMS: corrige erro 'Unknown column red_aliq' ao gerar (só grava colunas que existem no item)"]},

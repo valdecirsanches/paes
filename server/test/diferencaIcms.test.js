@@ -41,3 +41,12 @@ test('autorização e gravaItem não recalculam itens de complementar (finalidad
   assert.match(src, /ehComplementar\(nfe\) \? \[\[\]\] : await pool\.query\('select id from tb_nfe_itens where id_nfe = \? and id_tributo > 0'/);
   assert.match(src, /Number\(it\.nota_finalidade\) !== 2/);
 });
+
+import { ambienteDoDocumento } from '../src/routes/nfe.js';
+test('ambienteDoDocumento entende os formatos comuns e devolve 0 quando não informa', () => {
+  assert.equal(ambienteDoDocumento({ documento: { ambiente: 2 } }), 2);
+  assert.equal(ambienteDoDocumento({ documento: { ambiente: 'Homologacao' } }), 2);
+  assert.equal(ambienteDoDocumento({ documento: { tpAmb: '1' } }), 1);
+  assert.equal(ambienteDoDocumento({ ambiente: 'Producao' }), 1);
+  assert.equal(ambienteDoDocumento({ existe: true, status: 'Autorizado' }), 0);
+});
