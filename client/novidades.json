@@ -1,4 +1,5 @@
 [
+  {"fase": 502, "itens": ["Complementar de ICMS: a autorização não recalcula mais os impostos do item (isso zerava a diferença e dava 'complementar sem diferença de ICMS'). Apague as complementares PENDENTES já geradas e gere de novo"]},
   {"fase": 501, "itens": ["Complementar de ICMS: corrige erro 'Unknown column red_aliq' ao gerar (só grava colunas que existem no item)"]},
   {"fase": 500, "itens": ["Diferença de ICMS: caixas de seleção por nota; a complementar é gerada somente para as notas selecionadas"]},
   {"fase": 499, "itens": ["Diferença de ICMS: botão 'Gerar complementares (PENDENTES)' cria uma NF-e complementar (finalidade 2) por nota, mesmo CFOP e CST da original, só com base/ICMS da diferença (sem quantidade e valores). Só administrador; nada é autorizado automaticamente"]},

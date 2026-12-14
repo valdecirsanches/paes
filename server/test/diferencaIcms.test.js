@@ -34,3 +34,10 @@ test('complementar: finalidade 2, item zerado com base/ICMS da diferença e refe
   assert.ok(erros.some((e) => /complementar exige a chave/i.test(e)));
   assert.ok(!erros.some((e) => /quantidade\/preço zerado|Valor total da nota zerado/.test(e)));
 });
+
+import { readFileSync } from 'node:fs';
+test('autorização e gravaItem não recalculam itens de complementar (finalidade 2)', () => {
+  const src = readFileSync(new URL('../src/routes/nfe.js', import.meta.url), 'utf8');
+  assert.match(src, /ehComplementar\(nfe\) \? \[\[\]\] : await pool\.query\('select id from tb_nfe_itens where id_nfe = \? and id_tributo > 0'/);
+  assert.match(src, /Number\(it\.nota_finalidade\) !== 2/);
+});

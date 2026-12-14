@@ -17,7 +17,7 @@ import { destinatarios, assuntoPadrao, mensagemPadrao, assuntoCancelamento, mens
 import { enriquece, arquivoDoEvento } from '../services/eventosNfe.js';
 import { baseGravacao, paraBanco, paraLocal, caminhoXmlLegado, ehCaminhoLegado } from '../services/caminhosNfe.js';
 import { acharArquivoNota, lerArquivoNota, baseArquivos } from '../services/arquivosApi.js';
-import { aplicaReducaoIbs, montaJsonNfe, validaParaAutorizar, dataHoraBr, regimeDoCrt, ehDevolucao } from '../services/nfeJson.js';
+import { aplicaReducaoIbs, montaJsonNfe, validaParaAutorizar, dataHoraBr, regimeDoCrt, ehDevolucao, ehComplementar } from '../services/nfeJson.js';
 import * as wa from '../services/whatsapp.js';
 import * as ec from '../services/emailContador.js';
 import { audita, registra } from '../services/auditoria.js';
@@ -1163,7 +1163,7 @@ const dec = (v) => (v === '' || v == null ? null : v);
  * a partir de tb_tributos (id_tributo) e o total da nota é a soma de preco*qtde dos itens.
  */
 export async function gravaItem(c, itemId, campos) {
-  const [[it]] = await c.query('select i.*, n.status_e, n.valor_descontos, n.csosn as nfe_csosn from tb_nfe_itens i join tb_nfe n on n.id = i.id_nfe where i.id = ? for update', [itemId]);
+  const [[it]] = await c.query('select i.*, n.status_e, n.valor_descontos, n.csosn as nfe_csosn, n.nfe_finalidade as nota_finalidade from tb_nfe_itens i join tb_nfe n on n.id = i.id_nfe where i.id = ? for update', [itemId]);
   if (!it) throw notFound('Item');
   if (it.status_e !== 'PENDENTE') throw invalid('Só é possível editar itens de notas PENDENTES.');
   const b = { ...campos };
@@ -1173,7 +1173,8 @@ export async function gravaItem(c, itemId, campos) {
   // dsnfiDataChange: ao mudar a qtde, preco_total = round(preco*qtde, 2)
   if (b.qtde !== undefined || b.preco !== undefined) b.preco_total = r2(Number(m.preco) * Number(m.qtde));
   const total = b.preco_total ?? it.preco_total;
-  const [[trib]] = m.id_tributo ? await c.query('select * from tb_tributos where id = ?', [m.id_tributo]) : [[null]];
+  // NF-e complementar (finalidade 2): base e ICMS são a diferença gravada no item; recalcular pelo tributo (qtde 0) zeraria tudo
+  const [[trib]] = m.id_tributo && Number(it.nota_finalidade) !== 2 ? await c.query('select * from tb_tributos where id = ?', [m.id_tributo]) : [[null]];
   if (trib) {
     const base = Number(total || 0) - Number(it.valor_descontos || 0);
     const t = impostos(base, trib);
@@ -1431,7 +1432,7 @@ async function autorizaUma(id, usuario, ibsCbs) {
   const cfg = await getCfg();
   // a emissão usa SÓ o Código de tributação: antes de montar o JSON, os itens com tributo são recalculados a partir dele (NCM, CSTs, alíquotas, base e valores),
   // para não irem valores antigos copiados do produto ou de uma versão anterior do tributo. CFOP e CSOSN digitados no item são preservados.
-  const [comTrib] = await pool.query('select id from tb_nfe_itens where id_nfe = ? and id_tributo > 0', [id]);
+  const [comTrib] = ehComplementar(nfe) ? [[]] : await pool.query('select id from tb_nfe_itens where id_nfe = ? and id_tributo > 0', [id]); // complementar: os impostos do item são a diferença, não se recalcula
   for (const { id: itemId } of comTrib) await tx((c) => gravaItem(c, itemId, {}));
   // IBS/CBS e cBenef vêm de tb_tributos (aba IBSCBS do item = dsTrib)
   const [itens] = await pool.query(
