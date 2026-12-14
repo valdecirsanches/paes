@@ -1,4 +1,5 @@
 [
+  {"fase": 508, "itens": ["Complementar de ICMS: data/hora de saída enviada = emissão + 1 dia"]},
   {"fase": 507, "itens": ["NF-e: a data/hora de saída nunca vai antes da emissão (evita a rejeição 506 da SEFAZ, que acontecia na complementar e em notas com hora de saída antiga)"]},
   {"fase": 506, "itens": ["Complementar: a API exige quantidade e valor do item maiores que zero; passa a enviar 1 un x R$ 0,01 (NFE_COMPL_ITEM_ZERO=true volta a enviar zero)"]},
   {"fase": 505, "itens": ["Erro HTTP 400 da API de NF-e passa a listar os campos apontados (ex.: itens[0].quantidade: ...)"]},

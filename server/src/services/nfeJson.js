@@ -191,6 +191,11 @@ export function saidaNaoAnteriorEmissao(saidaIso, emissaoIso) {
   const a = Date.parse(saidaIso); const b = Date.parse(emissaoIso);
   return Number.isFinite(a) && Number.isFinite(b) && a < b ? emissaoIso : saidaIso;
 }
+/** Complementar: a saída vai UM DIA DEPOIS da emissão (mesma hora), nunca antes. */
+export function umDiaDepois(iso) {
+  const t = Date.parse(iso);
+  return Number.isFinite(t) ? agoraBrasilia(new Date(t + 24 * 3600 * 1000)) : iso;
+}
 export function montaJsonNfe(nfe, itens, cfg, { numero, ibsCbs = true, agora = new Date(), referencias = [], orientacao = 'retrato', duplicatas = [] } = {}) {
   const regime = regimeDoCrt(cfg.nfe_crt);
   const simples = regime === 1 || regime === 2;
@@ -262,7 +267,7 @@ export function montaJsonNfe(nfe, itens, cfg, { numero, ibsCbs = true, agora = n
     serie: Number(nfe.nfe_serie) || 1,
     numero,
     dataEmissao: dataEmissaoNfe(nfe, agora),
-    dataSaidaEntrada: nfe.data_saida ? saidaNaoAnteriorEmissao(`${String(nfe.data_saida).slice(0, 10)}T${String(nfe.hora_saida || '00:00:00').slice(0, 8)}-03:00`, dataEmissaoNfe(nfe, agora)) : undefined,
+    dataSaidaEntrada: ehComplementar(nfe) ? umDiaDepois(dataEmissaoNfe(nfe, agora)) : nfe.data_saida ? saidaNaoAnteriorEmissao(`${String(nfe.data_saida).slice(0, 10)}T${String(nfe.hora_saida || '00:00:00').slice(0, 8)}-03:00`, dataEmissaoNfe(nfe, agora)) : undefined,
     tipoEmissao: 1,
     finalidade: ehComplementar(nfe) ? 2 : ehDevolucao(nfe) ? 4 : 1,
     modelo: Number(nfe.nfe_modelo) || 55,

@@ -72,3 +72,14 @@ test('montaJsonNfe: dhSaiEnt nunca fica antes de dhEmi', () => {
   const j = montaJsonNfe(nfe, [it], cfg, { numero: 1, ibsCbs: false, agora: new Date('2026-12-14T22:05:00Z') }); // 19:05 em Brasília
   assert.ok(Date.parse(j.dataSaidaEntrada) >= Date.parse(j.dataEmissao));
 });
+
+import { umDiaDepois } from '../src/services/nfeJson.js';
+test('complementar: dhSaiEnt = emissão + 1 dia (mesma hora)', () => {
+  assert.equal(umDiaDepois('2026-12-14T19:05:00-03:00'), '2026-12-15T19:05:00-03:00');
+  const nfe = { nfe_finalidade: 2, cfop_codigo: '5102', cliente_cnpj: '12345678000190', cliente_razao_social: 'X', cliente_uf: 'SP', forma_pagamento: '90', data_emissao: '2026-12-14', data_saida: '2026-12-14', hora_saida: '13:47:55', movimento_es: '1' };
+  const it = { produto_codigo: 'A', produto_descricao: 'A', produto_ncm: '19059090', un: 'UN', qtde: 0, preco: 0, preco_total: 0, cfop_cst_icms: '00', cfop_cst_pis: '07', cfop_cst_cofins: '07', icms_aliquota: 0 };
+  const cfg = { nfe_crt: '3', cnpj: '11222333000181', uf: 'SP', razao: 'E', nfe_configuracoes_webservice_ambiente: 2 };
+  const j = montaJsonNfe(nfe, [it], cfg, { numero: 1, ibsCbs: false, agora: new Date('2026-12-14T22:05:00Z') });
+  assert.equal(j.dataEmissao, '2026-12-14T19:05:00-03:00');
+  assert.equal(j.dataSaidaEntrada, '2026-12-15T19:05:00-03:00');
+});

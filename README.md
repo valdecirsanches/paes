@@ -1027,6 +1027,10 @@ As abas **Programação diária / Programação fixa / Reclamações** saíram d
 4. Chaves, layouts, certificado A3 e XMLs ficam no volume `dados` (sobrevivem às atualizações). Para a pasta de XML/PDF usar um caminho do host, troque o volume por um *bind mount*.
 5. O **agente de impressão** continua rodando no Windows (fora do Docker); aponte `AGENTE_URL`/`AGENTE_TOKEN` no `.env`. Pasta de rede dos XMLs (`NFE_ARQUIVOS_DIR`) precisa estar montada no container para a API enxergá-la.
 
+## Fase 508 — Saída da complementar = emissão + 1 dia
+
+`umDiaDepois(dhEmi)` define `dataSaidaEntrada` das notas com `nfe_finalidade = 2`; o gerador também grava `data_saida` = amanhã. As demais notas seguem com a regra da 507 (saída nunca antes da emissão).
+
 ## Fase 507 — Saída nunca antes da emissão (rejeição 506)
 
 `saidaNaoAnteriorEmissao` em `montaJsonNfe`: se `data_saida + hora_saida` for menor que o `dhEmi` enviado, vai o `dhEmi`. A complementar copiava a hora de saída da original (ex.: 13:47) com emissão de agora (19:05).
