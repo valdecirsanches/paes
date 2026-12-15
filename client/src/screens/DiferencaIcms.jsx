@@ -4,6 +4,8 @@ import CampoData from '../components/CampoData.jsx';
 import { Toast, confirmar } from '../components/toast.jsx';
 import { brData, hoje } from '../lib/rules.js';
 
+/** Complementar já enviada à SEFAZ (autorizada/rejeitada etc.): não se gera outra. PENDENTE pode ser refeita. */
+const emitida = (n) => !!n.complementar && n.complementar.status !== 'PENDENTE';
 const moeda = (n) => Number(n ?? 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 /** Outros › Diferença de ICMS: ICMS destacado no XML autorizado × devido (CST 20, base reduzida). Somente leitura: nada é emitido. */
@@ -65,16 +67,16 @@ export default function DiferencaIcms({ onFechar }) {
             </div>
             <div className="rn-grade">
               <table>
-                <thead><tr><th><input type="checkbox" aria-label="Selecionar todas" title="Selecionar todas" checked={r.notas.length > 0 && sel.size === r.notas.length} onChange={(e) => setSel(e.target.checked ? new Set(r.notas.map((n) => n.id)) : new Set())} /></th><th>NF</th><th>Emissão</th><th>Cliente</th><th className="n" title="Base e ICMS que constam no XML autorizado (totais da nota)">No XML: base</th><th className="n">No XML: ICMS</th><th className="n">Dif. base</th><th className="n">Dif. ICMS</th><th /></tr></thead>
+                <thead><tr><th><input type="checkbox" aria-label="Selecionar todas" title="Selecionar todas" checked={r.notas.some((n) => !emitida(n)) && sel.size === r.notas.filter((n) => !emitida(n)).length} onChange={(e) => setSel(e.target.checked ? new Set(r.notas.filter((n) => !emitida(n)).map((n) => n.id)) : new Set())} /></th><th>NF</th><th>Emissão</th><th>Cliente</th><th className="n" title="Base e ICMS que constam no XML autorizado (totais da nota)">No XML: base</th><th className="n">No XML: ICMS</th><th className="n">Dif. base</th><th className="n">Dif. ICMS</th><th>Complementar</th><th /></tr></thead>
                 <tbody>
                   {r.notas.map((n) => (
                     <Fragment key={n.id}>
-                      <tr><td><input type="checkbox" aria-label={`Selecionar NF ${n.numero}`} checked={sel.has(n.id)} onChange={() => setSel((a) => { const b = new Set(a); if (b.has(n.id)) b.delete(n.id); else b.add(n.id); return b; })} /></td><td>{n.numero}</td><td>{brData(String(n.emissao).slice(0, 10))}</td><td>{n.cliente}</td><td className="n">{moeda(n.xmlTotais?.vBC)}</td><td className="n">{moeda(n.xmlTotais?.vICMS)}</td><td className="n">{moeda(n.difBase)}</td><td className="n">{moeda(n.difIcms)}</td>
+                      <tr><td><input type="checkbox" aria-label={`Selecionar NF ${n.numero}`} checked={sel.has(n.id)} disabled={emitida(n)} title={emitida(n) ? 'Complementar já emitida' : undefined} onChange={() => setSel((a) => { const b = new Set(a); if (b.has(n.id)) b.delete(n.id); else b.add(n.id); return b; })} /></td><td>{n.numero}</td><td>{brData(String(n.emissao).slice(0, 10))}</td><td>{n.cliente}</td><td className="n">{moeda(n.xmlTotais?.vBC)}</td><td className="n">{moeda(n.xmlTotais?.vICMS)}</td><td className="n">{moeda(n.difBase)}</td><td className="n">{moeda(n.difIcms)}</td><td>{n.complementar ? <span title={n.complementar.status === 'PENDENTE' ? 'Já gerada e ainda não autorizada: gerar de novo a refaz' : 'Já emitida: não é gerada outra'} style={{ fontWeight: 600, color: n.complementar.status === 'PENDENTE' ? '#9a6a00' : '#1b7a3a' }}>{n.complementar.status === 'PENDENTE' ? '● Gerada (pendente)' : `✔ ${n.complementar.status === 'AUTORIZADA' ? 'Autorizada' : n.complementar.status}`}{n.complementar.numero ? ` · NF ${n.complementar.numero}` : ''}</span> : <span style={{ opacity: 0.5 }}>—</span>}</td>
                         <td><button type="button" className="fs-link" onClick={() => setAberta(aberta === n.id ? null : n.id)}>{aberta === n.id ? '▴ itens' : '▾ itens'}</button></td></tr>
-                      {aberta === n.id && n.itens.map((i) => <tr key={`${n.id}-${i.item}`} className="rn-vazio"><td /><td /><td>item {i.item}</td><td>{i.codigo} — {i.descricao}</td><td /><td /><td className="n">{moeda(i.vBC)} → {moeda(i.devidoBase)}</td><td className="n">{moeda(i.vICMS)} → {moeda(i.devidoIcms)}</td><td /></tr>)}
+                      {aberta === n.id && n.itens.map((i) => <tr key={`${n.id}-${i.item}`} className="rn-vazio"><td /><td /><td>item {i.item}</td><td>{i.codigo} — {i.descricao}</td><td /><td /><td className="n">{moeda(i.vBC)} → {moeda(i.devidoBase)}</td><td className="n">{moeda(i.vICMS)} → {moeda(i.devidoIcms)}</td><td /><td /></tr>)}
                     </Fragment>
                   ))}
-                  {!r.notas.length && <tr className="rn-vazio"><td colSpan={9}>Nenhuma nota com ICMS destacado a menos neste período.</td></tr>}
+                  {!r.notas.length && <tr className="rn-vazio"><td colSpan={10}>Nenhuma nota com ICMS destacado a menos neste período.</td></tr>}
                 </tbody>
               </table>
             </div>

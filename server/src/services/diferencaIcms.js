@@ -55,6 +55,15 @@ export async function relatorioDiferencaIcms(db, { inicio, fim, codigos = null, 
   const [trib] = await db.query('select p.codigo, t.* from tb_produtos p join tb_tributos t on t.id = p.id_tributos');
   const mapa = new Map(trib.map((t) => [String(t.codigo), t]));
   const r = { periodo: { inicio, fim }, notasLidas: 0, semArquivo: 0, notas: [], totais: { notas: 0, itens: 0, difBase: 0, difIcms: 0 } };
+  // complementares já geradas para estas notas (pela chave referenciada); coluna ausente = nenhuma ainda
+  const compl = new Map();
+  try {
+    const chaves = notas.map((n) => n.nfe_chave).filter(Boolean);
+    if (chaves.length) {
+      const [cs] = await db.query("select r.refNFe, x.id, x.nfe_numero, x.status_e from tb_nfe_referencia r join tb_nfe x on x.id = r.id_nfe where x.nfe_finalidade = 2 and x.status_e <> 'CANCELADA' and r.refNFe in (?) order by x.id", [chaves]);
+      for (const c of cs) compl.set(String(c.refNFe), { id: c.id, numero: c.nfe_numero || null, status: c.status_e });
+    }
+  } catch { /* sem a coluna nfe_finalidade */ }
   const LOTE = 4; // buscas em paralelo (a API é chamada quando o arquivo não está no disco)
   const xmls = new Array(notas.length);
   for (let i = 0; i < notas.length; i += LOTE) {
@@ -67,7 +76,7 @@ export async function relatorioDiferencaIcms(db, { inicio, fim, codigos = null, 
     const { itens } = diferencasDoXml(xml, mapa, { codigos });
     if (!itens.length) continue;
     const difIcms = r2(itens.reduce((s, i) => s + i.difIcms, 0)); const difBase = r2(itens.reduce((s, i) => s + i.difBase, 0));
-    r.notas.push({ id: n.id, numero: n.nfe_numero, serie: n.nfe_serie, chave: n.nfe_chave, emissao: n.data_emissao, cliente: n.cliente_razao_social, difBase, difIcms, xmlTotais: totaisIcmsDoXml(xml), itens });
+    r.notas.push({ id: n.id, numero: n.nfe_numero, serie: n.nfe_serie, chave: n.nfe_chave, emissao: n.data_emissao, cliente: n.cliente_razao_social, difBase, difIcms, xmlTotais: totaisIcmsDoXml(xml), complementar: compl.get(String(n.nfe_chave)) ?? null, itens });
     r.totais.notas += 1; r.totais.itens += itens.length; r.totais.difBase = r2(r.totais.difBase + difBase); r.totais.difIcms = r2(r.totais.difIcms + difIcms);
   }
   return r;
