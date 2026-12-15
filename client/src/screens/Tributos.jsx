@@ -172,6 +172,17 @@ export default function Tributos() {
     a.download = 'Tributos.csv'; document.body.appendChild(a); a.click(); a.remove();
     notificar('ok', 'Arquivo gerado com sucesso (Tributos.csv).');
   };
+  const [menuExp, setMenuExp] = useState(false);
+  const exportarExcel = async (formato) => {
+    setMenuExp(false);
+    try {
+      const res = await fetch(`/api/tributos/exportar?formato=${formato}`, { credentials: 'same-origin' });
+      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).message || 'Falha ao gerar a planilha.');
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(await res.blob()); a.download = `Tributos.${formato}`; document.body.appendChild(a); a.click(); a.remove();
+      notificar('ok', `Arquivo gerado com sucesso (Tributos.${formato}).`);
+    } catch (e) { notificar('erro', e.message); }
+  };
   const novoTributo = () => setEditando('novo');
   const jp = useJanela(produtos.length);
   const jt = useJanela(tributos.length);
@@ -218,7 +229,15 @@ export default function Tributos() {
             <button type="button" className="trb2-btn" onClick={novoTributo}>＋ Novo</button>
             <button type="button" className="trb2-btn" disabled={!tribAtual} onClick={() => setEditando('editar')}>✎ Editar</button>
             <button type="button" className="trb2-btn" onClick={migrarNcm} title="Traz o NCM dos produtos para os tributos que estão sem NCM (a NFe usa só o NCM do tributo)">NCM dos produtos → tributos</button>
-            <button type="button" className="trb2-btn" onClick={exportar} title="Baixa todos os campos em CSV (abre no Excel)">⇩ Exportar</button>
+            <span style={{ position: 'relative', display: 'inline-block' }}>
+              <button type="button" className="trb2-btn" aria-haspopup="menu" aria-expanded={menuExp} onClick={() => setMenuExp((v) => !v)} onBlur={() => setTimeout(() => setMenuExp(false), 150)} title="Baixa todos os campos dos tributos">⇩ Exportar ▾</button>
+              {menuExp && (
+                <div role="menu" style={{ position: 'absolute', right: 0, top: '100%', zIndex: 20, background: '#fff', border: '1px solid #b9c3d1', borderRadius: 6, boxShadow: '0 4px 14px rgba(0,0,0,.18)', minWidth: 210, padding: 4 }}>
+                  {[['xlsx', 'Excel (.xlsx)'], ['xls', 'Excel 97-2003 (.xls)']].map(([f, r]) => <button key={f} type="button" role="menuitem" className="trb2-btn" style={{ display: 'block', width: '100%', textAlign: 'left', border: 0 }} onMouseDown={(e) => e.preventDefault()} onClick={() => exportarExcel(f)}>{r}</button>)}
+                  <button type="button" role="menuitem" className="trb2-btn" style={{ display: 'block', width: '100%', textAlign: 'left', border: 0 }} onMouseDown={(e) => e.preventDefault()} onClick={() => { setMenuExp(false); exportar(); }}>CSV (.csv)</button>
+                </div>
+              )}
+            </span>
           </div>
         </header>
         <div className="trb2-filtro"><input type="search" value={fTrib} onChange={(e) => setFTrib(e.target.value.toUpperCase())} placeholder="Filtrar tributos pela descrição…" aria-label="Filtrar tributos" /></div>

@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { pool, tx } from '../db.js';
 import { AppError, invalid, notFound, pick } from '../errors.js';
 import { ncmDoTributo, ncmLimpo } from '../services/ncm.js';
+import * as XLSX from 'xlsx';
 
 // Tela "Códigos de Tributação de produtos" (uTributo): cadastro de tb_tributos e vínculo com tb_produtos.id_tributos.
 const router = Router();
@@ -41,6 +42,21 @@ export function limpa(body, { criando }) {
 }
 
 // Edit2Change: filtra por descrição (palavras), ordenado por id.
+/** Exporta todos os tributos (todas as colunas de tb_tributos) em Excel: ?formato=xlsx (padrão) ou xls (Excel 97-2003). */
+router.get('/exportar', async (req, res) => {
+  const xls = String(req.query.formato ?? '').toLowerCase() === 'xls';
+  const [rows] = await pool.query('select * from tb_tributos order by id');
+  const chaves = rows[0] ? Object.keys(rows[0]) : ['id', ...CAMPOS];
+  const dados = rows.map((r) => chaves.map((k) => (r[k] instanceof Date ? r[k].toISOString().slice(0, 10) : (r[k] ?? ''))));
+  const ws = XLSX.utils.aoa_to_sheet([chaves, ...dados]);
+  ws['!cols'] = chaves.map((k) => ({ wch: k === 'descricao' ? 44 : ['legislacao', 'base_legal_icms', 'base_legal_pis_cofins', 'natureza'].includes(k) ? 36 : 14 }));
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'Tributos');
+  const nome = `Tributos.${xls ? 'xls' : 'xlsx'}`;
+  res.setHeader('Content-Type', xls ? 'application/vnd.ms-excel' : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+  res.setHeader('Content-Disposition', `attachment; filename="${nome}"`);
+  res.send(XLSX.write(wb, { type: 'buffer', bookType: xls ? 'biff8' : 'xlsx' }));
+});
 router.get('/', async (req, res) => {
   const w = palavras(req.query.q);
   const [rows] = await pool.query(`select * from tb_tributos where 1 = 1 ${w.map(() => 'and descricao like ?').join(' ')} order by id`, w);

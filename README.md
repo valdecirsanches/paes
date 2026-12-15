@@ -1027,6 +1027,10 @@ As abas **Programação diária / Programação fixa / Reclamações** saíram d
 4. Chaves, layouts, certificado A3 e XMLs ficam no volume `dados` (sobrevivem às atualizações). Para a pasta de XML/PDF usar um caminho do host, troque o volume por um *bind mount*.
 5. O **agente de impressão** continua rodando no Windows (fora do Docker); aponte `AGENTE_URL`/`AGENTE_TOKEN` no `.env`. Pasta de rede dos XMLs (`NFE_ARQUIVOS_DIR`) precisa estar montada no container para a API enxergá-la.
 
+## Fase 513 — Exportar tributos em Excel
+
+`GET /api/tributos/exportar?formato=xlsx|xls` (todas as colunas de tb_tributos, aba "Tributos"); o botão Exportar da tela vira um menu com .xlsx, .xls (biff8) e o CSV de antes.
+
 ## Fase 512 — Coluna "Complementar" no relatório
 
 `relatorioDiferencaIcms` devolve `complementar {id, numero, status}` (tb_nfe_referencia × tb_nfe.nfe_finalidade = 2, não cancelada). A tela mostra o estado e bloqueia a seleção das já emitidas.

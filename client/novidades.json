@@ -1,4 +1,5 @@
 [
+  {"fase": 513, "itens": ["Códigos de Tributação: Exportar agora oferece Excel (.xlsx), Excel 97-2003 (.xls) e CSV"]},
   {"fase": 512, "itens": ["Diferença de ICMS: coluna 'Complementar' mostra se a nota já tem complementar (pendente ou emitida, com o nº da NF); as já emitidas não podem ser selecionadas"]},
   {"fase": 511, "itens": ["Complementar: emissão = dia em que foi gerada e saída = um dia depois, pela data de Brasília (antes usava UTC e, depois das 21h, pulava um dia)"]},
   {"fase": 510, "itens": ["Diferença de ICMS: mostra também a base e o ICMS totais que constam no XML autorizado de cada nota, para conferir com o DANFE"]},
