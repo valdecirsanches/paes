@@ -58,7 +58,7 @@ test('detalhesApi lista os campos apontados pela API em formatos comuns', () => 
   assert.match(detalhesApi({ mensagem: 'x' }), /"mensagem":"x"/);
 });
 
-import { saidaNaoAnteriorEmissao } from '../src/services/nfeJson.js';
+import { saidaNaoAnteriorEmissao, agoraBrasilia } from '../src/services/nfeJson.js';
 test('saída anterior à emissão (rejeição 506) é trazida para a emissão; saída posterior fica como está', () => {
   assert.equal(saidaNaoAnteriorEmissao('2026-12-14T13:47:55-03:00', '2026-12-14T19:05:00-03:00'), '2026-12-14T19:05:00-03:00');
   assert.equal(saidaNaoAnteriorEmissao('2026-12-13T23:00:00-03:00', '2026-12-14T08:00:00-03:00'), '2026-12-14T08:00:00-03:00');
@@ -93,4 +93,13 @@ test('errosAmbienteDaReferencia barra chave de produção em homologação (e o 
   const prod = await errosAmbienteDaReferencia([{ refNFe: K1 }, { refNFe: K2 }], 1, db);
   assert.equal(prod.length, 1); assert.match(prod[0], /HOMOLOGAÇÃO e a emissão está em PRODUÇÃO|HOMOLOGAÇÃO e a emissão/);
   assert.deepEqual(await errosAmbienteDaReferencia([], 2, db), []);
+});
+
+test('gerador da complementar usa a data de Brasília (não UTC) para emissão e saída', () => {
+  const src = readFileSync(new URL('../src/routes/nfe.js', import.meta.url), 'utf8');
+  assert.match(src, /const hojeIso = agoraBrasilia\(\)\.slice\(0, 10\)/);
+  assert.match(src, /const amanha = umDiaDepois\(agoraBrasilia\(\)\)\.slice\(0, 10\)/);
+  // às 21:30 em Brasília (00:30 UTC do dia seguinte) o dia ainda é o de Brasília
+  assert.equal(agoraBrasilia(new Date('2026-12-15T00:30:00Z')).slice(0, 10), '2026-12-14');
+  assert.equal(umDiaDepois(agoraBrasilia(new Date('2026-12-15T00:30:00Z'))).slice(0, 10), '2026-12-15');
 });

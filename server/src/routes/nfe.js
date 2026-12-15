@@ -17,7 +17,7 @@ import { destinatarios, assuntoPadrao, mensagemPadrao, assuntoCancelamento, mens
 import { enriquece, arquivoDoEvento } from '../services/eventosNfe.js';
 import { baseGravacao, paraBanco, paraLocal, caminhoXmlLegado, ehCaminhoLegado } from '../services/caminhosNfe.js';
 import { acharArquivoNota, lerArquivoNota, baseArquivos } from '../services/arquivosApi.js';
-import { aplicaReducaoIbs, montaJsonNfe, validaParaAutorizar, dataHoraBr, regimeDoCrt, ehDevolucao, ehComplementar } from '../services/nfeJson.js';
+import { aplicaReducaoIbs, montaJsonNfe, validaParaAutorizar, dataHoraBr, regimeDoCrt, ehDevolucao, ehComplementar, agoraBrasilia, umDiaDepois } from '../services/nfeJson.js';
 import * as wa from '../services/whatsapp.js';
 import * as ec from '../services/emailContador.js';
 import { audita, registra } from '../services/auditoria.js';
@@ -964,9 +964,9 @@ router.post('/complementar-icms', async (req, res) => {
           novosItens.push({ ...it, ...Object.fromEntries(Object.entries(mudar).filter(([k]) => k in it)) });
         }
         const [[cf]] = await c.query('select cfop_descricao from tb_nfe where id = ?', [n.id]);
-        const hojeIso = new Date().toISOString().slice(0, 10);
+        const hojeIso = agoraBrasilia().slice(0, 10); // data de BRASÍLIA (toISOString é UTC: depois das 21h já viraria o dia seguinte)
         const texto = `NF-e complementar de ICMS referente à NF-e ${o.nfe_numero} emitida em ${dd(o.data_emissao)} (chave ${o.nfe_chave}): diferença de base de cálculo e ICMS por erro no cálculo da redução de base.`;
-        const amanha = new Date(Date.now() + 24 * 3600 * 1000).toISOString().slice(0, 10);
+        const amanha = umDiaDepois(agoraBrasilia()).slice(0, 10);
         const dados = { nfe_finalidade: 2, forma_pagamento: '90', data_saida: amanha, data_emissao: hojeIso, texto_corpo: texto, nf_valor_total: 0, valor_produtos: 0, icms_valor_base: n.difBase, icms_valor: n.difIcms, ipi_valor: 0, pis_valor: 0, cofins_valor: 0, valor_bc_pis_cofins: 0, valor_trib: n.difIcms, cfop_descricao: cf?.cfop_descricao ?? o.cfop_descricao };
         const copia = { ...o, ...Object.fromEntries(Object.entries(LIMPAR_NA_COPIA).filter(([k]) => k in o)), ...Object.fromEntries(Object.entries(dados).filter(([k]) => k in o || k === 'nfe_finalidade')) };
         for (const k of Object.keys(copia)) if (/pdf|xml/i.test(k)) copia[k] = '';
