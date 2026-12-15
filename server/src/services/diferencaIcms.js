@@ -12,7 +12,7 @@ export function itensIcmsDoXml(xml) {
   const out = [];
   for (const m of String(xml).matchAll(/<det\s[^>]*nItem="?(\d+)"?[^>]*>([\s\S]*?)<\/det>/gi)) {
     const prod = bloco(m[2], 'prod'); const icms = bloco(bloco(m[2], 'imposto'), 'ICMS');
-    out.push({ item: Number(m[1]), codigo: tag(prod, 'cProd'), descricao: tag(prod, 'xProd'), vProd: num(tag(prod, 'vProd')), vDesc: num(tag(prod, 'vDesc')),
+    out.push({ item: Number(m[1]), cfop: tag(prod, 'CFOP'), codigo: tag(prod, 'cProd'), descricao: tag(prod, 'xProd'), vProd: num(tag(prod, 'vProd')), vDesc: num(tag(prod, 'vDesc')),
       cst: tag(icms, 'CST'), vBC: num(tag(icms, 'vBC')), pICMS: num(tag(icms, 'pICMS')), vICMS: num(tag(icms, 'vICMS')), pRedBC: num(tag(icms, 'pRedBC')) });
   }
   return out;
@@ -47,14 +47,59 @@ export function diferencasDoXml(xml, tributosPorCodigo, { codigos = null } = {})
   return { itens };
 }
 
+
+const normCst = (v) => String(v ?? '').replace(/\D/g, '').replace(/^0+(\d)/, '$1'); // '00'->'0', '020'->'20'
+const op3 = (cfop) => String(cfop ?? '').replace(/\D/g, '').slice(1); // ignora o 1º dígito (5 dentro / 6 fora do estado)
+
+/** ICMS devido pelo cadastro atual (corrigido): CST 20 (base reduzida) e CST 00 (integral). Outros CSTs: null (só se compara o CST). */
+export function devidoGeral(it, t) {
+  const d20 = devidoDoItem(it, t); if (d20) return d20;
+  if (!t || normCst(t.sit_trib) !== '0') return null;
+  const aliq = num(t.aliq_icms); if (!(aliq > 0)) return null;
+  const base = r2(it.vProd - it.vDesc);
+  return { red: 0, aliq, base, icms: r2((base * aliq) / 100) };
+}
+
+/** Ação sugerida para um item, comparando o XML emitido com o cadastro corrigido. */
+export function classificaItem(it, t, d) {
+  const cstXml = normCst(it.cst); const cstOk = normCst(t.sit_trib);
+  const cstDif = !!cstOk && cstXml !== cstOk;
+  const cfopDif = !!op3(t.cfop) && !!op3(it.cfop) && op3(t.cfop) !== op3(it.cfop);
+  const difIcms = d ? r2(d.icms - it.vICMS) : 0; const difBase = d ? r2(d.base - it.vBC) : 0;
+  let acao = null; let motivo = '';
+  if (cfopDif) { acao = 'DEVOLVER'; motivo = `CFOP emitido ${it.cfop} × cadastro ${t.cfop}: complementar não corrige CFOP`; }
+  else if (d && difIcms <= -0.01) { acao = 'A_MAIS'; motivo = 'ICMS destacado a MAIS: complementar não serve (cancelar/devolver e reemitir, ou restituição)'; }
+  else if (cstDif && d && difIcms >= 0.01) { acao = 'COMPLEMENTAR_CST'; motivo = `ICMS a menos e CST emitido ${it.cst} × correto ${t.sit_trib}: complementar cobre o imposto, o CST da original segue errado (contador)`; }
+  else if (cstDif) { acao = 'CONFERIR_CST'; motivo = `CST emitido ${it.cst} × correto ${t.sit_trib} com ICMS sem diferença: CC-e ou devolução/reemissão (contador)`; }
+  else if (d && difIcms >= 0.01) { acao = 'COMPLEMENTAR'; motivo = 'ICMS destacado a menos com CST/CFOP corretos: complementar de ICMS'; }
+  return acao ? { acao, motivo, cstXml: it.cst, cstCorreto: t.sit_trib ?? '', cfopXml: it.cfop, cfopCorreto: t.cfop ?? '', difIcms, difBase, devidoBase: d?.base ?? null, devidoIcms: d?.icms ?? null, devidoRed: d?.red ?? null, devidoAliq: d?.aliq ?? null } : null;
+}
+const PESO = { DEVOLVER: 5, A_MAIS: 4, CONFERIR_CST: 3, COMPLEMENTAR_CST: 2, COMPLEMENTAR: 1 };
+export const acaoDaNota = (itens, status) => (['DEVOLVIDA', 'DEVOLVIDO'].includes(status) ? 'JA_DEVOLVIDA' : itens.reduce((a, i) => (PESO[i.acao] > (PESO[a] ?? 0) ? i.acao : a), null));
+
+/** Análise completa de uma nota: itens que divergem do cadastro corrigido (a menos, a mais, CST, CFOP). */
+export function analiseDoXml(xml, tributosPorCodigo, { codigos = null } = {}) {
+  const cab = cabecaDoXml(xml);
+  if (cab.finNFe && cab.finNFe !== '1') return { ignorada: `finalidade ${cab.finNFe}`, itens: [] };
+  if (cab.tpNF && cab.tpNF !== '1') return { ignorada: 'nota de entrada', itens: [] };
+  const itens = [];
+  for (const it of itensIcmsDoXml(xml)) {
+    if (codigos && !codigos.includes(it.codigo)) continue;
+    const t = tributosPorCodigo.get(it.codigo); if (!t) continue;
+    const c = classificaItem(it, t, devidoGeral(it, t));
+    if (c) itens.push({ ...it, ...c });
+  }
+  return { itens };
+}
+
 /** `obterXml(nota)` devolve o XML autorizado (Buffer/texto) — do disco ou buscando na API — ou null. */
-export async function relatorioDiferencaIcms(db, { inicio, fim, codigos = null, obterXml, limite = 5000 } = {}) {
+export async function relatorioDiferencaIcms(db, { inicio, fim, codigos = null, obterXml, limite = 5000, analise = false } = {}) {
   const [notas] = await db.query(
-    `select id, nfe_numero, nfe_serie, nfe_chave, data_emissao, cliente_razao_social, nfe_xml_file, nfe_xml_app from tb_nfe
+    `select id, nfe_numero, nfe_serie, nfe_chave, data_emissao, cliente_razao_social, status_e, nfe_xml_file, nfe_xml_app from tb_nfe
       where status_e in ('AUTORIZADA', 'DEVOLVIDA', 'DEVOLVIDO') and data_emissao between ? and ? order by data_emissao, id limit ?`, [inicio, fim, Math.min(Number(limite) || 5000, 20000)]);
   const [trib] = await db.query('select p.codigo, t.* from tb_produtos p join tb_tributos t on t.id = p.id_tributos');
   const mapa = new Map(trib.map((t) => [String(t.codigo), t]));
-  const r = { periodo: { inicio, fim }, notasLidas: 0, semArquivo: 0, notas: [], totais: { notas: 0, itens: 0, difBase: 0, difIcms: 0 } };
+  const r = { periodo: { inicio, fim }, notasLidas: 0, semArquivo: 0, notas: [], totais: { notas: 0, itens: 0, difBase: 0, difIcms: 0, porAcao: {} } };
   // complementares já geradas para estas notas (pela chave referenciada); coluna ausente = nenhuma ainda
   const compl = new Map();
   try {
@@ -73,10 +118,11 @@ export async function relatorioDiferencaIcms(db, { inicio, fim, codigos = null, 
     const xml = xmls[idx];
     if (!xml) { r.semArquivo += 1; continue; }
     r.notasLidas += 1;
-    const { itens } = diferencasDoXml(xml, mapa, { codigos });
+    const { itens } = (analise ? analiseDoXml : diferencasDoXml)(xml, mapa, { codigos });
     if (!itens.length) continue;
     const difIcms = r2(itens.reduce((s, i) => s + i.difIcms, 0)); const difBase = r2(itens.reduce((s, i) => s + i.difBase, 0));
-    r.notas.push({ id: n.id, numero: n.nfe_numero, serie: n.nfe_serie, chave: n.nfe_chave, emissao: n.data_emissao, cliente: n.cliente_razao_social, difBase, difIcms, xmlTotais: totaisIcmsDoXml(xml), complementar: compl.get(String(n.nfe_chave)) ?? null, itens });
+    r.notas.push({ id: n.id, numero: n.nfe_numero, serie: n.nfe_serie, chave: n.nfe_chave, emissao: n.data_emissao, cliente: n.cliente_razao_social, difBase, difIcms, xmlTotais: totaisIcmsDoXml(xml), complementar: compl.get(String(n.nfe_chave)) ?? null, status: n.status_e, ...(analise ? { acao: acaoDaNota(itens, n.status_e) } : {}), itens });
+    if (analise) { const a = r.notas.at(-1).acao; r.totais.porAcao[a] = (r.totais.porAcao[a] ?? 0) + 1; }
     r.totais.notas += 1; r.totais.itens += itens.length; r.totais.difBase = r2(r.totais.difBase + difBase); r.totais.difIcms = r2(r.totais.difIcms + difIcms);
   }
   return r;

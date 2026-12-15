@@ -6,6 +6,16 @@ import { brData, hoje } from '../lib/rules.js';
 
 /** Complementar já enviada à SEFAZ (autorizada/rejeitada etc.): não se gera outra. PENDENTE pode ser refeita. */
 const emitida = (n) => !!n.complementar && n.complementar.status !== 'PENDENTE';
+/** Só gera complementar de nota com ICMS a menos cujo cadastro corrigido é CST 20 (a regra que o gerador sabe calcular). */
+const podeCompl = (n) => ['COMPLEMENTAR', 'COMPLEMENTAR_CST'].includes(n.acao) && n.itens.some((i) => String(i.cstCorreto).replace(/^0+(\d)/, '$1') === '20' && i.difIcms >= 0.01);
+const ACOES = {
+  COMPLEMENTAR: ['Emitir complementar', '#1b7a3a', 'ICMS destacado a menos, com CST e CFOP corretos: cabe NF-e complementar.'],
+  COMPLEMENTAR_CST: ['Complementar + contador (CST)', '#9a6a00', 'ICMS a menos e CST errado na original: a complementar cobre o imposto, mas o CST da nota original segue errado. Combine a escrituração com o contador.'],
+  CONFERIR_CST: ['CST errado: contador', '#b35c00', 'Valores de ICMS corretos, só o CST difere: complementar não serve. Contador decide entre CC-e ou devolução e reemissão.'],
+  A_MAIS: ['ICMS a mais: reemitir', '#b00020', 'ICMS destacado a mais: complementar não serve. Cancelar (se no prazo) ou devolver e reemitir; ou restituição pelo contador.'],
+  DEVOLVER: ['Devolver e reemitir (CFOP)', '#b00020', 'CFOP emitido difere do cadastro: complementar e CC-e não corrigem CFOP.'],
+  JA_DEVOLVIDA: ['Já devolvida', '#666', 'A nota já foi devolvida: não gere complementar.'],
+};
 const moeda = (n) => Number(n ?? 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 /** Outros › Diferença de ICMS: ICMS destacado no XML autorizado × devido (CST 20, base reduzida). Somente leitura: nada é emitido. */
@@ -15,13 +25,14 @@ export default function DiferencaIcms({ onFechar }) {
   const [prod, setProd] = useState('');
   const [r, setR] = useState(null);
   const [aberta, setAberta] = useState(null);
+  const [filtro, setFiltro] = useState('');
   const [sel, setSel] = useState(() => new Set()); // notas escolhidas para gerar a complementar
   const [ocupado, setOcupado] = useState(false);
   const [aviso, setAviso] = useState(null);
-  const q = () => `inicio=${d1}&fim=${d2}&produtos=${encodeURIComponent(prod)}`;
+  const q = () => `inicio=${d1}&fim=${d2}&produtos=${encodeURIComponent(prod)}&analise=1`;
   const consultar = async () => {
     setOcupado(true); setAviso(null);
-    try { setR(await api.get(`/nfe/diferenca-icms?${q()}`)); setAberta(null); setSel(new Set()); } catch (e) { setAviso({ tipo: 'erro', m: e.message }); } finally { setOcupado(false); }
+    try { setR(await api.get(`/nfe/diferenca-icms?${q()}`)); setAberta(null); setSel(new Set()); setFiltro(''); } catch (e) { setAviso({ tipo: 'erro', m: e.message }); } finally { setOcupado(false); }
   };
   const gerar = async () => {
     if (!sel.size) return;
@@ -43,7 +54,7 @@ export default function DiferencaIcms({ onFechar }) {
     <div className="tela rn">
       <Toast aviso={aviso} />
       <header className="rn-topo">
-        <div className="rn-tit"><h1>🧮 Diferença de ICMS</h1><span className="rn-sub">destacado no XML × devido (CST 20) — somente consulta</span></div>
+        <div className="rn-tit"><h1>🧮 Diferença de ICMS</h1><span className="rn-sub">XML emitido × cadastro corrigido (ICMS, CST e CFOP) — somente consulta</span></div>
         <button type="button" className="rn-x" onClick={() => onFechar?.()}>✕ Fechar</button>
       </header>
       <div className="rn-main" style={{ padding: 12 }}>
@@ -55,7 +66,7 @@ export default function DiferencaIcms({ onFechar }) {
           <button type="button" className="rn-bt" disabled={ocupado || !r?.notas?.length} onClick={excel}>📗 Gerar planilha Excel</button>
           <button type="button" className="rn-bt" disabled={ocupado || !sel.size} onClick={gerar} title="Cria uma NF-e complementar PENDENTE para cada nota SELECIONADA (só administrador). Não autoriza nada.">🧾 Gerar complementares das selecionadas ({sel.size})</button>
         </div>
-        <p style={{ margin: '8px 0', fontSize: 13 }}>Lê o XML autorizado de cada nota do período e compara o ICMS destacado com o devido pela regra correta (base reduzida). Só aparecem notas destacadas <b>a menos</b>. Esta tela não emite nem altera nada: serve de base para o contador decidir a correção.</p>
+        <p style={{ margin: '8px 0', fontSize: 13 }}>Lê o XML autorizado de cada nota do período e compara o ICMS destacado com o devido pela regra correta (base reduzida). Aparecem as notas que divergem do cadastro atual (ICMS a menos ou a mais, CST ou CFOP) e a coluna <b>Ação sugerida</b> indica o caminho (complementar ou devolver e reemitir). É uma sugestão: confirme com o contador. Esta tela não emite nem altera nada: serve de base para o contador decidir a correção.</p>
         {r && (
           <>
             <div className="rn-chips" style={{ margin: '6px 0' }}>
@@ -65,18 +76,22 @@ export default function DiferencaIcms({ onFechar }) {
               <span>Dif. base <b>{moeda(r.totais.difBase)}</b></span>
               <span className="rec">Dif. ICMS <b>{moeda(r.totais.difIcms)}</b></span>
             </div>
+            <div className="rn-chips" style={{ margin: '6px 0', flexWrap: 'wrap' }}>
+              <button type="button" className="rn-bt" style={{ fontWeight: filtro === '' ? 700 : 400 }} onClick={() => setFiltro('')}>Todas ({r.notas.length})</button>
+              {Object.entries(ACOES).filter(([k]) => r.totais.porAcao?.[k]).map(([k, [rot, cor, dica]]) => <button key={k} type="button" className="rn-bt" title={dica} style={{ fontWeight: filtro === k ? 700 : 400, color: cor }} onClick={() => setFiltro(filtro === k ? '' : k)}>{rot} ({r.totais.porAcao[k]})</button>)}
+            </div>
             <div className="rn-grade">
               <table>
-                <thead><tr><th><input type="checkbox" aria-label="Selecionar todas" title="Selecionar todas" checked={r.notas.some((n) => !emitida(n)) && sel.size === r.notas.filter((n) => !emitida(n)).length} onChange={(e) => setSel(e.target.checked ? new Set(r.notas.filter((n) => !emitida(n)).map((n) => n.id)) : new Set())} /></th><th>NF</th><th>Emissão</th><th>Cliente</th><th className="n" title="Base e ICMS que constam no XML autorizado (totais da nota)">No XML: base</th><th className="n">No XML: ICMS</th><th className="n">Dif. base</th><th className="n">Dif. ICMS</th><th>Complementar</th><th /></tr></thead>
+                <thead><tr><th><input type="checkbox" aria-label="Selecionar todas" title="Selecionar todas" checked={r.notas.some((n) => !emitida(n) && podeCompl(n)) && sel.size === r.notas.filter((n) => !emitida(n) && podeCompl(n)).length} onChange={(e) => setSel(e.target.checked ? new Set(r.notas.filter((n) => !emitida(n) && podeCompl(n)).map((n) => n.id)) : new Set())} /></th><th>NF</th><th>Emissão</th><th>Cliente</th><th className="n" title="Base e ICMS que constam no XML autorizado (totais da nota)">No XML: base</th><th className="n">No XML: ICMS</th><th className="n">Dif. base</th><th className="n">Dif. ICMS</th><th>Ação sugerida</th><th>Complementar</th><th /></tr></thead>
                 <tbody>
-                  {r.notas.map((n) => (
+                  {r.notas.filter((n) => !filtro || n.acao === filtro).map((n) => (
                     <Fragment key={n.id}>
-                      <tr><td><input type="checkbox" aria-label={`Selecionar NF ${n.numero}`} checked={sel.has(n.id)} disabled={emitida(n)} title={emitida(n) ? 'Complementar já emitida' : undefined} onChange={() => setSel((a) => { const b = new Set(a); if (b.has(n.id)) b.delete(n.id); else b.add(n.id); return b; })} /></td><td>{n.numero}</td><td>{brData(String(n.emissao).slice(0, 10))}</td><td>{n.cliente}</td><td className="n">{moeda(n.xmlTotais?.vBC)}</td><td className="n">{moeda(n.xmlTotais?.vICMS)}</td><td className="n">{moeda(n.difBase)}</td><td className="n">{moeda(n.difIcms)}</td><td>{n.complementar ? <span title={n.complementar.status === 'PENDENTE' ? 'Já gerada e ainda não autorizada: gerar de novo a refaz' : 'Já emitida: não é gerada outra'} style={{ fontWeight: 600, color: n.complementar.status === 'PENDENTE' ? '#9a6a00' : '#1b7a3a' }}>{n.complementar.status === 'PENDENTE' ? '● Gerada (pendente)' : `✔ ${n.complementar.status === 'AUTORIZADA' ? 'Autorizada' : n.complementar.status}`}{n.complementar.numero ? ` · NF ${n.complementar.numero}` : ''}</span> : <span style={{ opacity: 0.5 }}>—</span>}</td>
+                      <tr><td><input type="checkbox" aria-label={`Selecionar NF ${n.numero}`} checked={sel.has(n.id)} disabled={emitida(n) || !podeCompl(n)} title={emitida(n) ? 'Complementar já emitida' : !podeCompl(n) ? 'Esta nota não é caso de complementar (veja a ação sugerida)' : undefined} onChange={() => setSel((a) => { const b = new Set(a); if (b.has(n.id)) b.delete(n.id); else b.add(n.id); return b; })} /></td><td>{n.numero}</td><td>{brData(String(n.emissao).slice(0, 10))}</td><td>{n.cliente}</td><td className="n">{moeda(n.xmlTotais?.vBC)}</td><td className="n">{moeda(n.xmlTotais?.vICMS)}</td><td className="n">{moeda(n.difBase)}</td><td className="n">{moeda(n.difIcms)}</td><td>{ACOES[n.acao] ? <span title={ACOES[n.acao][2]} style={{ fontWeight: 600, color: ACOES[n.acao][1] }}>{ACOES[n.acao][0]}</span> : n.acao}</td><td>{n.complementar ? <span title={n.complementar.status === 'PENDENTE' ? 'Já gerada e ainda não autorizada: gerar de novo a refaz' : 'Já emitida: não é gerada outra'} style={{ fontWeight: 600, color: n.complementar.status === 'PENDENTE' ? '#9a6a00' : '#1b7a3a' }}>{n.complementar.status === 'PENDENTE' ? '● Gerada (pendente)' : `✔ ${n.complementar.status === 'AUTORIZADA' ? 'Autorizada' : n.complementar.status}`}{n.complementar.numero ? ` · NF ${n.complementar.numero}` : ''}</span> : <span style={{ opacity: 0.5 }}>—</span>}</td>
                         <td><button type="button" className="fs-link" onClick={() => setAberta(aberta === n.id ? null : n.id)}>{aberta === n.id ? '▴ itens' : '▾ itens'}</button></td></tr>
-                      {aberta === n.id && n.itens.map((i) => <tr key={`${n.id}-${i.item}`} className="rn-vazio"><td /><td /><td>item {i.item}</td><td>{i.codigo} — {i.descricao}</td><td /><td /><td className="n">{moeda(i.vBC)} → {moeda(i.devidoBase)}</td><td className="n">{moeda(i.vICMS)} → {moeda(i.devidoIcms)}</td><td /><td /></tr>)}
+                      {aberta === n.id && n.itens.map((i) => <tr key={`${n.id}-${i.item}`} className="rn-vazio"><td /><td /><td>item {i.item}</td><td>{i.codigo} — {i.descricao}</td><td /><td /><td className="n">{moeda(i.vBC)} → {moeda(i.devidoBase)}</td><td className="n">{i.devidoIcms == null ? '—' : `${moeda(i.vICMS)} → ${moeda(i.devidoIcms)}`}</td><td colSpan={3} title={i.motivo} style={{ fontSize: 12 }}>CST {i.cstXml}→{i.cstCorreto || '?'} · CFOP {i.cfopXml}→{i.cfopCorreto || '?'}</td></tr>)}
                     </Fragment>
                   ))}
-                  {!r.notas.length && <tr className="rn-vazio"><td colSpan={10}>Nenhuma nota com ICMS destacado a menos neste período.</td></tr>}
+                  {!r.notas.length && <tr className="rn-vazio"><td colSpan={11}>Nenhuma divergência encontrada neste período.</td></tr>}
                 </tbody>
               </table>
             </div>

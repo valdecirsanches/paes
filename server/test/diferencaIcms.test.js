@@ -103,3 +103,22 @@ test('gerador da complementar usa a data de Brasília (não UTC) para emissão e
   assert.equal(agoraBrasilia(new Date('2026-12-15T00:30:00Z')).slice(0, 10), '2026-12-14');
   assert.equal(umDiaDepois(agoraBrasilia(new Date('2026-12-15T00:30:00Z'))).slice(0, 10), '2026-12-15');
 });
+
+import { analiseDoXml, acaoDaNota } from '../src/services/diferencaIcms.js';
+const xmlA = (cst, vBC, vICMS, cfop = '5102') => `<NFe><infNFe><ide><finNFe>1</finNFe><tpNF>1</tpNF></ide>
+<det nItem="1"><prod><cProd>PF</cProd><xProd>PAO</xProd><CFOP>${cfop}</CFOP><vProd>100.00</vProd></prod><imposto><ICMS><ICMS20><CST>${cst}</CST><vBC>${vBC}</vBC><pICMS>18.00</pICMS><vICMS>${vICMS}</vICMS></ICMS20></ICMS></imposto></det></infNFe></NFe>`;
+const tribA = new Map([['PF', { sit_trib: '20', aliq_icms: 18, red_b_c_icms: 61.11, red_aliq: 100, cfop: '5102' }]]);
+const acaoDe = (x) => analiseDoXml(x, tribA).itens[0]?.acao ?? null;
+test('análise: complementar, ICMS a mais, CST errado, CFOP errado e nota correta', () => {
+  assert.equal(acaoDe(xmlA('20', '1.00', '0.18')), 'COMPLEMENTAR');
+  assert.equal(acaoDe(xmlA('20', '100.00', '18.00')), 'A_MAIS');
+  assert.equal(acaoDe(xmlA('00', '38.89', '7.00')), 'CONFERIR_CST');
+  assert.equal(acaoDe(xmlA('00', '1.00', '0.18')), 'COMPLEMENTAR_CST');
+  assert.equal(acaoDe(xmlA('20', '38.89', '7.00', '5101')), 'DEVOLVER');
+  assert.equal(acaoDe(xmlA('20', '38.89', '7.00', '6102')), null); // 5102 × 6102 = mesma operação
+  assert.equal(acaoDe(xmlA('20', '38.89', '7.00')), null);
+});
+test('acaoDaNota: pega a pior ação e respeita nota já devolvida', () => {
+  assert.equal(acaoDaNota([{ acao: 'COMPLEMENTAR' }, { acao: 'A_MAIS' }], 'AUTORIZADA'), 'A_MAIS');
+  assert.equal(acaoDaNota([{ acao: 'COMPLEMENTAR' }], 'DEVOLVIDA'), 'JA_DEVOLVIDA');
+});
