@@ -60,21 +60,25 @@ export function devidoGeral(it, t) {
   return { red: 0, aliq, base, icms: r2((base * aliq) / 100) };
 }
 
-/** Ação sugerida para um item, comparando o XML emitido com o cadastro corrigido. */
+/** Cadastro CST 20 sem "Red. base (cálc.)" cai na "Red. ICMS NF-e" (red_aliq, em geral 100) e a base some (~R$ 0,01): o "devido" calculado não vale. */
+const cadastroSuspeito = (t) => normCst(t?.sit_trib) === '20' && (!(num(t.red_b_c_icms) > 0) || reducaoIcmsNfe(t) >= 90);
+
+/** Ação sugerida para um item, comparando o XML emitido com o cadastro corrigido.
+ *  O CFOP NÃO decide nada: ele é da nota (5102/6102 conforme o cliente), não do cadastro do produto (5101); só é informado. */
 export function classificaItem(it, t, d) {
   const cstXml = normCst(it.cst); const cstOk = normCst(t.sit_trib);
   const cstDif = !!cstOk && cstXml !== cstOk;
   const cfopDif = !!op3(t.cfop) && !!op3(it.cfop) && op3(t.cfop) !== op3(it.cfop);
   const difIcms = d ? r2(d.icms - it.vICMS) : 0; const difBase = d ? r2(d.base - it.vBC) : 0;
   let acao = null; let motivo = '';
-  if (cfopDif) { acao = 'DEVOLVER'; motivo = `CFOP emitido ${it.cfop} × cadastro ${t.cfop}: complementar não corrige CFOP`; }
+  if (cadastroSuspeito(t)) { acao = 'CADASTRO'; motivo = 'Cadastro do produto inconsistente: CST 20 sem "Red. base (cálc.)" (usaria a Red. ICMS NF-e = 100 e a base ficaria ~R$ 0,01). Corrija o cadastro antes de decidir.'; }
   else if (d && difIcms <= -0.01) { acao = 'A_MAIS'; motivo = 'ICMS destacado a MAIS: complementar não serve (cancelar/devolver e reemitir, ou restituição)'; }
   else if (cstDif && d && difIcms >= 0.01) { acao = 'COMPLEMENTAR_CST'; motivo = `ICMS a menos e CST emitido ${it.cst} × correto ${t.sit_trib}: complementar cobre o imposto, o CST da original segue errado (contador)`; }
   else if (cstDif) { acao = 'CONFERIR_CST'; motivo = `CST emitido ${it.cst} × correto ${t.sit_trib} com ICMS sem diferença: CC-e ou devolução/reemissão (contador)`; }
-  else if (d && difIcms >= 0.01) { acao = 'COMPLEMENTAR'; motivo = 'ICMS destacado a menos com CST/CFOP corretos: complementar de ICMS'; }
-  return acao ? { acao, motivo, cstXml: it.cst, cstCorreto: t.sit_trib ?? '', cfopXml: it.cfop, cfopCorreto: t.cfop ?? '', difIcms, difBase, devidoBase: d?.base ?? null, devidoIcms: d?.icms ?? null, devidoRed: d?.red ?? null, devidoAliq: d?.aliq ?? null } : null;
+  else if (d && difIcms >= 0.01) { acao = 'COMPLEMENTAR'; motivo = 'ICMS destacado a menos com CST correto: complementar de ICMS'; }
+  return acao ? { acao, motivo, cfopDivergente: cfopDif, cstXml: it.cst, cstCorreto: t.sit_trib ?? '', cfopXml: it.cfop, cfopCorreto: t.cfop ?? '', difIcms, difBase, devidoBase: d?.base ?? null, devidoIcms: d?.icms ?? null, devidoRed: d?.red ?? null, devidoAliq: d?.aliq ?? null } : null;
 }
-const PESO = { DEVOLVER: 5, A_MAIS: 4, CONFERIR_CST: 3, COMPLEMENTAR_CST: 2, COMPLEMENTAR: 1 };
+const PESO = { CADASTRO: 6, A_MAIS: 4, CONFERIR_CST: 3, COMPLEMENTAR_CST: 2, COMPLEMENTAR: 1 };
 export const acaoDaNota = (itens, status) => (['DEVOLVIDA', 'DEVOLVIDO'].includes(status) ? 'JA_DEVOLVIDA' : itens.reduce((a, i) => (PESO[i.acao] > (PESO[a] ?? 0) ? i.acao : a), null));
 
 /** Análise completa de uma nota: itens que divergem do cadastro corrigido (a menos, a mais, CST, CFOP). */

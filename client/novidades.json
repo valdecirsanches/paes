@@ -1,4 +1,5 @@
 [
+  {"fase": 515, "itens": ["Diferença de ICMS: o CFOP deixou de decidir a ação (ele é da nota, não do cadastro) e cadastro CST 20 sem 'Red. base (cálc.)' agora aparece como 'Cadastro inconsistente' em vez de 'ICMS a mais'"]},
   {"fase": 514, "itens": ["Diferença de ICMS: agora compara também CST e CFOP com o cadastro corrigido e mostra a Ação sugerida por nota (emitir complementar, ICMS a mais, CST errado, devolver e reemitir), com filtro e coluna no Excel"]},
   {"fase": 513, "itens": ["Códigos de Tributação: Exportar agora oferece Excel (.xlsx), Excel 97-2003 (.xls) e CSV"]},
   {"fase": 512, "itens": ["Diferença de ICMS: coluna 'Complementar' mostra se a nota já tem complementar (pendente ou emitida, com o nº da NF); as já emitidas não podem ser selecionadas"]},

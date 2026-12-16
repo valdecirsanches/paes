@@ -917,10 +917,10 @@ router.get('/diferenca-icms', async (req, res) => { res.json(await relatorioDife
 router.get('/diferenca-icms/xlsx', async (req, res) => {
   const analise = req.query.analise === '1';
   const r = await relatorioDiferencaIcms(pool, { ...paramsDifIcms(req.query), analise, obterXml: xmlParaRelatorio(await getCfg()) });
-  const ROT = { COMPLEMENTAR: 'Emitir complementar', COMPLEMENTAR_CST: 'Complementar + contador (CST)', CONFERIR_CST: 'CST errado: contador (CC-e ou reemitir)', A_MAIS: 'ICMS a mais: cancelar/devolver e reemitir', DEVOLVER: 'Devolver e reemitir (CFOP)', JA_DEVOLVIDA: 'Já devolvida' };
+  const ROT = { COMPLEMENTAR: 'Emitir complementar', COMPLEMENTAR_CST: 'Complementar + contador (CST)', CONFERIR_CST: 'CST errado: contador (CC-e ou reemitir)', A_MAIS: 'ICMS a mais: cancelar/devolver e reemitir', CADASTRO: 'Cadastro do produto inconsistente: corrigir antes', JA_DEVOLVIDA: 'Já devolvida' };
   const d = (v) => (v ? new Date(v).toISOString().slice(0, 10).split('-').reverse().join('/') : '');
   const resumo = [['NF', 'Série', 'Emissão', 'Cliente', 'Chave', 'Base no XML (total)', 'ICMS no XML (total)', 'Diferença de base', 'Diferença de ICMS', ...(analise ? ['Ação sugerida', 'Status da nota'] : [])]];
-  const itens = [['NF', 'Emissão', 'Cliente', 'Item', 'Código', 'Produto', 'Valor do item', 'CST', 'Alíq. %', 'Red. base % (XML)', 'Base destacada', 'ICMS destacado', 'Red. base % (devida)', 'Base devida', 'ICMS devido', 'Dif. base', 'Dif. ICMS', ...(analise ? ['CFOP emitido', 'CST correto', 'CFOP cadastro', 'Ação sugerida', 'Motivo'] : [])]];
+  const itens = [['NF', 'Emissão', 'Cliente', 'Item', 'Código', 'Produto', 'Valor do item', 'CST', 'Alíq. %', 'Red. base % (XML)', 'Base destacada', 'ICMS destacado', 'Red. base % (devida)', 'Base devida', 'ICMS devido', 'Dif. base', 'Dif. ICMS', ...(analise ? ['CFOP na nota', 'CST correto', 'CFOP cadastro (informativo)', 'Ação sugerida', 'Motivo'] : [])]];
   for (const n of r.notas) {
     resumo.push([n.numero, n.serie, d(n.emissao), n.cliente, n.chave, n.xmlTotais?.vBC, n.xmlTotais?.vICMS, n.difBase, n.difIcms, ...(analise ? [ROT[n.acao] ?? n.acao, n.status] : [])]);
     for (const i of n.itens) itens.push([n.numero, d(n.emissao), n.cliente, i.item, i.codigo, i.descricao, i.vProd, i.cst, i.pICMS, i.pRedBC, i.vBC, i.vICMS, i.devidoRed, i.devidoBase, i.devidoIcms, i.difBase, i.difIcms, ...(analise ? [i.cfopXml, i.cstCorreto, i.cfopCorreto, ROT[i.acao] ?? i.acao, i.motivo] : [])]);

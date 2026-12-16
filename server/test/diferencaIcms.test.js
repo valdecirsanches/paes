@@ -114,11 +114,16 @@ test('análise: complementar, ICMS a mais, CST errado, CFOP errado e nota corret
   assert.equal(acaoDe(xmlA('20', '100.00', '18.00')), 'A_MAIS');
   assert.equal(acaoDe(xmlA('00', '38.89', '7.00')), 'CONFERIR_CST');
   assert.equal(acaoDe(xmlA('00', '1.00', '0.18')), 'COMPLEMENTAR_CST');
-  assert.equal(acaoDe(xmlA('20', '38.89', '7.00', '5101')), 'DEVOLVER');
-  assert.equal(acaoDe(xmlA('20', '38.89', '7.00', '6102')), null); // 5102 × 6102 = mesma operação
+  assert.equal(acaoDe(xmlA('20', '38.89', '7.00', '5101')), null); // CFOP é da nota, não decide
+  assert.equal(acaoDe(xmlA('20', '1.00', '0.18', '6102')), 'COMPLEMENTAR'); // CFOP diferente não vira "devolver"
   assert.equal(acaoDe(xmlA('20', '38.89', '7.00')), null);
 });
 test('acaoDaNota: pega a pior ação e respeita nota já devolvida', () => {
   assert.equal(acaoDaNota([{ acao: 'COMPLEMENTAR' }, { acao: 'A_MAIS' }], 'AUTORIZADA'), 'A_MAIS');
   assert.equal(acaoDaNota([{ acao: 'COMPLEMENTAR' }], 'DEVOLVIDA'), 'JA_DEVOLVIDA');
+});
+
+test('cadastro CST 20 sem red_b_c_icms (cai na red_aliq=100) não gera "ICMS a mais": vira CADASTRO', () => {
+  const t = new Map([['PF', { sit_trib: '20', aliq_icms: 12, red_b_c_icms: null, red_aliq: 100, cfop: '5101' }]]);
+  assert.equal(analiseDoXml(xmlA('20', '100.00', '12.00'), t).itens[0].acao, 'CADASTRO');
 });

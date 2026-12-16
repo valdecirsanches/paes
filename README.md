@@ -1027,6 +1027,10 @@ As abas **Programação diária / Programação fixa / Reclamações** saíram d
 4. Chaves, layouts, certificado A3 e XMLs ficam no volume `dados` (sobrevivem às atualizações). Para a pasta de XML/PDF usar um caminho do host, troque o volume por um *bind mount*.
 5. O **agente de impressão** continua rodando no Windows (fora do Docker); aponte `AGENTE_URL`/`AGENTE_TOKEN` no `.env`. Pasta de rede dos XMLs (`NFE_ARQUIVOS_DIR`) precisa estar montada no container para a API enxergá-la.
 
+## Fase 515 — Diferença de ICMS: corrige falsos positivos da fase 514
+
+O CFOP não decide mais a ação (a nota usa 5102/6102 conforme o cliente; o cadastro tem 5101). Produto CST 20 sem `red_b_c_icms` (cai na `red_aliq`=100 e a base some) vira ação CADASTRO, em vez de "ICMS a mais".
+
 ## Fase 514 — Diferença de ICMS: ação sugerida por nota
 
 `GET /nfe/diferenca-icms?analise=1` (e `/xlsx`) compara o XML autorizado com o cadastro de tributos atual: ICMS a menos/a mais (CST 20 e 00), CST e CFOP (1º dígito ignorado). Classifica cada item/nota em COMPLEMENTAR, COMPLEMENTAR_CST, CONFERIR_CST, A_MAIS, DEVOLVER ou JA_DEVOLVIDA. É só sugestão; a geração de complementares continua só para CST 20 a menos e sem `analise`.
