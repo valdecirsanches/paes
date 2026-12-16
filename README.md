@@ -1027,6 +1027,10 @@ As abas **Programação diária / Programação fixa / Reclamações** saíram d
 4. Chaves, layouts, certificado A3 e XMLs ficam no volume `dados` (sobrevivem às atualizações). Para a pasta de XML/PDF usar um caminho do host, troque o volume por um *bind mount*.
 5. O **agente de impressão** continua rodando no Windows (fora do Docker); aponte `AGENTE_URL`/`AGENTE_TOKEN` no `.env`. Pasta de rede dos XMLs (`NFE_ARQUIVOS_DIR`) precisa estar montada no container para a API enxergá-la.
 
+## Fase 517 — Complementar de nota com item inconsistente
+
+A seleção na tela Diferença de ICMS passa a depender dos ITENS (ao menos um item COMPLEMENTAR/COMPLEMENTAR_CST com cadastro CST 20), não da ação da nota (que fica na pior ação, ex.: CADASTRO). A geração só inclui itens com ICMS a menos. Removidas as menções a homologação dos textos da tela e da mensagem.
+
 ## Fase 516 — Diferença de ICMS mostra o id da tributação
 
 A análise devolve `idTributo`, `tributoDescricao`, `redBCadastro` e `redAliqCadastro` por item (tela e Excel).

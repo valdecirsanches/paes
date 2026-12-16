@@ -1,4 +1,5 @@
 [
+  {"fase": 517, "itens": ["Diferença de ICMS: nota com item de cadastro inconsistente agora pode ser marcada para gerar a complementar (só os itens com ICMS a menos entram); textos de homologação removidos"]},
   {"fase": 516, "itens": ["Diferença de ICMS: cada item mostra o número e a descrição da Tributação (cadastro) usada, com as reduções do cadastro; também no Excel"]},
   {"fase": 515, "itens": ["Diferença de ICMS: o CFOP deixou de decidir a ação (ele é da nota, não do cadastro) e cadastro CST 20 sem 'Red. base (cálc.)' agora aparece como 'Cadastro inconsistente' em vez de 'ICMS a mais'"]},
   {"fase": 514, "itens": ["Diferença de ICMS: agora compara também CST e CFOP com o cadastro corrigido e mostra a Ação sugerida por nota (emitir complementar, ICMS a mais, CST errado, devolver e reemitir), com filtro e coluna no Excel"]},

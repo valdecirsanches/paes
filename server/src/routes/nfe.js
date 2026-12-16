@@ -982,7 +982,7 @@ router.post('/complementar-icms', async (req, res) => {
       criadas.push({ original: n.numero, id: novo, difIcms: n.difIcms });
     } catch (e) { puladas.push({ original: n.numero, motivo: e.message }); }
   }
-  res.status(201).json({ ok: true, criadas, puladas, mensagem: `${criadas.length} complementar(es) criada(s) como PENDENTE${puladas.length ? `; ${puladas.length} pulada(s)` : ''}. Confira e autorize em HOMOLOGAÇÃO antes de produção.` });
+  res.status(201).json({ ok: true, criadas, puladas, mensagem: `${criadas.length} complementar(es) criada(s) como PENDENTE${puladas.length ? `; ${puladas.length} pulada(s)` : ''}. Confira na tela NFe e autorize por lá.` });
 });
 router.get('/api-rotas', async (_req, res) => {
   const tentativas = []; const ops = await api.listaRotas(tentativas);
