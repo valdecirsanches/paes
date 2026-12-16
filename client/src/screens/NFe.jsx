@@ -273,6 +273,7 @@ export default function NFe({ onFechar }) {
   const [emailEnvio, setEmailEnvio] = useState(null);
   const [contadorEnvio, setContadorEnvio] = useState(null);
   const [, setProgresso] = useState(4);
+  const [lote, setLote] = useState(null); // andamento da autorização em lote: { feitas, total, numero, restante, fim }
   const [ocupado, setOcupado] = useState(false);
   const [aviso, setAviso] = useState(null);
   const [dialogo, setDialogo] = useState(null);
@@ -497,17 +498,30 @@ export default function NFe({ onFechar }) {
     if (dataOutra.length && !(await confirmar(`A data de emissão de ${dataOutra.length === 1 ? 'esta nota é' : 'estas notas é'} ANTERIOR a hoje:\n${dataOutra.map((r) => `NF ${r.nfe_numero || r.id}: ${brData(r.data_emissao)}`).join('\n')}\n\nA NF-e será emitida com essa data. Continuar?`))) return;
     if (ambienteAtual === 1 && !(await confirmar(`⚠ AMBIENTE DE PRODUÇÃO\n\n${ids.length} nota(s) serão autorizadas na SEFAZ com VALOR FISCAL REAL.\n\nDeseja continuar?`))) return;
     return acao(async () => {
-      setLog([]); setSubNfe('nfe'); setProgresso(10);
+      setLog([]); setSubNfe('nfe'); setProgresso(4);
       try {
-        const r = await api.post('/nfe/autorizar', { ids });
+        // uma nota por requisição: a barra e o aviso mostram "N de M" (e a falha interrompe o lote, como antes no servidor)
+        const r = { resultados: [] }; const t0 = Date.now(); const total = ids.length;
+        for (const [i, id] of ids.entries()) {
+          setProgresso(Math.max(4, Math.round((i / total) * 100)));
+          if (total > 1) setLote({ feitas: i, total, numero: lin0(id), restante: i ? Math.round(((Date.now() - t0) / i) * (total - i) / 1000) : null, fim: false });
+          if (total > 1) mensagem('info', `Autorizando NFe ${lin0(id)} — ${i + 1} de ${total}${i ? ` · ${Math.round(((Date.now() - t0) / i) * (total - i) / 1000)}s restantes` : ''}`, { timeOut: 0, extendedTimeOut: 0, id: 'nfe-autoriza' });
+          let x;
+          try { x = (await api.post('/nfe/autorizar', { ids: [id] })).resultados[0]; } catch (e) { x = { id, ok: false, log: [e.message] }; }
+          r.resultados.push(x);
+          setLog(r.resultados.flatMap((y) => [`— Nota ${lin0(y.id)}`, ...y.log]));
+          if (!x.ok && total > 1) break; // uma falha interrompe o lote
+        }
+        limpaMensagem('nfe-autoriza');
         setProgresso(100);
-        setLog(r.resultados.flatMap((x) => [`— Nota ${x.id}`, ...x.log]));
+        if (total > 1) setLote({ feitas: r.resultados.filter((y) => y.ok).length, total, numero: '', restante: 0, fim: true });
+        if (total > 1) { const okN = r.resultados.filter((y) => y.ok).length; if (okN < total) notificar('aviso', `${okN} de ${total} nota(s) autorizada(s)${okN < r.resultados.length ? ` — parou na NFe ${lin0(r.resultados.at(-1).id)}` : ''}.`); }
         const ult = r.resultados.at(-1);
         setResposta(JSON.stringify(ult?.resumo ?? {}, null, 2));
-        if (r.resultados.every((x) => x.ok)) notificar('ok', 'A U T O R I Z A D A !'); else notificar('erro', ult?.temporario ? 'Agente do certificado A3 offline: tente de novo quando a máquina do token estiver ligada.' : ult?.log?.[0] ?? 'Não foi possível autorizar.');
+        if (r.resultados.every((x) => x.ok)) notificar('ok', ids.length > 1 ? `${ids.length} NFe autorizadas!` : 'A U T O R I Z A D A !'); else notificar('erro', ult?.temporario ? 'Agente do certificado A3 offline: tente de novo quando a máquina do token estiver ligada.' : ult?.log?.[0] ?? 'Não foi possível autorizar.');
         await filtrar(true);
         gravaNoN(r.resultados.filter((x) => x.ok).map((x) => x.id)); // cópia no padrão do sistema antigo (N:), em segundo plano
-      } finally { setTimeout(() => setProgresso(4), 1200); }
+      } finally { limpaMensagem('nfe-autoriza'); setTimeout(() => { setProgresso(4); setLote(null); }, 6000); }
     });
   };
   const registraLog = (msg) => setLog((l) => [...(Array.isArray(l) ? l : []), `${new Date().toLocaleTimeString('pt-BR')} ${msg}`]);
@@ -850,6 +864,17 @@ export default function NFe({ onFechar }) {
           <button type="button" className="nf2-b" onClick={onFechar}>Fechar</button>
         </div>
       </header>
+      {lote && (
+        <div role="progressbar" aria-valuemin={0} aria-valuemax={lote.total} aria-valuenow={lote.feitas} style={{ margin: '6px 12px', padding: '6px 10px', border: '1px solid #b9c3d1', borderRadius: 6, background: '#f4f7fb' }}>
+          <div style={{ fontSize: 13, marginBottom: 4 }}>
+            {lote.fim ? <b>{lote.feitas === lote.total ? `✔ ${lote.total} NFe autorizadas.` : `${lote.feitas} de ${lote.total} NFe autorizadas — o lote parou numa falha (veja o Log).`}</b>
+              : <>Autorizando NFe <b>{lote.numero}</b> — <b>{lote.feitas + 1}</b> de {lote.total}{lote.restante != null ? ` · faltam ~${lote.restante}s` : ''}</>}
+          </div>
+          <div style={{ height: 10, background: '#dfe6ee', borderRadius: 5, overflow: 'hidden' }}>
+            <div style={{ height: '100%', width: `${Math.round((lote.feitas / lote.total) * 100)}%`, background: lote.fim && lote.feitas < lote.total ? '#b35c00' : '#1b7a3a', transition: 'width .3s' }} />
+          </div>
+        </div>
+      )}
       {incompletas.length > 0 && (
         <div className="nf2-incompleta" role="alert">
           ⚠ {incompletas.length === 1 ? 'Uma nota ficou' : `${incompletas.length} notas ficaram`} pela metade na geração (nº interno {incompletas.map((x) => x.id).join(', ')}) e não aparece(m) na grade. As comandas voltam a ficar disponíveis para faturar.

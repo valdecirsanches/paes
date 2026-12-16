@@ -1027,6 +1027,10 @@ As abas **Programação diária / Programação fixa / Reclamações** saíram d
 4. Chaves, layouts, certificado A3 e XMLs ficam no volume `dados` (sobrevivem às atualizações). Para a pasta de XML/PDF usar um caminho do host, troque o volume por um *bind mount*.
 5. O **agente de impressão** continua rodando no Windows (fora do Docker); aponte `AGENTE_URL`/`AGENTE_TOKEN` no `.env`. Pasta de rede dos XMLs (`NFE_ARQUIVOS_DIR`) precisa estar montada no container para a API enxergá-la.
 
+## Fase 519 — Andamento da autorização em lote
+
+A tela NFe envia uma nota por requisição a `/nfe/autorizar` e mostra barra "N de M" com tempo restante estimado e um aviso fixo; a primeira falha interrompe o lote (mesma regra do servidor).
+
 ## Fase 518 — E-mail só para a cópia (contabilidade)
 
 O botão Enviar exigia alguém marcado em "Para". Agora basta um destinatário em Para, Cc ou Cco; sem "Para", o servidor promove o Cc (ou o Cco) a destinatário (`promoveCopias`).
