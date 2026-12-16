@@ -1027,6 +1027,10 @@ As abas **Programação diária / Programação fixa / Reclamações** saíram d
 4. Chaves, layouts, certificado A3 e XMLs ficam no volume `dados` (sobrevivem às atualizações). Para a pasta de XML/PDF usar um caminho do host, troque o volume por um *bind mount*.
 5. O **agente de impressão** continua rodando no Windows (fora do Docker); aponte `AGENTE_URL`/`AGENTE_TOKEN` no `.env`. Pasta de rede dos XMLs (`NFE_ARQUIVOS_DIR`) precisa estar montada no container para a API enxergá-la.
 
+## Fase 520 — Complementar para cadastro CST 00 e "Complementar + contador (CST)"
+
+`POST /nfe/complementar-icms` usa a análise da tela (`analise: true`): entram os itens COMPLEMENTAR/COMPLEMENTAR_CST com ICMS a menos (devido por `devidoGeral`: CST 20 ou 00). Item COMPLEMENTAR_CST sai com o CST correto do cadastro (CST 20 sem redução seria inválido). Antes só CST 20 gerava, então com o cadastro novo em CST 00 nada era liberado.
+
 ## Fase 519 — Andamento da autorização em lote
 
 A tela NFe envia uma nota por requisição a `/nfe/autorizar` e mostra barra "N de M" com tempo restante estimado e um aviso fixo; a primeira falha interrompe o lote (mesma regra do servidor).

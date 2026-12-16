@@ -938,7 +938,13 @@ router.get('/diferenca-icms/xlsx', async (req, res) => {
  *  Só administrador. Pula a nota que já tem complementar (não cancelada) e item cujo produto não confere com o XML. */
 router.post('/complementar-icms', async (req, res) => {
   if (!ehAdmin(req)) throw new AppError(403, 'Somente o administrador pode gerar notas complementares.');
-  const rel = await relatorioDiferencaIcms(pool, { ...paramsDifIcms(req.body ?? {}), obterXml: xmlParaRelatorio(await getCfg()) });
+  // usa a MESMA análise da tela (cadastro atual: CST 20 e CST 00): só entram os itens com ICMS a menos (COMPLEMENTAR / COMPLEMENTAR_CST); cadastro inconsistente e "ICMS a mais" ficam de fora
+  const rel = await relatorioDiferencaIcms(pool, { ...paramsDifIcms(req.body ?? {}), analise: true, obterXml: xmlParaRelatorio(await getCfg()) });
+  for (const n of rel.notas) {
+    n.itens = n.itens.filter((i) => ['COMPLEMENTAR', 'COMPLEMENTAR_CST'].includes(i.acao) && i.difIcms >= 0.01 && i.devidoIcms != null);
+    n.difBase = r2(n.itens.reduce((t, i) => t + i.difBase, 0)); n.difIcms = r2(n.itens.reduce((t, i) => t + i.difIcms, 0));
+  }
+  rel.notas = rel.notas.filter((n) => n.itens.length && n.acao !== 'JA_DEVOLVIDA');
   const ids = new Set((Array.isArray(req.body?.ids) ? req.body.ids : []).map(Number).filter((x) => Number.isInteger(x) && x > 0));
   if (!ids.size) throw invalid('Selecione ao menos uma nota para gerar a complementar.');
   rel.notas = rel.notas.filter((n) => ids.has(Number(n.id))); // só as selecionadas
@@ -964,11 +970,13 @@ router.post('/complementar-icms', async (req, res) => {
           // só altera colunas que EXISTEM em tb_nfe_itens (red_aliq vem do cadastro de tributação na leitura, não é coluna do item)
           const mudar = { qtde: 0, preco: 0, preco_total: 0, icms_base_calculo: i.difBase, icms_valor: i.difIcms, icms_aliquota: i.devidoAliq, icms_red_base_calculo: i.devidoRed,
             pis_valor: 0, cofins_valor: 0, ipi_valor: 0, valor_bc_pis_cofins: 0 };
+          // CST da original ≠ CST correto do cadastro: o item da complementar leva o CST correto (CST 20 exigiria redução de base; a diferença é de uma base cheia)
+          if (i.acao === 'COMPLEMENTAR_CST' && i.cstCorreto) { const cc = String(i.cstCorreto).padStart(2, '0'); mudar.cfop_cst_icms = cc; mudar.situacao_tributaria = cc; }
           novosItens.push({ ...it, ...Object.fromEntries(Object.entries(mudar).filter(([k]) => k in it)) });
         }
         const [[cf]] = await c.query('select cfop_descricao from tb_nfe where id = ?', [n.id]);
         const hojeIso = agoraBrasilia().slice(0, 10); // data de BRASÍLIA (toISOString é UTC: depois das 21h já viraria o dia seguinte)
-        const texto = `NF-e complementar de ICMS referente à NF-e ${o.nfe_numero} emitida em ${dd(o.data_emissao)} (chave ${o.nfe_chave}): diferença de base de cálculo e ICMS por erro no cálculo da redução de base.`;
+        const texto = `NF-e complementar de ICMS referente à NF-e ${o.nfe_numero} emitida em ${dd(o.data_emissao)} (chave ${o.nfe_chave}): diferença de base de cálculo e ICMS por erro no cálculo da redução de base.${n.itens.some((i) => i.acao === 'COMPLEMENTAR_CST') ? ' Itens declarados com o CST correto do cadastro.' : ''}`;
         const amanha = umDiaDepois(agoraBrasilia()).slice(0, 10);
         const dados = { nfe_finalidade: 2, forma_pagamento: '90', data_saida: amanha, data_emissao: hojeIso, texto_corpo: texto, nf_valor_total: 0, valor_produtos: 0, icms_valor_base: n.difBase, icms_valor: n.difIcms, ipi_valor: 0, pis_valor: 0, cofins_valor: 0, valor_bc_pis_cofins: 0, valor_trib: n.difIcms, cfop_descricao: cf?.cfop_descricao ?? o.cfop_descricao };
         const copia = { ...o, ...Object.fromEntries(Object.entries(LIMPAR_NA_COPIA).filter(([k]) => k in o)), ...Object.fromEntries(Object.entries(dados).filter(([k]) => k in o || k === 'nfe_finalidade')) };

@@ -6,11 +6,11 @@ import { brData, hoje } from '../lib/rules.js';
 
 /** Complementar já enviada à SEFAZ (autorizada/rejeitada etc.): não se gera outra. PENDENTE pode ser refeita. */
 const emitida = (n) => !!n.complementar && n.complementar.status !== 'PENDENTE';
-/** Só gera complementar de nota com ao menos um item com ICMS a menos cujo cadastro é CST 20 (a regra que o gerador sabe calcular). Itens com cadastro inconsistente ficam de fora. */
-const podeCompl = (n) => n.itens.some((i) => ['COMPLEMENTAR', 'COMPLEMENTAR_CST'].includes(i.acao) && String(i.cstCorreto).replace(/^0+(\d)/, '$1') === '20' && i.difIcms >= 0.01);
+/** Gera complementar se ao menos um item tem ICMS a menos com devido calculável (CST 20 ou 00 do cadastro). Itens com cadastro inconsistente ou ICMS a mais ficam de fora. */
+const podeCompl = (n) => n.itens.some((i) => ['COMPLEMENTAR', 'COMPLEMENTAR_CST'].includes(i.acao) && i.difIcms >= 0.01 && i.devidoIcms != null);
 const ACOES = {
   COMPLEMENTAR: ['Emitir complementar', '#1b7a3a', 'ICMS destacado a menos, com CST e CFOP corretos: cabe NF-e complementar.'],
-  COMPLEMENTAR_CST: ['Complementar + contador (CST)', '#9a6a00', 'ICMS a menos e CST errado na original: a complementar cobre o imposto, mas o CST da nota original segue errado. Combine a escrituração com o contador.'],
+  COMPLEMENTAR_CST: ['Complementar + contador (CST)', '#9a6a00', 'ICMS a menos e CST errado na original: a complementar cobre o imposto (o item sai com o CST correto do cadastro), mas o CST da nota original segue errado. Combine a escrituração com o contador.'],
   CONFERIR_CST: ['CST errado: contador', '#b35c00', 'Valores de ICMS corretos, só o CST difere: complementar não serve. Contador decide entre CC-e ou devolução e reemissão.'],
   A_MAIS: ['ICMS a mais: reemitir', '#b00020', 'ICMS destacado a mais: complementar não serve. Cancelar (se no prazo) ou devolver e reemitir; ou restituição pelo contador.'],
   CADASTRO: ['Cadastro inconsistente: corrigir', '#b00020', 'O cadastro do produto está incompleto (CST 20 sem Red. base cálc.): o devido não é confiável. Corrija o cadastro e consulte de novo.'],
