@@ -76,7 +76,7 @@ export function classificaItem(it, t, d) {
   else if (cstDif && d && difIcms >= 0.01) { acao = 'COMPLEMENTAR_CST'; motivo = `ICMS a menos e CST emitido ${it.cst} × correto ${t.sit_trib}: complementar cobre o imposto, o CST da original segue errado (contador)`; }
   else if (cstDif) { acao = 'CONFERIR_CST'; motivo = `CST emitido ${it.cst} × correto ${t.sit_trib} com ICMS sem diferença: CC-e ou devolução/reemissão (contador)`; }
   else if (d && difIcms >= 0.01) { acao = 'COMPLEMENTAR'; motivo = 'ICMS destacado a menos com CST correto: complementar de ICMS'; }
-  return acao ? { acao, motivo, cfopDivergente: cfopDif, cstXml: it.cst, cstCorreto: t.sit_trib ?? '', cfopXml: it.cfop, cfopCorreto: t.cfop ?? '', difIcms, difBase, devidoBase: d?.base ?? null, devidoIcms: d?.icms ?? null, devidoRed: d?.red ?? null, devidoAliq: d?.aliq ?? null } : null;
+  return acao ? { acao, motivo, idTributo: t.id ?? null, tributoDescricao: t.descricao ?? '', redBCadastro: t.red_b_c_icms ?? null, redAliqCadastro: t.red_aliq ?? null, cfopDivergente: cfopDif, cstXml: it.cst, cstCorreto: t.sit_trib ?? '', cfopXml: it.cfop, cfopCorreto: t.cfop ?? '', difIcms, difBase, devidoBase: d?.base ?? null, devidoIcms: d?.icms ?? null, devidoRed: d?.red ?? null, devidoAliq: d?.aliq ?? null } : null;
 }
 const PESO = { CADASTRO: 6, A_MAIS: 4, CONFERIR_CST: 3, COMPLEMENTAR_CST: 2, COMPLEMENTAR: 1 };
 export const acaoDaNota = (itens, status) => (['DEVOLVIDA', 'DEVOLVIDO'].includes(status) ? 'JA_DEVOLVIDA' : itens.reduce((a, i) => (PESO[i.acao] > (PESO[a] ?? 0) ? i.acao : a), null));

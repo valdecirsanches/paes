@@ -127,3 +127,9 @@ test('cadastro CST 20 sem red_b_c_icms (cai na red_aliq=100) não gera "ICMS a m
   const t = new Map([['PF', { sit_trib: '20', aliq_icms: 12, red_b_c_icms: null, red_aliq: 100, cfop: '5101' }]]);
   assert.equal(analiseDoXml(xmlA('20', '100.00', '12.00'), t).itens[0].acao, 'CADASTRO');
 });
+
+test('análise informa o id e a descrição da tributação usada', () => {
+  const t = new Map([['PF', { id: 205, descricao: 'PÃO DE LEITE', sit_trib: '20', aliq_icms: 12, red_b_c_icms: null, red_aliq: 100 }]]);
+  const i = analiseDoXml(xmlA('20', '100.00', '12.00'), t).itens[0];
+  assert.equal(i.idTributo, 205); assert.equal(i.tributoDescricao, 'PÃO DE LEITE');
+});
