@@ -99,6 +99,14 @@ export const remetente = (cfg) => {
 };
 
 /** Monta e envia. `anexos` = [{ filename, content(Buffer), contentType }]. `transporte` injetável (testes). */
+/** E-mail precisa de ao menos um destinatário principal: sem ninguém em "Para", a(s) cópia(s) marcada(s) viram o destinatário (Cc primeiro; senão Cco). */
+export function promoveCopias({ para = [], cc = [], cco = [] }) {
+  if (para.length) return { para, cc, cco };
+  if (cc.length) return { para: cc, cc: [], cco };
+  if (cco.length) return { para: cco, cc: [], cco: [] };
+  return { para, cc, cco };
+}
+
 export async function enviaEmail(cfg, { para, cc = [], cco = [], assunto, mensagem, anexos = [] }, transporte = criaTransporte(cfg)) {
   if (!para.length) throw new AppError(422, 'Nenhum e-mail de destino válido.');
   const replyTo = [...new Set([...listaEmails(cfg.email_confirmacao).ok, ...(emailDoLogin(cfg) ? listaEmails(cfg.email).ok.filter((e) => e.toLowerCase() !== emailDoLogin(cfg).toLowerCase()) : [])])];

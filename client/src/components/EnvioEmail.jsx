@@ -31,7 +31,8 @@ export default function EnvioEmail({ ids, destino, onFechar, onEnviado }) {
   const tog = (n, c, e) => setMarc((m) => ({ ...m, [`${n.id}|${c}|${e}`]: !on(n, c, e) }));
   const maisEmails = unica ? extra.split(/[;,\s]+/).filter((x) => x.includes('@')) : [];
   const escolhidos = (n) => ({ para: [...todos(n, 'para').filter((e) => on(n, 'para', e)), ...maisEmails], cc: todos(n, 'cc').filter((e) => on(n, 'cc', e)), cco: todos(n, 'cco').filter((e) => on(n, 'cco', e)) });
-  const prontasLista = prev?.notas.filter((n) => n.pode && escolhidos(n).para.length > 0) ?? [];
+  const temDestino = (n) => { const e = escolhidos(n); return e.para.length + e.cc.length + e.cco.length > 0; }; // só em cópia também vale (a cópia vira o destinatário)
+  const prontasLista = prev?.notas.filter((n) => n.pode && temDestino(n)) ?? [];
   const prontas = prontasLista.length;
   const enviar = async () => {
     setEnv(true); setErro('');
@@ -77,7 +78,7 @@ export default function EnvioEmail({ ids, destino, onFechar, onEnviado }) {
           <div className="em-grade"><table>
             <thead><tr><th>NFe</th><th>Cliente</th><th>Valor</th><th>Destinatários</th></tr></thead>
             <tbody>{prev.notas.map((n) => (
-              <tr key={n.id} className={n.pode && escolhidos(n).para.length ? '' : 'em-x'}>
+              <tr key={n.id} className={n.pode && temDestino(n) ? '' : 'em-x'}>
                 <td>{n.numero || n.id}</td><td>{n.cliente}</td><td className="num">{REAL(n.valor)}</td>
                 <td>{n.pode ? <Destinos n={n} /> : <span className="em-aviso">{n.avisos[0]}</span>}</td>
               </tr>))}</tbody>

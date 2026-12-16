@@ -13,7 +13,7 @@ import { lerDanfeCfg, gravarDanfeCfg, gravarLogo, lerLogo, removerLogo, ORIENTAC
 import { danfeDoXml, danfeLocalLigado, achaXmlLocal } from '../services/danfeLocal.js';
 import { lerA3, gravarA3, limparA3 } from '../services/a3Store.js';
 import { impostos, usuarioNfe } from '../services/geraFatura.js';
-import { destinatarios, assuntoPadrao, mensagemPadrao, assuntoCancelamento, mensagemCancelamento, assuntoInutilizacao, mensagemInutilizacao, assuntoRejeicao, mensagemRejeicao, enviaEmail, criaTransporte, listaEmails } from '../services/emailNfe.js';
+import { destinatarios, assuntoPadrao, mensagemPadrao, assuntoCancelamento, mensagemCancelamento, assuntoInutilizacao, mensagemInutilizacao, assuntoRejeicao, mensagemRejeicao, enviaEmail, criaTransporte, listaEmails, promoveCopias } from '../services/emailNfe.js';
 import { enriquece, arquivoDoEvento } from '../services/eventosNfe.js';
 import { baseGravacao, paraBanco, paraLocal, caminhoXmlLegado, ehCaminhoLegado } from '../services/caminhosNfe.js';
 import { acharArquivoNota, lerArquivoNota, baseArquivos } from '../services/arquivosApi.js';
@@ -689,7 +689,7 @@ async function propostaEmail(nfe, cfg, destino) {
   return { id: nfe.id, numero: nfe.nfe_numero, serie: nfe.nfe_serie, status: nfe.status_e, cliente: nfe.cliente_razao_social ?? '', valor: nfe.nf_valor_total,
     para: d.para, cc: d.cc, cco: d.cco, opcionais: opc, cancelamento: cancelada,
     assunto: cancelada ? assuntoCancelamento(cfg, nfe) : inutilizada ? assuntoInutilizacao(cfg, nfe) : rejeitada ? assuntoRejeicao(cfg, nfe) : assuntoPadrao(cfg, nfe),
-    mensagem: cancelada ? mensagemCancelamento(cfg, nfe, destino, canc) : inutilizada ? mensagemInutilizacao(cfg, nfe, destino, info) : rejeitada ? mensagemRejeicao(cfg, nfe, destino, info) : mensagemPadrao(cfg, nfe, destino), avisos, pode: Boolean(nfe.status_e) && nfe.status_e !== 'PENDENTE' && d.para.length > 0 };
+    mensagem: cancelada ? mensagemCancelamento(cfg, nfe, destino, canc) : inutilizada ? mensagemInutilizacao(cfg, nfe, destino, info) : rejeitada ? mensagemRejeicao(cfg, nfe, destino, info) : mensagemPadrao(cfg, nfe, destino), avisos, pode: Boolean(nfe.status_e) && nfe.status_e !== 'PENDENTE' && (d.para.length + d.cc.length + opc.cc.length) > 0 };
 }
 /** XML e DANFE da nota: do disco, ou baixados da API (e guardados em disco para o próximo envio). */
 async function anexosDaNota(nfe, cfg) {
@@ -740,6 +740,7 @@ router.post('/email', async (req, res) => {
         const f = (lst, pick) => { const ok = new Set(listaEmails([].concat(pick ?? []).join(';')).ok.map((e) => e.toLowerCase())); return lst.filter((e) => ok.has(e.toLowerCase())); };
         para = f(para, sel.para); cc = f([...cc, ...(p.opcionais?.cc ?? [])], sel.cc); cco = f(cco, sel.cco);
       }
+      ({ para, cc, cco } = promoveCopias({ para, cc, cco })); // só a contabilidade em cópia marcada: ela passa a ser o destinatário
       if (!para.length) throw invalid(p.avisos[0] || 'Nenhum e-mail de destino marcado.');
       const r = await enviaEmail(cfg, { para, cc, cco, assunto, mensagem, anexos: nfe.status_e === 'CANCELADA' ? await anexosDaCancelada(nfe, cfg) : ['INUTILIZADA', 'REJEITADA'].includes(nfe.status_e) ? [] : await anexosDaNota(nfe, cfg) }, transporte);
       if (destino === 'cliente') { try { await pool.query("update tb_nfe set nfe_email_enviado = 'True' where id = ?", [id]); } catch { await pool.query('update tb_nfe set nfe_email_enviado = 1 where id = ?', [id]).catch(() => {}); } }

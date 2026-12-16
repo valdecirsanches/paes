@@ -1,4 +1,5 @@
 [
+  {"fase": 518, "itens": ["Enviar NF-e por e-mail: dá para enviar só para a contabilidade (cópia) sem marcar ninguém em 'Para'; a cópia marcada vira o destinatário"]},
   {"fase": 517, "itens": ["Diferença de ICMS: nota com item de cadastro inconsistente agora pode ser marcada para gerar a complementar (só os itens com ICMS a menos entram); textos de homologação removidos"]},
   {"fase": 516, "itens": ["Diferença de ICMS: cada item mostra o número e a descrição da Tributação (cadastro) usada, com as reduções do cadastro; também no Excel"]},
   {"fase": 515, "itens": ["Diferença de ICMS: o CFOP deixou de decidir a ação (ele é da nota, não do cadastro) e cadastro CST 20 sem 'Red. base (cálc.)' agora aparece como 'Cadastro inconsistente' em vez de 'ICMS a mais'"]},

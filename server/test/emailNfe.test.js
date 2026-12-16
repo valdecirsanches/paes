@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { listaEmails, destinatarios, assuntoPadrao, mensagemPadrao, enviaEmail, htmlDaMensagem } from '../src/services/emailNfe.js';
+import { promoveCopias, listaEmails, destinatarios, assuntoPadrao, mensagemPadrao, enviaEmail, htmlDaMensagem } from '../src/services/emailNfe.js';
 
 const cfg = { razao: 'LEVPAO LTDA', fantasia: 'LEVPAO', email: 'nfe@levpao.com.br', email_titulo: 'NF-e LEVPAO', nfe_email_contabilidade: 'contab@x.com', nfe_envia_danfe_contabilidade: 'True', email_cc: 'fin@levpao.com.br', email_cco: 'arq@levpao.com.br', email_confirmacao: 'resp@levpao.com.br' };
 
@@ -36,4 +36,11 @@ test('remetente: usuário SMTP (e-mail) é o remetente; e-mail do emitente vira 
   await enviaEmail(c2, { para: ['cli@x.com'], assunto: 'A', mensagem: 'x' }, transp);
   assert.match(envio.from, /<nfe@levpao\.com\.br>/); assert.doesNotMatch(envio.from, /sac@/);
   assert.deepEqual(envio.replyTo, ['sac@levpao.com.br']);
+});
+
+test('promoveCopias: sem "Para", a cópia vira destinatário; com "Para", nada muda', () => {
+  assert.deepEqual(promoveCopias({ para: [], cc: ['c@x.com'], cco: [] }), { para: ['c@x.com'], cc: [], cco: [] });
+  assert.deepEqual(promoveCopias({ para: [], cc: [], cco: ['o@x.com'] }), { para: ['o@x.com'], cc: [], cco: [] });
+  assert.deepEqual(promoveCopias({ para: ['a@x.com'], cc: ['c@x.com'], cco: [] }), { para: ['a@x.com'], cc: ['c@x.com'], cco: [] });
+  assert.deepEqual(promoveCopias({ para: [], cc: [], cco: [] }), { para: [], cc: [], cco: [] });
 });
