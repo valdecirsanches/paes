@@ -51,7 +51,7 @@ test('ambienteDoDocumento entende os formatos comuns e devolve 0 quando não inf
   assert.equal(ambienteDoDocumento({ existe: true, status: 'Autorizado' }), 0);
 });
 
-import { detalhesApi } from '../src/routes/nfe.js';
+import { detalhesApi, detalheDoErro } from '../src/routes/nfe.js';
 test('detalhesApi lista os campos apontados pela API em formatos comuns', () => {
   assert.equal(detalhesApi({ erros: [{ campo: 'itens[0].quantidade', mensagem: 'deve ser maior que zero' }, 'serie inválida'] }), 'itens[0].quantidade: deve ser maior que zero | serie inválida');
   assert.equal(detalhesApi({ errors: { 'itens[0].valorBruto': ['inválido'] } }), 'itens[0].valorBruto: inválido');
@@ -150,4 +150,10 @@ test('análise: Dif. da nota = só itens com ICMS a menos (o que a complementar 
   assert.equal(n.difIcms, 6.82); // item 1: 7,00 - 0,18 ; (item 2: 18,00 destacado x 7,00 devido = a mais 11,00)
   assert.equal(n.aMais, 11);
   assert.equal(r.totais.difIcms, 6.82); assert.equal(r.totais.aMais, 11);
+});
+
+test('detalheDoErro mostra o motivo real do 500/422 da API (detalhe e erros do XSD)', () => {
+  assert.equal(detalheDoErro({ erro: 'Erro interno ao emitir a NF-e.', detalhe: 'Object reference not set to an instance of an object.' }), 'Object reference not set to an instance of an object.');
+  assert.equal(detalheDoErro({ erro: 'XML gerado nao passou', detalhe: 'XSD', erros: ['cvc-pattern-valid: vBC', 'cvc-minLength: xProd'] }), 'XSD | cvc-pattern-valid: vBC | cvc-minLength: xProd');
+  assert.equal(detalheDoErro({ erro: 'x' }), ''); assert.equal(detalheDoErro(null), '');
 });

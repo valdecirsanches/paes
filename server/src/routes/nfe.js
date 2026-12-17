@@ -1423,6 +1423,12 @@ export function detalhesApi(b) {
   const lista = partes.filter(Boolean).slice(0, 30);
   return lista.length ? lista.join(' | ') : JSON.stringify(b).slice(0, 800);
 }
+/** Motivo real que a API devolve em `detalhe` (500 "Erro interno", certificado, XSD, comunicação com a SEFAZ) e a lista `erros` do XSD. */
+export function detalheDoErro(b) {
+  if (!b || typeof b !== 'object') return '';
+  const lista = Array.isArray(b.erros) ? b.erros.slice(0, 10).map((x) => (typeof x === 'string' ? x : JSON.stringify(x))) : [];
+  return [typeof b.detalhe === 'string' ? b.detalhe : '', ...lista].filter(Boolean).join(' | ').slice(0, 900);
+}
 const motivo = (b) => b?.motivoRetorno || b?.motivo || b?.ultimoErro || b?.erro || b?.mensagem || JSON.stringify(b ?? {}).slice(0, 300);
 
 // ------------------------------------------------------------------ autorizar (btnCriarEnviarClick / AutorizarNFe)
@@ -1566,7 +1572,7 @@ async function autorizaUma(id, usuario, ibsCbs) {
     log.push(...sucesso);
     return { id, ok: true, log, resumo };
   }
-  const m = r.status === 422 ? `${doc.status === 300 ? 'Denegada' : 'Rejeitada'} pela SEFAZ: ${doc.codigoStatusRetorno ?? ''} ${motivo(doc)}`.trim() : `Erro da API de NF-e (HTTP ${r.status}): ${motivo(doc)}${r.status === 400 ? ` — Campos: ${detalhesApi(doc)}` : ''}`;
+  const m = r.status === 422 ? (doc.codigoStatusRetorno == null && detalheDoErro(doc) ? `Erro da API de NF-e (HTTP 422): ${motivo(doc)} — Detalhe: ${detalheDoErro(doc)}` : `${doc.status === 300 ? 'Denegada' : 'Rejeitada'} pela SEFAZ: ${doc.codigoStatusRetorno ?? ''} ${motivo(doc)}`.trim()) : `Erro da API de NF-e (HTTP ${r.status}): ${motivo(doc)}${r.status === 400 ? ` — Campos: ${detalhesApi(doc)}` : detalheDoErro(doc) ? ` — Detalhe: ${detalheDoErro(doc)}` : ''}`;
   log.push(m);
   // a trilha da nota guarda também o que NÃO deu certo (antes só aparecia no log da tela e se perdia)
   try { await evento(pool, id, doc.status === 300 ? 'DENEGACAO' : r.status === 422 && doc.status !== 900 ? 'REJEICAO' : 'ERRO TRANSMISSAO', { resposta: m, retorno: JSON.stringify({ ...doc, xmlBase64: undefined, danfePdfBase64: undefined, httpStatus: r.status }), obs: `NFe ${numero}`, xml: '' }); } catch (e) { console.warn(`[nfe] evento de rejeição: ${e.message}`); }

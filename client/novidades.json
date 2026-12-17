@@ -1,4 +1,5 @@
 [
+  {"fase": 523, "itens": ["NFe: o erro da API (HTTP 500 'Erro interno', certificado, schema XSD) agora mostra o motivo real (campo detalhe) ao autorizar"]},
   {"fase": 522, "itens": ["Diferença de ICMS: 'Dif. ICMS' da nota agora é só o que a complementar leva (itens com ICMS a menos); o ICMS destacado a mais em outros itens aparece na coluna 'A mais' e não abate mais (antes a soma misturava os sinais e não batia com o DANFE da complementar)"]},
   {"fase": 521, "itens": ["Auditoria: passam a constar os relatórios de NFC-e (tela, CSV, PDF, e-mail), Diferença de ICMS (consulta e Excel), conferência de devoluções, PDV, alterações da diária, exportação CSV de tributos e as impressões de relatório feitas pelo navegador; a trilha informa também quantas linhas saíram"]},
   {"fase": 520, "itens": ["Diferença de ICMS: já dá para gerar a complementar também quando o cadastro atual é CST 00 e das notas 'Complementar + contador (CST)' (o item sai com o CST correto do cadastro); cadastro inconsistente e ICMS a mais continuam fora"]},
