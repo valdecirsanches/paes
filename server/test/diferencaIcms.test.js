@@ -133,3 +133,21 @@ test('análise informa o id e a descrição da tributação usada', () => {
   const i = analiseDoXml(xmlA('20', '100.00', '12.00'), t).itens[0];
   assert.equal(i.idTributo, 205); assert.equal(i.tributoDescricao, 'PÃO DE LEITE');
 });
+
+import { relatorioDiferencaIcms } from '../src/services/diferencaIcms.js';
+test('análise: Dif. da nota = só itens com ICMS a menos (o que a complementar leva); o ICMS a mais vai à parte e não abate', async () => {
+  const xml = `<NFe><infNFe><ide><finNFe>1</finNFe><tpNF>1</tpNF></ide>
+<det nItem="1"><prod><cProd>PF</cProd><xProd>A</xProd><CFOP>5102</CFOP><vProd>100.00</vProd></prod><imposto><ICMS><ICMS20><CST>20</CST><vBC>1.00</vBC><pICMS>18.00</pICMS><vICMS>0.18</vICMS></ICMS></imposto></det>
+<det nItem="2"><prod><cProd>PG</cProd><xProd>B</xProd><CFOP>5102</CFOP><vProd>100.00</vProd></prod><imposto><ICMS><ICMS20><CST>20</CST><vBC>100.00</vBC><pICMS>18.00</pICMS><vICMS>18.00</vICMS></ICMS></imposto></det></infNFe></NFe>`;
+  const t = { sit_trib: '20', aliq_icms: 18, red_b_c_icms: 61.11, red_aliq: 100, cfop: '5101' };
+  const db = { async query(sql) {
+    if (/from tb_nfe\b[\s\S]*status_e in/.test(sql)) return [[{ id: 1, nfe_numero: 10, nfe_serie: 1, nfe_chave: 'K', data_emissao: '2026-11-11', cliente_razao_social: 'X', status_e: 'AUTORIZADA' }]];
+    if (/from tb_produtos/.test(sql)) return [[{ codigo: 'PF', id: 1, descricao: 'A', ...t }, { codigo: 'PG', id: 1, descricao: 'A', ...t }]];
+    return [[]];
+  } };
+  const r = await relatorioDiferencaIcms(db, { inicio: '2026-11-01', fim: '2026-11-30', analise: true, obterXml: async () => Buffer.from(xml) });
+  const n = r.notas[0];
+  assert.equal(n.difIcms, 6.82); // item 1: 7,00 - 0,18 ; (item 2: 18,00 destacado x 7,00 devido = a mais 11,00)
+  assert.equal(n.aMais, 11);
+  assert.equal(r.totais.difIcms, 6.82); assert.equal(r.totais.aMais, 11);
+});

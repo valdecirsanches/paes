@@ -103,7 +103,7 @@ export async function relatorioDiferencaIcms(db, { inicio, fim, codigos = null, 
       where status_e in ('AUTORIZADA', 'DEVOLVIDA', 'DEVOLVIDO') and data_emissao between ? and ? order by data_emissao, id limit ?`, [inicio, fim, Math.min(Number(limite) || 5000, 20000)]);
   const [trib] = await db.query('select p.codigo, t.* from tb_produtos p join tb_tributos t on t.id = p.id_tributos');
   const mapa = new Map(trib.map((t) => [String(t.codigo), t]));
-  const r = { periodo: { inicio, fim }, notasLidas: 0, semArquivo: 0, notas: [], totais: { notas: 0, itens: 0, difBase: 0, difIcms: 0, porAcao: {} } };
+  const r = { periodo: { inicio, fim }, notasLidas: 0, semArquivo: 0, notas: [], totais: { notas: 0, itens: 0, difBase: 0, difIcms: 0, aMais: 0, porAcao: {} } };
   // complementares já geradas para estas notas (pela chave referenciada); coluna ausente = nenhuma ainda
   const compl = new Map();
   try {
@@ -124,10 +124,14 @@ export async function relatorioDiferencaIcms(db, { inicio, fim, codigos = null, 
     r.notasLidas += 1;
     const { itens } = (analise ? analiseDoXml : diferencasDoXml)(xml, mapa, { codigos });
     if (!itens.length) continue;
-    const difIcms = r2(itens.reduce((s, i) => s + i.difIcms, 0)); const difBase = r2(itens.reduce((s, i) => s + i.difBase, 0));
-    r.notas.push({ id: n.id, numero: n.nfe_numero, serie: n.nfe_serie, chave: n.nfe_chave, emissao: n.data_emissao, cliente: n.cliente_razao_social, difBase, difIcms, xmlTotais: totaisIcmsDoXml(xml), complementar: compl.get(String(n.nfe_chave)) ?? null, status: n.status_e, ...(analise ? { acao: acaoDaNota(itens, n.status_e) } : {}), itens });
+    // análise: "Dif." = só o que a complementar leva (itens com ICMS a menos e devido calculável); o ICMS destacado a MAIS em outros itens da mesma nota
+    // não abate (complementar só soma) e aparece à parte em `aMais`. Antes a soma misturava os sinais e não batia com o DANFE da complementar.
+    const compl_ = analise ? itens.filter((i) => ['COMPLEMENTAR', 'COMPLEMENTAR_CST'].includes(i.acao) && i.difIcms >= 0.01 && i.devidoIcms != null) : itens;
+    const difIcms = r2(compl_.reduce((s, i) => s + i.difIcms, 0)); const difBase = r2(compl_.reduce((s, i) => s + i.difBase, 0));
+    const aMais = analise ? r2(itens.filter((i) => i.acao === 'A_MAIS').reduce((s, i) => s - i.difIcms, 0)) : 0;
+    r.notas.push({ id: n.id, numero: n.nfe_numero, serie: n.nfe_serie, chave: n.nfe_chave, emissao: n.data_emissao, cliente: n.cliente_razao_social, difBase, difIcms, aMais, xmlTotais: totaisIcmsDoXml(xml), complementar: compl.get(String(n.nfe_chave)) ?? null, status: n.status_e, ...(analise ? { acao: acaoDaNota(itens, n.status_e) } : {}), itens });
     if (analise) { const a = r.notas.at(-1).acao; r.totais.porAcao[a] = (r.totais.porAcao[a] ?? 0) + 1; }
-    r.totais.notas += 1; r.totais.itens += itens.length; r.totais.difBase = r2(r.totais.difBase + difBase); r.totais.difIcms = r2(r.totais.difIcms + difIcms);
+    r.totais.notas += 1; r.totais.itens += itens.length; r.totais.difBase = r2(r.totais.difBase + difBase); r.totais.difIcms = r2(r.totais.difIcms + difIcms); r.totais.aMais = r2(r.totais.aMais + aMais);
   }
   return r;
 }

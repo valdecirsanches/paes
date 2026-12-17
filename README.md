@@ -1027,6 +1027,10 @@ As abas **Programação diária / Programação fixa / Reclamações** saíram d
 4. Chaves, layouts, certificado A3 e XMLs ficam no volume `dados` (sobrevivem às atualizações). Para a pasta de XML/PDF usar um caminho do host, troque o volume por um *bind mount*.
 5. O **agente de impressão** continua rodando no Windows (fora do Docker); aponte `AGENTE_URL`/`AGENTE_TOKEN` no `.env`. Pasta de rede dos XMLs (`NFE_ARQUIVOS_DIR`) precisa estar montada no container para a API enxergá-la.
 
+## Fase 522 — Diferença de ICMS: total da nota = o que a complementar leva
+
+Na análise, `difBase/difIcms` da nota somam só os itens COMPLEMENTAR/COMPLEMENTAR_CST com ICMS a menos; o ICMS a mais (itens A_MAIS) vai em `aMais` e nos totais. Antes somava tudo com sinal (ex.: NF 71561: +26,85 −27,30 = −0,45) e não batia com o DANFE da complementar (26,85).
+
 ## Fase 521 — Auditoria dos relatórios emitidos
 
 `GET_RELEVANTE` (services/auditoria.js) agora inclui `/api/nfce/relatorio*`, `/api/nfe/diferenca-icms*`, `/api/nfe/devolucoes/conferencia`, `/api/pdv/relatorio|caixas`, `/api/alteracoes` e qualquer `.xlsx/.pdf/.csv`; a trilha guarda `qtd_linhas/notas/itens` do relatório. No navegador: `imprimirHtml` registra "Imprimiu relatório/documento" e a exportação CSV de tributos registra "Exportou tributos (CSV)".
