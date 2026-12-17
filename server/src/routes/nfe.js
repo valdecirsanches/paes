@@ -1,5 +1,5 @@
 import express, { Router } from 'express';
-import { mkdir, writeFile, readFile } from 'node:fs/promises';
+import { mkdir, writeFile, readFile, stat } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { pool, tx } from '../db.js';
@@ -17,7 +17,7 @@ import { destinatarios, assuntoPadrao, mensagemPadrao, assuntoCancelamento, mens
 import { enriquece, arquivoDoEvento } from '../services/eventosNfe.js';
 import { baseGravacao, paraBanco, paraLocal, caminhoXmlLegado, ehCaminhoLegado } from '../services/caminhosNfe.js';
 import { acharArquivoNota, lerArquivoNota, baseArquivos } from '../services/arquivosApi.js';
-import { lerXmlPorCaminho, raizesXml } from '../services/xmlAntigos.js';
+import { lerXmlPorCaminho, raizesXml, lerPastaXml, gravarPastaXml } from '../services/xmlAntigos.js';
 import { aplicaReducaoIbs, montaJsonNfe, validaParaAutorizar, dataHoraBr, regimeDoCrt, ehDevolucao, ehComplementar, agoraBrasilia, umDiaDepois } from '../services/nfeJson.js';
 import * as wa from '../services/whatsapp.js';
 import * as ec from '../services/emailContador.js';
@@ -508,6 +508,10 @@ async function ajustaLocalPelaApi(cfg, { chave, numero, serie, d, xmlBase64 }) {
 router.get('/api-schema-ibs', async (_req, res) => res.json(await api.schemaIbsCbs()));
 router.get('/ncm', async (req, res) => res.json(await pesquisaNcm(req.query.q)));
 router.get('/ncm/:codigo', async (req, res) => res.json(await consultaNcm(req.params.codigo)));
+router.get('/xml-pasta', async (_req, res) => res.json({ pasta: await lerPastaXml() }));
+router.put('/xml-pasta', async (req, res) => {
+  try { res.json({ pasta: await gravarPastaXml(req.body?.pasta) }); } catch (e) { throw new AppError(e.status ?? 500, e.message); }
+});
 router.get('/danfe-config', async (_req, res) => {
   const c = await lerDanfeCfg();
   try { const cfg = await getCfg(); const r = await api.empresaPorCnpjStatus(String(cfg.cnpj ?? '').replace(/\D/g, '')); if (r.status === 200) { c.apiTemLogo = Boolean(r.body?.temLogo); if (c.apiTemLogo && !c.logoNome) c.logoNome = 'logo da API'; } } catch { /* sem API: só o estado local */ }
@@ -1059,6 +1063,12 @@ const NFE_EDITAVEIS = ['cliente_razao_social', 'cliente_cnpj', 'cliente_uf_icms'
   'transportadora_nome', 'transportadora_endereco', 'transportadora_cidade', 'transportadora_uf', 'transportadora_ie', 'transportadora_cnpj', 'transportadora_veiculo_placa', 'transportadora_veiculo_uf', 'transportadora_rntc',
   'volume_qtde', 'volume_numero', 'volume_especie', 'volume_marca', 'peso_bruto', 'peso_liquido', 'texto_corpo', 'csosn', 'nfe_modelo', 'nfe_serie', 'movimento_es'];
 /** Anexa à nota o XML autorizado (arquivo do PC do usuário): vale quando a API não tem a nota (404) e o XML só existe no sistema antigo. Guarda no campo do app e o DANFE passa a sair dele. */
+/** true se o caminho é uma pasta absoluta existente do servidor (a busca por pasta só devolve o XML da chave da nota, validado antes de anexar). */
+async function ehPasta(c) {
+  const p = String(c ?? '').trim().replace(/^["']|["']$/g, '');
+  if (!path.isAbsolute(p) || /\.xml$/i.test(p)) return null;
+  try { return (await stat(p)).isDirectory() ? path.resolve(p) : null; } catch { return null; }
+}
 /** Valida o XML autorizado contra a nota e o anexa (grava em disco, aponta nfe_xml_file e refaz o DANFE na próxima impressão). */
 async function anexaXml(req, nfe, cfg, buf, origem) {
   const t = buf.toString('utf8');
@@ -1090,14 +1100,23 @@ router.post('/:id/xml-caminho', async (req, res) => {
   const nfe = await getNfe(idValido(req.params.id)); const cfg = await getCfg();
   const caminho = String(req.body?.caminho ?? '').trim();
   let buf; let achadoEm = caminho;
+  const chaveNota = String(nfe.nfe_chave ?? '').replace(/\D/g, '');
   if (caminho) {
-    try { buf = await lerXmlPorCaminho(caminho); } catch (e) { throw new AppError(e.status ?? 422, e.message); }
+    const dir = await ehPasta(caminho);
+    if (dir) { // pasta principal: varre as subpastas procurando a chave da nota
+      if (chaveNota.length !== 44) throw invalid('A nota não tem chave de acesso: informe o caminho completo do arquivo XML.');
+      buf = await achaXmlLocal({ chave: chaveNota, arquivoBanco: '', bases: [dir] });
+      achadoEm = dir;
+      if (!buf?.length) throw new AppError(404, `Varri ${dir} e suas subpastas e não achei XML com a chave ${chaveNota}. Confira se é a pasta certa (a nota é de ${String(nfe.data_emissao ?? '').slice(0, 10)}) e, se o servidor roda em Docker, se ela está montada (XML_ANTIGOS_DIR).`);
+    } else {
+      try { buf = await lerXmlPorCaminho(caminho); } catch (e) { throw new AppError(e.status ?? 422, e.message); }
+    }
   } else {
-    const chave = String(nfe.nfe_chave ?? '').replace(/\D/g, '');
-    if (chave.length !== 44) throw invalid('A nota não tem chave de acesso: informe o caminho completo do XML.');
-    buf = await achaXmlLocal({ chave, arquivoBanco: '', bases: raizesXml() });
+    const chave = chaveNota;
+    if (chave.length !== 44) throw invalid('A nota não tem chave de acesso: informe a pasta ou o caminho do XML.');
+    buf = await achaXmlLocal({ chave, arquivoBanco: '', bases: await raizesXml() });
     achadoEm = '(busca pela chave)';
-    if (!buf?.length) throw new AppError(404, `Não achei nenhum XML com a chave ${chave} em: ${raizesXml().join(', ') || '(nenhuma pasta liberada)'}. Se o XML está em outra pasta do servidor, informe o caminho completo (ela precisa estar em XML_ANTIGOS_DIR).`);
+    if (!buf?.length) throw new AppError(404, `Não achei nenhum XML com a chave ${chave} em: ${(await raizesXml()).join(', ') || '(nenhuma pasta liberada)'}. Se o XML está em outra pasta do servidor, informe o caminho completo (ela precisa estar em XML_ANTIGOS_DIR).`);
   }
   const r = await anexaXml(req, nfe, cfg, buf, caminho ? `XML da pasta do servidor anexado à NFe (${caminho})` : 'XML achado pela chave nas pastas do servidor e anexado à NFe');
   res.json({ ...r, achadoEm });
@@ -1752,7 +1771,7 @@ async function buscaArquivo(nfe, cfg, campo, nomeExt, baixa, orientacao) {
   if (depois && existsSync(paraLocal(depois))) return readFile(paraLocal(depois));
   if (nomeExt === 'xml' && viaChave?.xml?.length) { await guarda(viaChave.xml); return viaChave.xml; }
   if (nomeExt === 'xml') { // última tentativa: procura o XML pela chave nas pastas locais
-    const x = await achaXmlLocal({ chave: nfe.nfe_chave, arquivoBanco: f, bases: raizesXml() }).catch(() => null);
+    const x = await achaXmlLocal({ chave: nfe.nfe_chave, arquivoBanco: f, bases: await raizesXml() }).catch(() => null);
     if (x?.length) { await guarda(x); return x; }
   }
   // último recurso: a API não tem a nota (ou não responde) mas o XML existe (ex.: anexado à mão) → gera o DANFE do XML, com o desenho da biblioteca local.

@@ -29,20 +29,23 @@ export async function achaXmlLocal({ chave, arquivoBanco, bases, limite = 20000 
   const k = String(chave ?? '').replace(/\D/g, '');
   const nomeBanco = String(arquivoBanco ?? '').split(/[\\/]/).pop().toLowerCase();
   if (!k && !nomeBanco) return null;
-  let visitados = 0;
+  let visitados = 0; let reserva = null; // reserva: XML com a chave no nome que não é o -nfe.xml (ex.: evento); só vale se não houver o autorizado
   async function anda(dir, prof) {
-    if (prof > 6 || visitados > limite) return null;
+    if (prof > 8 || visitados > limite) return null;
     let ents; try { ents = await readdir(dir, { withFileTypes: true }); } catch { return null; }
     for (const e of ents) {
       visitados += 1;
       const n = e.name.toLowerCase();
       if (e.isFile() && n.endsWith('.xml') && ((k && n.includes(k)) || (nomeBanco && n === nomeBanco))) {
-        try { return await readFile(path.join(dir, e.name)); } catch { /* segue */ }
+        const principal = n.endsWith('-nfe.xml') || n.includes('procnfe') || n === nomeBanco;
+        if (principal) { try { return await readFile(path.join(dir, e.name)); } catch { /* segue */ } }
+        else if (!reserva) reserva = path.join(dir, e.name);
       }
     }
     for (const e of ents) if (e.isDirectory()) { const r = await anda(path.join(dir, e.name), prof + 1); if (r) return r; }
     return null;
   }
   for (const b of bases.filter(Boolean)) { const r = await anda(b, 0); if (r) return r; }
+  if (reserva) { try { return await readFile(reserva); } catch { /* sem reserva */ } }
   return null;
 }

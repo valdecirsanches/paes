@@ -11,7 +11,6 @@ import NfeFiscal, { EventosTabela, abrirArquivo } from '../components/NfeFiscal.
 import { brData, hoje } from '../lib/rules.js';
 import { useJanela } from '../components/janela.js';
 import { audita } from '../lib/auditoria.js';
-import { achaXmlNaPasta } from '../lib/achaXmlNaPasta.js';
 import { imprimirPdfDireto, lerMapa, salvaXmlLegado, temDestino, trazXmlLegado } from '../lib/impressora.js';
 import { CORPO_LINHAS, GRADE_COLS, GRADE_OPCIONAIS, colunasGrade, ITEM_COLS, REF_LINHAS, alternaPeriodo, corLinha, rotuloStatus, fmtBr, parseBr, temMarca, foiMarcado } from '../lib/nfeCampos.js';
 import { Confirma, Toast, confirmar, copiaTexto, entrada, limpaMensagem, mensagem } from '../components/toast.jsx';
@@ -792,7 +791,11 @@ export default function NFe({ onFechar }) {
     return () => clearInterval(t);
   }, [aba, cfgTab, carregarCert]);
   const [danfeCfg, setDanfeCfg] = useState(null);
+  const [pastaXml, setPastaXml] = useState(null); // pasta principal dos XMLs no servidor (null = ainda não carregou)
+  const [pastaXmlTxt, setPastaXmlTxt] = useState('');
   const [logoV, setLogoV] = useState(0); // força recarregar a miniatura do logo
+  useEffect(() => { if (aba === 'cfg' && cfgTab === CFG_NFE) api.get('/nfe/xml-pasta').then((r) => { setPastaXml(r.pasta); setPastaXmlTxt(r.pasta); }).catch(() => {}); }, [aba, cfgTab]);
+  const salvaPastaXml = () => acao(async () => { const r = await api.put('/nfe/xml-pasta', { pasta: pastaXmlTxt }); setPastaXml(r.pasta); setPastaXmlTxt(r.pasta); audita('Pasta dos XMLs do servidor configurada', { entidade: 'nfe', tela: 'NFe', detalhes: { pasta: r.pasta || '(limpa)' } }); notificar('ok', r.pasta ? `Pasta guardada: ${r.pasta}. O app a varre (com as subpastas) sempre que procurar um XML.` : 'Pasta removida.'); });
   useEffect(() => { if (aba === 'cfg' && cfgTab === CFG_NFE) api.get('/nfe/danfe-config').then(setDanfeCfg).catch(() => setDanfeCfg({ orientacao: 'retrato', logoNome: '' })); }, [aba, cfgTab]);
   const orientacaoDanfe = (o) => acao(async () => { setDanfeCfg(await api.put('/nfe/danfe-config', { orientacao: o })); notificar('ok', `DANFE em ${o}.`); });
   const escolheLogo = (e) => {
@@ -1234,24 +1237,10 @@ export default function NFe({ onFechar }) {
                                         <input type="text" style={{ flex: 1 }} value={val2} onChange={(e) => setArqDraft((d) => ({ ...d, [k]: e.target.value }))} />
                                         <button type="button" className="nc-b prim" disabled={!mudou || ocupado} onClick={() => acao(async () => { await api.put(`/nfe/${nota.id}/arquivos`, { [k]: val2 }); setArqDraft((d) => { const n2 = { ...d }; delete n2[k]; return n2; }); cacheDet.current.clear(); recarregaDetalhe.current?.(nota.id); notificar('ok', 'Caminho gravado. O valor anterior ficou na Auditoria.'); })}>Gravar</button>
                                         <button type="button" className="nc-b" disabled={!mudou} onClick={() => setArqDraft((d) => { const n2 = { ...d }; delete n2[k]; return n2; })}>↩</button>
-                                        {k === 'nfe_xml_app' && <label className="nc-b" style={{ cursor: 'pointer' }} title="Escolha a PASTA onde estão os XMLs neste computador (ex.: …/Arqs/NFe/202007): o app procura a chave desta nota e anexa só esse arquivo">📁 Escolher pasta e buscar pela chave<input type="file" hidden webkitdirectory="" directory="" multiple onChange={(e) => {
-                                          const fs = Array.from(e.target.files ?? []); e.target.value = ''; if (!fs.length) return;
-                                          const pasta = (fs[0].webkitRelativePath || '').split('/')[0] || 'pasta escolhida';
-                                          acao(async () => {
-                                            const r = await achaXmlNaPasta(fs, nota.nfe_chave);
-                                            if (r.erro) { mensagem('erro', r.erro, { timeOut: 20000 }); return; }
-                                            if (!r.arquivo) { mensagem('erro', `Não achei a chave ${nota.nfe_chave} na pasta "${pasta}": olhei ${r.vistos} arquivos (${r.xmls} .xml${r.lidos ? `, ${r.lidos} abertos para conferir o conteúdo` : ''}). Confira se escolheu a pasta do mês certo (a data da emissão é ${String(nota.data_emissao ?? '').slice(0, 10)}) — o XML fica em …/NFe/aaaamm/NFe — ou escolha uma pasta acima (ex.: …/Arqs/NFe) para varrer todos os meses.`, { timeOut: 30000, extendedTimeOut: 10000 }); return; }
-                                            const b64 = await new Promise((ok, ko) => { const rd = new FileReader(); rd.onload = () => ok(String(rd.result).split(',')[1] ?? ''); rd.onerror = () => ko(new Error('Não consegui ler o arquivo.')); rd.readAsDataURL(r.arquivo); });
-                                            await api.post(`/nfe/${nota.id}/xml-upload`, { xml_b64: b64 });
-                                            audita('XML achado em pasta do computador e anexado', { entidade: 'nfe', idRegistro: nota.id, tela: 'NFe', detalhes: { arquivo: r.arquivo.name, como: r.como, pasta } });
-                                            cacheDet.current.clear(); recarregaDetalhe.current?.(nota.id);
-                                            notificar('ok', `Achei ${r.arquivo.name} (${r.como}) e anexei à nota. Tente imprimir o DANFE de novo.`);
-                                          });
-                                        }} /></label>}
-                                        {k === 'nfe_xml_app' && <button type="button" className="nc-b" disabled={ocupado} title="Procura o XML no servidor: cole o caminho completo ou deixe vazio para procurar pela chave da nota" onClick={async () => {
-                                          const c = await entrada('Caminho completo do XML no servidor (ex.: /home/sanches/levpao/Arqs/NFe/202007/NFe/<chave>-nfe.xml). Deixe vazio para procurar pela chave da nota nas pastas do servidor:', ''); if (c === null) return;
+                                        {k === 'nfe_xml_app' && <button type="button" className="nc-b" disabled={ocupado} title="Informe a pasta principal do servidor (ex.: /home/sanches/levpao): o app varre as subpastas procurando o XML pela chave desta nota" onClick={async () => {
+                                          const c = await entrada('Pasta principal dos XMLs no servidor (ex.: /home/sanches/levpao). O app varre as subpastas procurando a chave desta nota. Também aceita o caminho completo de um arquivo; vazio = pasta configurada/padrão do servidor:', pastaXml ?? ''); if (c === null) return;
                                           acao(async () => { const r = await api.post(`/nfe/${nota.id}/xml-caminho`, { caminho: c.trim() }); audita('XML buscado no servidor', { entidade: 'nfe', idRegistro: nota.id, tela: 'NFe', detalhes: { caminho: c.trim() || '(pela chave)' } }); cacheDet.current.clear(); recarregaDetalhe.current?.(nota.id); notificar('ok', `XML achado${c.trim() ? '' : ' pela chave'} e anexado. Tente imprimir o DANFE de novo.`); });
-                                        }}>📂 Buscar XML no servidor</button>}
+                                        }}>📂 Buscar XML no servidor (pasta)</button>}
                                         {k === 'nfe_xml_app' && <label className="nc-b" style={{ cursor: 'pointer' }} title="Escolha o XML autorizado (…-nfe.xml) no seu computador: o DANFE passa a sair dele quando a API não tem a nota">📎 Anexar XML<input type="file" accept=".xml,text/xml" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (!f) return; const rd = new FileReader(); rd.onload = () => acao(async () => { await api.post(`/nfe/${nota.id}/xml-upload`, { xml_b64: String(rd.result).split(',')[1] ?? '' }); cacheDet.current.clear(); recarregaDetalhe.current?.(nota.id); notificar('ok', 'XML anexado. Tente imprimir o DANFE de novo.'); }); rd.readAsDataURL(f); }} /></label>}
                                         {k === 'nfe_xml_app' && ['AUTORIZADA', 'CANCELADA'].includes(nota.status_e) && <button type="button" className="nc-b" disabled={ocupado} title="Envia o XML autorizado à API para ela registrar a nota e gerar o DANFE no layout aceito" onClick={() => acao(async () => { const r = await api.post(`/nfe/${nota.id}/registrar-na-api`, {}); cacheDet.current.clear(); recarregaDetalhe.current?.(nota.id); notificar(r.ok ? 'ok' : 'aviso', r.ok ? 'Nota registrada na API e DANFE atualizado.' : `A API recebeu o XML mas não entregou o DANFE (${r.arquivos?.pdf}).`); })}>🔗 Registrar na API</button>}
                                         {k === 'nfe_xml_app' && ['AUTORIZADA', 'CANCELADA'].includes(nota.status_e) && <button type="button" className="nc-b" disabled={ocupado} title="Baixa de novo o XML e o DANFE da API para os campos do sistema novo, sem mexer no N: do sistema antigo" onClick={() => acao(async () => { const r = await api.post(`/nfe/${nota.id}/refazer-arquivos`, {}); cacheDet.current.clear(); recarregaDetalhe.current?.(nota.id); notificar(r.ok ? 'ok' : 'aviso', r.ok ? 'Arquivos do app refeitos a partir da API.' : `Não consegui refazer tudo (xml: ${r.arquivos?.xml}; pdf: ${r.arquivos?.pdf}). O que havia foi mantido.`); })}>♻ Refazer pela API</button>}
@@ -1483,6 +1472,14 @@ export default function NFe({ onFechar }) {
                       {danfeCfg?.logoNome && <button type="button" className="bt" disabled={ocupado} onClick={tiraLogo}>Remover</button>}
                     </div>
                     <small>A orientação vale para as próximas notas e para os DANFEs baixados. O logo (PNG/JPG, até 1 MB) é enviado à API de NF-e e aparece no DANFE. {danfeCfg?.apiTemLogo === true ? '✔ A API confirma que a empresa tem logo.' : danfeCfg?.apiTemLogo === false ? '⚠ A API informa que a empresa NÃO tem logo — envie novamente.' : ''}</small>
+                  <div className="nfe-campo" style={{ marginTop: 12 }}>
+                    <span>Pasta principal dos XMLs no servidor (sistema antigo)</span>
+                    <span style={{ display: 'flex', gap: 6 }}>
+                      <input type="text" style={{ flex: 1 }} placeholder="/home/sanches/levpao" value={pastaXmlTxt} onChange={(e) => setPastaXmlTxt(e.target.value)} />
+                      <button type="button" className="bt" disabled={ocupado || pastaXml === null || pastaXmlTxt.trim() === pastaXml} onClick={salvaPastaXml}>Salvar pasta</button>
+                    </span>
+                    <small>Quando o DANFE de uma nota não sai, o app varre esta pasta e todas as subpastas procurando o XML pela chave da nota e o anexa sozinho. No Docker a pasta precisa estar montada (XML_ANTIGOS_DIR). Deixe vazio para não usar.</small>
+                  </div>
                   </div>
                 )}
                 {cfgTab === CFG_NFE && (

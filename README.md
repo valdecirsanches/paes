@@ -1027,10 +1027,11 @@ As abas **Programação diária / Programação fixa / Reclamações** saíram d
 4. Chaves, layouts, certificado A3 e XMLs ficam no volume `dados` (sobrevivem às atualizações). Para a pasta de XML/PDF usar um caminho do host, troque o volume por um *bind mount*.
 5. O **agente de impressão** continua rodando no Windows (fora do Docker); aponte `AGENTE_URL`/`AGENTE_TOKEN` no `.env`. Pasta de rede dos XMLs (`NFE_ARQUIVOS_DIR`) precisa estar montada no container para a API enxergá-la.
 
-## Fase 527 — Escolher a pasta e buscar o XML pela chave (no computador de quem usa)
+## Fase 527 — Pasta principal dos XMLs no servidor (varre as subpastas, configurável)
 
-- Detalhe da nota › **📁 Escolher pasta e buscar pela chave**: você escolhe a pasta onde estão os XMLs neste computador (qualquer sistema, inclusive Ubuntu; pode ser uma pasta acima, como `…/Arqs/NFe`, para varrer vários meses). O navegador entrega só a lista; o app acha o arquivo cujo nome tem a chave da nota (senão confere o conteúdo dos .xml pequenos) e envia **só esse** arquivo, que passa pela validação de sempre (chave, CNPJ, protocolo). Se não achar, informa quantos arquivos viu e o que conferir. Não precisa de agente nem de pasta montada no servidor.
-- O navegador (Chrome/Firefox) pede confirmação para "enviar" a pasta; nada é enviado ao servidor além do XML da nota.
+- Substitui o botão de escolher pasta no computador (removido). **📂 Buscar XML no servidor (pasta)**: informe a pasta principal do servidor (ex.: `/home/sanches/levpao`) e o app varre ela e todas as subpastas (até 8 níveis) procurando o XML pela chave da nota; prefere o `…-nfe.xml` a eventos. Também aceita o caminho completo de um arquivo.
+- **Configuração permanente**: Configurações › NF-e › "Pasta principal dos XMLs no servidor" (Salvar pasta). Guardada junto dos XMLs do app (volume do Docker), vale para sempre e tem prioridade sobre `XML_ANTIGOS_DIR`. É usada pelo botão com campo vazio e pela busca automática quando o DANFE falha. `GET/PUT /nfe/xml-pasta`.
+- No Docker a pasta ainda precisa estar montada (`XML_ANTIGOS_DIR` no docker-compose, padrão `/home/sanches/levpao`).
 
 ## Fase 526 — Buscar o XML no servidor (caminho colado ou pela chave)
 
