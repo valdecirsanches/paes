@@ -793,8 +793,9 @@ export default function NFe({ onFechar }) {
   const [danfeCfg, setDanfeCfg] = useState(null);
   const [pastaXml, setPastaXml] = useState(null); // pasta principal dos XMLs no servidor (null = ainda não carregou)
   const [pastaXmlTxt, setPastaXmlTxt] = useState('');
+  const [pastaXmlPadrao, setPastaXmlPadrao] = useState(''); // XML_ANTIGOS_DIR do servidor (.env)
   const [logoV, setLogoV] = useState(0); // força recarregar a miniatura do logo
-  useEffect(() => { if (aba === 'cfg' && cfgTab === CFG_NFE) api.get('/nfe/xml-pasta').then((r) => { setPastaXml(r.pasta); setPastaXmlTxt(r.pasta); }).catch(() => {}); }, [aba, cfgTab]);
+  useEffect(() => { if (aba === 'cfg' && cfgTab === CFG_NFE) api.get('/nfe/xml-pasta').then((r) => { setPastaXml(r.pasta); setPastaXmlTxt(r.pasta || r.padrao || ''); setPastaXmlPadrao(r.padrao || ''); }).catch(() => {}); }, [aba, cfgTab]);
   const salvaPastaXml = () => acao(async () => { const r = await api.put('/nfe/xml-pasta', { pasta: pastaXmlTxt }); setPastaXml(r.pasta); setPastaXmlTxt(r.pasta); audita('Pasta dos XMLs do servidor configurada', { entidade: 'nfe', tela: 'NFe', detalhes: { pasta: r.pasta || '(limpa)' } }); notificar('ok', r.pasta ? `Pasta guardada: ${r.pasta}. O app a varre (com as subpastas) sempre que procurar um XML.` : 'Pasta removida.'); });
   useEffect(() => { if (aba === 'cfg' && cfgTab === CFG_NFE) api.get('/nfe/danfe-config').then(setDanfeCfg).catch(() => setDanfeCfg({ orientacao: 'retrato', logoNome: '' })); }, [aba, cfgTab]);
   const orientacaoDanfe = (o) => acao(async () => { setDanfeCfg(await api.put('/nfe/danfe-config', { orientacao: o })); notificar('ok', `DANFE em ${o}.`); });
@@ -1237,14 +1238,16 @@ export default function NFe({ onFechar }) {
                                         <input type="text" style={{ flex: 1 }} value={val2} onChange={(e) => setArqDraft((d) => ({ ...d, [k]: e.target.value }))} />
                                         <button type="button" className="nc-b prim" disabled={!mudou || ocupado} onClick={() => acao(async () => { await api.put(`/nfe/${nota.id}/arquivos`, { [k]: val2 }); setArqDraft((d) => { const n2 = { ...d }; delete n2[k]; return n2; }); cacheDet.current.clear(); recarregaDetalhe.current?.(nota.id); notificar('ok', 'Caminho gravado. O valor anterior ficou na Auditoria.'); })}>Gravar</button>
                                         <button type="button" className="nc-b" disabled={!mudou} onClick={() => setArqDraft((d) => { const n2 = { ...d }; delete n2[k]; return n2; })}>↩</button>
+                                        </span>
+                                        {k === 'nfe_xml_app' && (<span style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 6 }}>
                                         {k === 'nfe_xml_app' && <button type="button" className="nc-b" disabled={ocupado} title="Informe a pasta principal do servidor (ex.: /home/sanches/levpao): o app varre as subpastas procurando o XML pela chave desta nota" onClick={async () => {
-                                          const c = await entrada('Pasta principal dos XMLs no servidor (ex.: /home/sanches/levpao). O app varre as subpastas procurando a chave desta nota. Também aceita o caminho completo de um arquivo; vazio = pasta configurada/padrão do servidor:', pastaXml ?? ''); if (c === null) return;
+                                          const c = await entrada('Pasta principal dos XMLs no servidor (ex.: /home/sanches/levpao). O app varre as subpastas procurando a chave desta nota. Também aceita o caminho completo de um arquivo; vazio = pasta configurada/padrão do servidor:', pastaXml || pastaXmlPadrao || ''); if (c === null) return;
                                           acao(async () => { const r = await api.post(`/nfe/${nota.id}/xml-caminho`, { caminho: c.trim() }); audita('XML buscado no servidor', { entidade: 'nfe', idRegistro: nota.id, tela: 'NFe', detalhes: { caminho: c.trim() || '(pela chave)' } }); cacheDet.current.clear(); recarregaDetalhe.current?.(nota.id); notificar('ok', `XML achado${c.trim() ? '' : ' pela chave'} e anexado. Tente imprimir o DANFE de novo.`); });
                                         }}>📂 Buscar XML no servidor (pasta)</button>}
                                         {k === 'nfe_xml_app' && <label className="nc-b" style={{ cursor: 'pointer' }} title="Escolha o XML autorizado (…-nfe.xml) no seu computador: o DANFE passa a sair dele quando a API não tem a nota">📎 Anexar XML<input type="file" accept=".xml,text/xml" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (!f) return; const rd = new FileReader(); rd.onload = () => acao(async () => { await api.post(`/nfe/${nota.id}/xml-upload`, { xml_b64: String(rd.result).split(',')[1] ?? '' }); cacheDet.current.clear(); recarregaDetalhe.current?.(nota.id); notificar('ok', 'XML anexado. Tente imprimir o DANFE de novo.'); }); rd.readAsDataURL(f); }} /></label>}
                                         {k === 'nfe_xml_app' && ['AUTORIZADA', 'CANCELADA'].includes(nota.status_e) && <button type="button" className="nc-b" disabled={ocupado} title="Envia o XML autorizado à API para ela registrar a nota e gerar o DANFE no layout aceito" onClick={() => acao(async () => { const r = await api.post(`/nfe/${nota.id}/registrar-na-api`, {}); cacheDet.current.clear(); recarregaDetalhe.current?.(nota.id); notificar(r.ok ? 'ok' : 'aviso', r.ok ? 'Nota registrada na API e DANFE atualizado.' : `A API recebeu o XML mas não entregou o DANFE (${r.arquivos?.pdf}).`); })}>🔗 Registrar na API</button>}
                                         {k === 'nfe_xml_app' && ['AUTORIZADA', 'CANCELADA'].includes(nota.status_e) && <button type="button" className="nc-b" disabled={ocupado} title="Baixa de novo o XML e o DANFE da API para os campos do sistema novo, sem mexer no N: do sistema antigo" onClick={() => acao(async () => { const r = await api.post(`/nfe/${nota.id}/refazer-arquivos`, {}); cacheDet.current.clear(); recarregaDetalhe.current?.(nota.id); notificar(r.ok ? 'ok' : 'aviso', r.ok ? 'Arquivos do app refeitos a partir da API.' : `Não consegui refazer tudo (xml: ${r.arquivos?.xml}; pdf: ${r.arquivos?.pdf}). O que havia foi mantido.`); })}>♻ Refazer pela API</button>}
-                                      </span>
+                                        </span>)}
                                     </label>
                                   );
                                 }
@@ -1475,10 +1478,10 @@ export default function NFe({ onFechar }) {
                   <div className="nfe-campo" style={{ marginTop: 12 }}>
                     <span>Pasta principal dos XMLs no servidor (sistema antigo)</span>
                     <span style={{ display: 'flex', gap: 6 }}>
-                      <input type="text" style={{ flex: 1 }} placeholder="/home/sanches/levpao" value={pastaXmlTxt} onChange={(e) => setPastaXmlTxt(e.target.value)} />
-                      <button type="button" className="bt" disabled={ocupado || pastaXml === null || pastaXmlTxt.trim() === pastaXml} onClick={salvaPastaXml}>Salvar pasta</button>
+                      <input type="text" style={{ flex: 1 }} placeholder={pastaXmlPadrao || '/home/sanches/levpao'} value={pastaXmlTxt} onChange={(e) => setPastaXmlTxt(e.target.value)} />
+                      <button type="button" className="bt" disabled={ocupado || pastaXml === null || pastaXmlTxt.trim() === (pastaXml || '')} onClick={salvaPastaXml}>Salvar pasta</button>
                     </span>
-                    <small>Quando o DANFE de uma nota não sai, o app varre esta pasta e todas as subpastas procurando o XML pela chave da nota e o anexa sozinho. No Docker a pasta precisa estar montada (XML_ANTIGOS_DIR). Deixe vazio para não usar.</small>
+                    <small>Quando o DANFE de uma nota não sai, o app varre esta pasta e todas as subpastas procurando o XML pela chave da nota e o anexa sozinho. No Docker a pasta precisa estar montada (XML_ANTIGOS_DIR). Já vem preenchida com a pasta do servidor (XML_ANTIGOS_DIR do .env){pastaXmlPadrao ? `: ${pastaXmlPadrao}` : ''}; salve para fixar outra.</small>
                   </div>
                   </div>
                 )}

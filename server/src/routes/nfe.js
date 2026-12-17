@@ -17,7 +17,7 @@ import { destinatarios, assuntoPadrao, mensagemPadrao, assuntoCancelamento, mens
 import { enriquece, arquivoDoEvento } from '../services/eventosNfe.js';
 import { baseGravacao, paraBanco, paraLocal, caminhoXmlLegado, ehCaminhoLegado } from '../services/caminhosNfe.js';
 import { acharArquivoNota, lerArquivoNota, baseArquivos } from '../services/arquivosApi.js';
-import { lerXmlPorCaminho, raizesXml, lerPastaXml, gravarPastaXml } from '../services/xmlAntigos.js';
+import { lerXmlPorCaminho, raizesXml, lerPastaXml, gravarPastaXml, xmlAntigosDir } from '../services/xmlAntigos.js';
 import { aplicaReducaoIbs, montaJsonNfe, validaParaAutorizar, dataHoraBr, regimeDoCrt, ehDevolucao, ehComplementar, agoraBrasilia, umDiaDepois } from '../services/nfeJson.js';
 import * as wa from '../services/whatsapp.js';
 import * as ec from '../services/emailContador.js';
@@ -508,7 +508,7 @@ async function ajustaLocalPelaApi(cfg, { chave, numero, serie, d, xmlBase64 }) {
 router.get('/api-schema-ibs', async (_req, res) => res.json(await api.schemaIbsCbs()));
 router.get('/ncm', async (req, res) => res.json(await pesquisaNcm(req.query.q)));
 router.get('/ncm/:codigo', async (req, res) => res.json(await consultaNcm(req.params.codigo)));
-router.get('/xml-pasta', async (_req, res) => res.json({ pasta: await lerPastaXml() }));
+router.get('/xml-pasta', async (_req, res) => res.json({ pasta: await lerPastaXml(), padrao: xmlAntigosDir() })); // padrao = XML_ANTIGOS_DIR (.env)
 router.put('/xml-pasta', async (req, res) => {
   try { res.json({ pasta: await gravarPastaXml(req.body?.pasta) }); } catch (e) { throw new AppError(e.status ?? 500, e.message); }
 });

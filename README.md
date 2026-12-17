@@ -1027,6 +1027,11 @@ As abas **Programação diária / Programação fixa / Reclamações** saíram d
 4. Chaves, layouts, certificado A3 e XMLs ficam no volume `dados` (sobrevivem às atualizações). Para a pasta de XML/PDF usar um caminho do host, troque o volume por um *bind mount*.
 5. O **agente de impressão** continua rodando no Windows (fora do Docker); aponte `AGENTE_URL`/`AGENTE_TOKEN` no `.env`. Pasta de rede dos XMLs (`NFE_ARQUIVOS_DIR`) precisa estar montada no container para a API enxergá-la.
 
+## Fase 528 — Pasta do .env já preenchida e botões do arquivo XML reorganizados
+
+- A pergunta do 📂 Buscar XML e o campo de Configurações › NF-e já vêm preenchidos com a pasta do servidor (`XML_ANTIGOS_DIR` do `server/.env`; sem ela, `/home/sanches/levpao`, a mesma que o compose monta). A pasta salva na tela tem prioridade. `GET /nfe/xml-pasta` devolve `{ pasta, padrao }`. O compose não sobrescreve mais `XML_ANTIGOS_DIR` (vale o `server/.env`); a montagem usa a variável do `.env` ao lado do compose ou o padrão.
+- Dados da nota › Arquivo XML (sistema novo): o campo de caminho ocupa a linha inteira e os botões (Buscar XML no servidor, Anexar XML, Registrar na API, Refazer pela API) vão para uma linha logo abaixo. Texto dos botões centralizado (o "Anexar XML" ficava desalinhado por ser `label`).
+
 ## Fase 527 — Pasta principal dos XMLs no servidor (varre as subpastas, configurável)
 
 - Substitui o botão de escolher pasta no computador (removido). **📂 Buscar XML no servidor (pasta)**: informe a pasta principal do servidor (ex.: `/home/sanches/levpao`) e o app varre ela e todas as subpastas (até 8 níveis) procurando o XML pela chave da nota; prefere o `…-nfe.xml` a eventos. Também aceita o caminho completo de um arquivo.

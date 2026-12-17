@@ -5,7 +5,8 @@ import { readFile, writeFile, stat, mkdir } from 'node:fs/promises';
 import { baseGravacao } from './caminhosNfe.js';
 import { baseArquivos } from './arquivosApi.js';
 
-export const xmlAntigosDir = () => String(process.env.XML_ANTIGOS_DIR ?? '').trim().replace(/[\\/]+$/, '');
+export const PASTA_XML_PADRAO = '/home/sanches/levpao'; // a mesma que o docker-compose.yml monta quando XML_ANTIGOS_DIR não é definido
+export const xmlAntigosDir = () => String(process.env.XML_ANTIGOS_DIR || PASTA_XML_PADRAO).trim().replace(/[\\/]+$/, '');
 
 // Pasta principal configurada na tela (vale para sempre; guardada junto dos XMLs do app, no volume do Docker). Tem prioridade sobre XML_ANTIGOS_DIR.
 const arqPasta = () => path.join(baseGravacao(), '.pasta-xml-antigos.json');
