@@ -11,6 +11,7 @@ import NfeFiscal, { EventosTabela, abrirArquivo } from '../components/NfeFiscal.
 import { brData, hoje } from '../lib/rules.js';
 import { useJanela } from '../components/janela.js';
 import { audita } from '../lib/auditoria.js';
+import { achaXmlNaPasta } from '../lib/achaXmlNaPasta.js';
 import { imprimirPdfDireto, lerMapa, salvaXmlLegado, temDestino, trazXmlLegado } from '../lib/impressora.js';
 import { CORPO_LINHAS, GRADE_COLS, GRADE_OPCIONAIS, colunasGrade, ITEM_COLS, REF_LINHAS, alternaPeriodo, corLinha, rotuloStatus, fmtBr, parseBr, temMarca, foiMarcado } from '../lib/nfeCampos.js';
 import { Confirma, Toast, confirmar, copiaTexto, entrada, limpaMensagem, mensagem } from '../components/toast.jsx';
@@ -1233,6 +1234,20 @@ export default function NFe({ onFechar }) {
                                         <input type="text" style={{ flex: 1 }} value={val2} onChange={(e) => setArqDraft((d) => ({ ...d, [k]: e.target.value }))} />
                                         <button type="button" className="nc-b prim" disabled={!mudou || ocupado} onClick={() => acao(async () => { await api.put(`/nfe/${nota.id}/arquivos`, { [k]: val2 }); setArqDraft((d) => { const n2 = { ...d }; delete n2[k]; return n2; }); cacheDet.current.clear(); recarregaDetalhe.current?.(nota.id); notificar('ok', 'Caminho gravado. O valor anterior ficou na Auditoria.'); })}>Gravar</button>
                                         <button type="button" className="nc-b" disabled={!mudou} onClick={() => setArqDraft((d) => { const n2 = { ...d }; delete n2[k]; return n2; })}>↩</button>
+                                        {k === 'nfe_xml_app' && <label className="nc-b" style={{ cursor: 'pointer' }} title="Escolha a PASTA onde estão os XMLs neste computador (ex.: …/Arqs/NFe/202007): o app procura a chave desta nota e anexa só esse arquivo">📁 Escolher pasta e buscar pela chave<input type="file" hidden webkitdirectory="" directory="" multiple onChange={(e) => {
+                                          const fs = Array.from(e.target.files ?? []); e.target.value = ''; if (!fs.length) return;
+                                          const pasta = (fs[0].webkitRelativePath || '').split('/')[0] || 'pasta escolhida';
+                                          acao(async () => {
+                                            const r = await achaXmlNaPasta(fs, nota.nfe_chave);
+                                            if (r.erro) { mensagem('erro', r.erro, { timeOut: 20000 }); return; }
+                                            if (!r.arquivo) { mensagem('erro', `Não achei a chave ${nota.nfe_chave} na pasta "${pasta}": olhei ${r.vistos} arquivos (${r.xmls} .xml${r.lidos ? `, ${r.lidos} abertos para conferir o conteúdo` : ''}). Confira se escolheu a pasta do mês certo (a data da emissão é ${String(nota.data_emissao ?? '').slice(0, 10)}) — o XML fica em …/NFe/aaaamm/NFe — ou escolha uma pasta acima (ex.: …/Arqs/NFe) para varrer todos os meses.`, { timeOut: 30000, extendedTimeOut: 10000 }); return; }
+                                            const b64 = await new Promise((ok, ko) => { const rd = new FileReader(); rd.onload = () => ok(String(rd.result).split(',')[1] ?? ''); rd.onerror = () => ko(new Error('Não consegui ler o arquivo.')); rd.readAsDataURL(r.arquivo); });
+                                            await api.post(`/nfe/${nota.id}/xml-upload`, { xml_b64: b64 });
+                                            audita('XML achado em pasta do computador e anexado', { entidade: 'nfe', idRegistro: nota.id, tela: 'NFe', detalhes: { arquivo: r.arquivo.name, como: r.como, pasta } });
+                                            cacheDet.current.clear(); recarregaDetalhe.current?.(nota.id);
+                                            notificar('ok', `Achei ${r.arquivo.name} (${r.como}) e anexei à nota. Tente imprimir o DANFE de novo.`);
+                                          });
+                                        }} /></label>}
                                         {k === 'nfe_xml_app' && <button type="button" className="nc-b" disabled={ocupado} title="Procura o XML no servidor: cole o caminho completo ou deixe vazio para procurar pela chave da nota" onClick={async () => {
                                           const c = await entrada('Caminho completo do XML no servidor (ex.: /home/sanches/levpao/Arqs/NFe/202007/NFe/<chave>-nfe.xml). Deixe vazio para procurar pela chave da nota nas pastas do servidor:', ''); if (c === null) return;
                                           acao(async () => { const r = await api.post(`/nfe/${nota.id}/xml-caminho`, { caminho: c.trim() }); audita('XML buscado no servidor', { entidade: 'nfe', idRegistro: nota.id, tela: 'NFe', detalhes: { caminho: c.trim() || '(pela chave)' } }); cacheDet.current.clear(); recarregaDetalhe.current?.(nota.id); notificar('ok', `XML achado${c.trim() ? '' : ' pela chave'} e anexado. Tente imprimir o DANFE de novo.`); });

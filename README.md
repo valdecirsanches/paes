@@ -1027,6 +1027,11 @@ As abas **Programação diária / Programação fixa / Reclamações** saíram d
 4. Chaves, layouts, certificado A3 e XMLs ficam no volume `dados` (sobrevivem às atualizações). Para a pasta de XML/PDF usar um caminho do host, troque o volume por um *bind mount*.
 5. O **agente de impressão** continua rodando no Windows (fora do Docker); aponte `AGENTE_URL`/`AGENTE_TOKEN` no `.env`. Pasta de rede dos XMLs (`NFE_ARQUIVOS_DIR`) precisa estar montada no container para a API enxergá-la.
 
+## Fase 527 — Escolher a pasta e buscar o XML pela chave (no computador de quem usa)
+
+- Detalhe da nota › **📁 Escolher pasta e buscar pela chave**: você escolhe a pasta onde estão os XMLs neste computador (qualquer sistema, inclusive Ubuntu; pode ser uma pasta acima, como `…/Arqs/NFe`, para varrer vários meses). O navegador entrega só a lista; o app acha o arquivo cujo nome tem a chave da nota (senão confere o conteúdo dos .xml pequenos) e envia **só esse** arquivo, que passa pela validação de sempre (chave, CNPJ, protocolo). Se não achar, informa quantos arquivos viu e o que conferir. Não precisa de agente nem de pasta montada no servidor.
+- O navegador (Chrome/Firefox) pede confirmação para "enviar" a pasta; nada é enviado ao servidor além do XML da nota.
+
 ## Fase 526 — Buscar o XML no servidor (caminho colado ou pela chave)
 
 - Detalhe da nota › **📂 Buscar XML no servidor**: cole o caminho completo do XML (ex.: `/home/sanches/levpao/Arqs/NFe/202007/NFe/<chave>-nfe.xml`) ou deixe vazio para o app procurar pela chave da nota. O XML passa pela mesma validação do 📎 Anexar XML (chave, CNPJ, protocolo). `POST /nfe/:id/xml-caminho`.

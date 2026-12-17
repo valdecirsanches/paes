@@ -1,4 +1,5 @@
 [
+  {"fase": 527, "itens": ["NFe: '📁 Escolher pasta e buscar pela chave' — escolha a pasta dos XMLs no seu computador e o app acha o arquivo da nota pela chave e anexa"]},
   {"fase": 526, "itens": ["NFe: '📂 Buscar XML no servidor' — cole o caminho completo do XML (ou deixe vazio para achar pela chave) e ele é anexado à nota; a busca automática do DANFE também procura nas pastas do servidor"]},
   {"fase": 525, "itens": ["DANFE indisponível: o app procura o XML no caminho do sistema antigo (N:) e avisa se achou ou por que não deu, com o que fazer em seguida"]},
   {"fase": 524, "itens": ["NFe: botão 'Buscar deste caminho' lê o XML do N: (sistema antigo) pelo agente de impressão e anexa à nota, para gerar o DANFE; agente 1.8.0 (POST /ler)"]},
