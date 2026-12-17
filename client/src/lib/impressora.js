@@ -260,6 +260,16 @@ export async function salvaXmlLegado(idNota, api) {
   return r.caminho ?? destino;
 }
 
+/**
+ * Caminho inverso: o servidor (Docker) não enxerga o N:, mas esta máquina sim. Lê o XML no caminho do sistema antigo
+ * pelo agente e anexa à nota (POST /nfe/:id/xml-upload, que valida chave, CNPJ e protocolo).
+ */
+export async function trazXmlLegado(idNota, caminho, api) {
+  const r = await pedido(AGENTE, '/ler', { method: 'POST', body: JSON.stringify({ caminho }), timeout: 15000 }, { 'X-Agente': 'paes' })
+    .catch((e) => { throw new Error(e[SEM_REDE] ? 'o agente de impressão não respondeu neste computador (ele lê o N:)' : e.message); });
+  return api.post(`/nfe/${idNota}/xml-upload`, { xml_b64: r.dados_b64 });
+}
+
 /** Teste de letras do cupom: uma linha por código de letra larga; o usuário escolhe o número que saiu grande. */
 export async function testeLetrasCupom(destino) {
   const linhas = [{ e: 'n', t: 'TESTE DE LETRAS - qual linha saiu GRANDE?' }, { e: 'n', t: '' }];

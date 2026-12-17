@@ -1027,6 +1027,12 @@ As abas **Programação diária / Programação fixa / Reclamações** saíram d
 4. Chaves, layouts, certificado A3 e XMLs ficam no volume `dados` (sobrevivem às atualizações). Para a pasta de XML/PDF usar um caminho do host, troque o volume por um *bind mount*.
 5. O **agente de impressão** continua rodando no Windows (fora do Docker); aponte `AGENTE_URL`/`AGENTE_TOKEN` no `.env`. Pasta de rede dos XMLs (`NFE_ARQUIVOS_DIR`) precisa estar montada no container para a API enxergá-la.
 
+## Fase 524 — Trazer o XML do N: (sistema antigo) para a nota
+
+- Nota emitida no sistema antigo sem DANFE: o servidor roda em Docker e não enxerga o `N:`, então o XML apontado em "Arquivo XML (sistema antigo, N:)" não era lido. Novo botão **📂 Buscar deste caminho** (ao lado de Anexar XML): o agente de impressão deste computador lê o `*-nfe.xml` desse caminho (`POST /ler` no agente 1.8.0, só pastas liberadas) e o app o anexa pela mesma validação do 📎 Anexar XML (chave, CNPJ, protocolo).
+- Os botões **Gravar** dos campos de caminho só habilitam quando o texto do campo é alterado (gravam o caminho, não o arquivo).
+- **Reinstale/atualize o agente** (agente-impressao 1.8.0) no computador que enxerga o N:.
+
 ## Fase 523 — Motivo real dos erros da API
 
 A API devolve `{ erro, detalhe, erros[] }` nos HTTP 500/422 (certificado, XSD, SEFAZ fora). `detalheDoErro` anexa ao log "— Detalhe: …"; antes só `erro` aparecia ("Erro interno ao emitir a NF-e.").

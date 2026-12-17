@@ -246,6 +246,23 @@ test('/gravar: grava *-nfe.xml só em pasta liberada', async () => {
   } finally { s.close(); }
 });
 
+test('/ler: lê *-nfe.xml só de pasta liberada', async () => {
+  const raiz = fs.mkdtempSync(path.join(os.tmpdir(), 'arqs-')).replaceAll('\\', '/');
+  const { s, cfg, call } = await monta();
+  cfg.pastas_gravacao = [raiz];
+  try {
+    const dest = `${raiz}/NFe/35261003707154000106550010000712361229244540-nfe.xml`;
+    fs.mkdirSync(path.dirname(dest), { recursive: true }); fs.writeFileSync(dest, '<nfeProc/>');
+    const r = await call('POST', '/ler', { caminho: dest }, H);
+    assert.equal(r.status, 200); assert.equal(Buffer.from(r.json.dados_b64, 'base64').toString(), '<nfeProc/>');
+    assert.equal((await call('POST', '/ler', { caminho: `${raiz}/NFe/nao-existe-nfe.xml` }, H)).status, 404);
+    assert.equal((await call('POST', '/ler', { caminho: '/etc/passwd-nfe.xml' }, H)).status, 403);
+    assert.equal((await call('POST', '/ler', { caminho: `${raiz}/../fora-nfe.xml` }, H)).status, 422);
+    assert.equal((await call('POST', '/ler', { caminho: `${raiz}/a.exe` }, H)).status, 422);
+    assert.equal((await call('POST', '/ler', { caminho: dest }, { origin: H.origin })).status, 400);
+  } finally { s.close(); }
+});
+
 test('/api/pastas: lista e grava as pastas liberadas; status informa a versão e o recurso gravar', async () => {
   const { s, call, cfg } = await monta();
   try {

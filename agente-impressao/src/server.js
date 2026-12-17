@@ -1,6 +1,6 @@
 import { pngTeste } from './png.js';
 import http from 'node:http';
-import { mkdir, writeFile, stat } from 'node:fs/promises';
+import { mkdir, writeFile, readFile, stat } from 'node:fs/promises';
 import { appendFileSync, statSync, truncateSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -18,7 +18,7 @@ export function reiniciaProcesso() {
   setTimeout(() => process.exit(0), 300);
 }
 
-const VERSAO = '1.7.0'; // 1.7.0: POST /cancelar-impressao (esvazia a fila do agente e das impressoras); 1.6.0: impressão assíncrona (assincrono:true devolve na hora; andamento em /status › impressao), sem remover da fila trabalho lento, prazo de envio por rede só na conexão; 1.5.1: rustdesk.js carregado só quando usado (arquivo ausente não derruba mais o agente); 1.5.0: acesso remoto (instala/configura o RustDesk e informa o ID); // 1.4.0: modo bandeja (icone ao lado do relogio, sem janela preta; src/bandeja.ps1); // 1.3.1: agente.log (início, saída e erros; ajuda a descobrir por que o agente fecha) e saída silenciosa se a porta já está em uso (cópia duplicada); 1.3.0: POST /reiniciar (botão "Reiniciar agente" no sistema; o agente se reabre sozinho); 1.2.1: corrige sozinho endereço https quando o sistema só fala http; 1.2.0: o agente CONECTA ao sistema (túnel reverso, sem porta/IP/firewall) e o "acesso pela rede" deixou de existir; 1.1.2: 1.1.2: impressão por imagem sempre em orientação retrato (Brother vinha em paisagem); 1.1.1: DANFE A4 encaixado na área imprimível (rodapé não corta); 1.1.0: gravação do XML da NF-e no N: (POST /gravar)
+const VERSAO = '1.8.0'; // 1.8.0: POST /ler (lê *-nfe.xml das pastas liberadas, para trazer o XML do N: ao app); 1.7.0: POST /cancelar-impressao (esvazia a fila do agente e das impressoras); 1.6.0: impressão assíncrona (assincrono:true devolve na hora; andamento em /status › impressao), sem remover da fila trabalho lento, prazo de envio por rede só na conexão; 1.5.1: rustdesk.js carregado só quando usado (arquivo ausente não derruba mais o agente); 1.5.0: acesso remoto (instala/configura o RustDesk e informa o ID); // 1.4.0: modo bandeja (icone ao lado do relogio, sem janela preta; src/bandeja.ps1); // 1.3.1: agente.log (início, saída e erros; ajuda a descobrir por que o agente fecha) e saída silenciosa se a porta já está em uso (cópia duplicada); 1.3.0: POST /reiniciar (botão "Reiniciar agente" no sistema; o agente se reabre sozinho); 1.2.1: corrige sozinho endereço https quando o sistema só fala http; 1.2.0: o agente CONECTA ao sistema (túnel reverso, sem porta/IP/firewall) e o "acesso pela rede" deixou de existir; 1.1.2: 1.1.2: impressão por imagem sempre em orientação retrato (Brother vinha em paisagem); 1.1.1: DANFE A4 encaixado na área imprimível (rodapé não corta); 1.1.0: gravação do XML da NF-e no N: (POST /gravar)
 const MAX_CORPO = 4 * 1024 * 1024;
 
 /** Cria o servidor. `deps` permite trocar os transportes nos testes. */
@@ -71,6 +71,19 @@ export function criaServidor({ cfg, arquivoCfg, deps = {} } = {}) {
     return cam;
   }
 
+  /** Lê um XML *-nfe.xml de uma pasta liberada (o servidor do app roda em Docker e não enxerga o N:). */
+  async function ler(corpo) {
+    const raizes = pastas();
+    const cam = String(corpo.caminho ?? '').replaceAll('\\', '/');
+    if (!raizes.some((r) => cam.toLowerCase().startsWith(`${r.toLowerCase()}/`))) throw erro(403, `Pasta não liberada (liberadas: ${raizes.join(', ')}).`);
+    if (cam.split('/').some((p) => p === '..' || p === '.')) throw erro(422, 'Caminho inválido.');
+    if (!/-nfe\.xml$/i.test(cam)) throw erro(422, 'Só é permitido ler arquivos *-nfe.xml.');
+    let dados;
+    try { dados = await readFile(cam); } catch (e) { throw erro(404, `Não achei o arquivo ${cam} neste computador (${e.code ?? e.message}).`); }
+    if (dados.length > 5 * 1024 * 1024) throw erro(422, 'Arquivo grande demais para um XML de NF-e.');
+    return dados.toString('base64');
+  }
+
   async function imprimir(corpo) {
     const roda = (nome, fn) => (corpo.assincrono === true ? (emSegundoPlano(nome, fn), undefined) : naFila(nome, fn));
     const nome = corpo.destino;
@@ -120,12 +133,17 @@ export function criaServidor({ cfg, arquivoCfg, deps = {} } = {}) {
       const url = new URL(req.url, 'http://x');
       const r = (status, corpo) => resp(res, status, corpo, cors);
 
-      if (req.method === 'GET' && url.pathname === '/status') return r(200, { ok: true, versao: VERSAO, plataforma: process.platform, destinos: Object.keys(cfg.destinos).length, recursos: ['imprimir', 'gravar', 'assincrono'], impressao: { ...andamento } });
+      if (req.method === 'GET' && url.pathname === '/status') return r(200, { ok: true, versao: VERSAO, plataforma: process.platform, destinos: Object.keys(cfg.destinos).length, recursos: ['imprimir', 'gravar', 'ler', 'assincrono'], impressao: { ...andamento } });
       if (req.method === 'GET' && url.pathname === '/destinos') return r(200, Object.entries(cfg.destinos).map(([nome, d]) => ({ nome, ...d })));
       if (req.method === 'POST' && url.pathname === '/imprimir') {
         if (req.headers['x-agente'] !== 'paes') return r(400, { message: 'Cabeçalho X-Agente ausente.' });
         await imprimir(await lerJson(req));
         return r(200, { ok: true });
+      }
+
+      if (req.method === 'POST' && url.pathname === '/ler') {
+        if (req.headers['x-agente'] !== 'paes') return r(400, { message: 'Cabeçalho X-Agente ausente.' });
+        return r(200, { ok: true, dados_b64: await ler(await lerJson(req)) });
       }
 
       if (req.method === 'POST' && url.pathname === '/gravar') {
