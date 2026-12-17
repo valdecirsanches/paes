@@ -1027,6 +1027,10 @@ As abas **Programação diária / Programação fixa / Reclamações** saíram d
 4. Chaves, layouts, certificado A3 e XMLs ficam no volume `dados` (sobrevivem às atualizações). Para a pasta de XML/PDF usar um caminho do host, troque o volume por um *bind mount*.
 5. O **agente de impressão** continua rodando no Windows (fora do Docker); aponte `AGENTE_URL`/`AGENTE_TOKEN` no `.env`. Pasta de rede dos XMLs (`NFE_ARQUIVOS_DIR`) precisa estar montada no container para a API enxergá-la.
 
+## Fase 525 — DANFE indisponível: o app procura o XML e informa
+
+- Ao pedir o DANFE de uma nota e ele falhar, o app agora procura sozinho o XML no caminho do sistema antigo (N:), pelo agente de impressão, e informa o resultado: **achou** (anexa à nota; em impressão direta já imprime de novo, senão pede para clicar em DANFE outra vez) ou **não achou** (mostra o caminho tentado, o motivo e o que fazer: 📎 Anexar XML, pedir ao contador/cliente ou baixar na SEFAZ pela chave). Também vai para o Log e a auditoria. Notas sem caminho do sistema antigo recebem o aviso com os próximos passos. Só para DANFE de uma nota (não em lote).
+
 ## Fase 524 — Trazer o XML do N: (sistema antigo) para a nota
 
 - Nota emitida no sistema antigo sem DANFE: o servidor roda em Docker e não enxerga o `N:`, então o XML apontado em "Arquivo XML (sistema antigo, N:)" não era lido. Novo botão **📂 Buscar deste caminho** (ao lado de Anexar XML): o agente de impressão deste computador lê o `*-nfe.xml` desse caminho (`POST /ler` no agente 1.8.0, só pastas liberadas) e o app o anexa pela mesma validação do 📎 Anexar XML (chave, CNPJ, protocolo).

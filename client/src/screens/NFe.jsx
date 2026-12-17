@@ -527,7 +527,32 @@ export default function NFe({ onFechar }) {
   const registraLog = (msg) => setLog((l) => [...(Array.isArray(l) ? l : []), `${new Date().toLocaleTimeString('pt-BR')} ${msg}`]);
   const danfeRef = useRef(null);
   /** DANFE de uma ou mais notas (ids): impressão direta no agente se ligada e configurada; senão, pré-visualização. */
-  const danfeDe = async (ids0) => {
+  /**
+   * DANFE indisponível: procura o XML no caminho do sistema antigo (N:) pelo agente deste computador e anexa à nota.
+   * Informa o que achou ou por que não deu, com o que fazer em seguida. Devolve true se o XML foi anexado.
+   */
+  const buscaXmlAntigo = async (id, rot, motivo) => {
+    let n = null; try { n = await api.get(`/nfe/${id}`); } catch { /* segue sem a nota */ }
+    const cam = String(n?.nfe_xml_file ?? '').trim();
+    const longo = { timeOut: 30000, extendedTimeOut: 10000 };
+    if (!/-nfe\.xml$/i.test(cam)) {
+      registraLog(`DANFE ${rot}: ${motivo}. Sem caminho de XML do sistema antigo na nota.`);
+      mensagem('aviso', `DANFE ${rot} indisponível (${motivo}). A nota não tem caminho de XML do sistema antigo para eu procurar. O que fazer: anexe o XML autorizado (detalhe da nota › 📎 Anexar XML) — peça ao contador/cliente ou baixe na SEFAZ pela chave.`, longo);
+      return false;
+    }
+    try {
+      await trazXmlLegado(id, cam, api);
+      audita('XML trazido do N: (sistema antigo)', { entidade: 'nfe', idRegistro: id, tela: 'NFe', detalhes: { caminho: cam, motivoDanfe: motivo } });
+      registraLog(`DANFE ${rot}: XML achado em ${cam} e anexado à nota.`); cacheDet.current.clear();
+      return true;
+    } catch (e) {
+      audita('XML do N: não encontrado', { entidade: 'nfe', idRegistro: id, ok: false, erro: e.message, tela: 'NFe', detalhes: { caminho: cam } });
+      registraLog(`DANFE ${rot}: ${motivo}. Procurei o XML em ${cam}: ${e.message}`);
+      mensagem('erro', `DANFE ${rot} indisponível (${motivo}). Procurei o XML do sistema antigo em ${cam} e não consegui: ${e.message}. O que fazer: se o arquivo existe em outro lugar, escolha-o em 📎 Anexar XML; se não existe mais, peça o XML ao contador/cliente ou baixe na SEFAZ pela chave.`, longo);
+      return false;
+    }
+  };
+  const danfeDe = async (ids0, repetido = false) => {
     const ids = ids0.filter(Boolean); if (!ids.length) return;
     const lote = ids.length > 1;
     const lin = (id) => (linhasRef.current ?? []).find((r) => r.id === id);
@@ -584,7 +609,14 @@ export default function NFe({ onFechar }) {
       await entrega(await r.blob());
       if (ign) registraLog(`DANFE não incluída: ${ign}`);
       if (lote) cacheDet.current.clear(); else recarregaDetalhe.current?.(ids[0]); // o servidor guardou XML/PDF vindos da API
-    } catch (e) { aba?.close(); fimProc(); registraLog(`Danfe (${rot}): ${e.message}`); notificar('aviso', `DANFE ${rot} indisponível — o motivo está no Log.`); } // sem pop-up de erro nem painel; o motivo vai para o Log
+    } catch (e) {
+      aba?.close(); fimProc(); registraLog(`Danfe (${rot}): ${e.message}`);
+      if (lote || repetido) { notificar('aviso', `DANFE ${rot} indisponível — o motivo está no Log.`); return; }
+      const achou = await buscaXmlAntigo(ids[0], rot, e.message);
+      if (!achou) return;
+      if (direto) { notificar('ok', `XML de ${rot} achado no N: e anexado. Imprimindo o DANFE…`); await danfeDe(ids, true); } // impressão direta não abre janela: pode repetir sozinha
+      else { notificar('ok', `XML de ${rot} achado no N: e anexado à nota. Clique em DANFE de novo.`); recarregaDetalhe.current?.(ids[0]); }
+    }
   };
   const danfe = () => {
     const lote = marcados.size > 1 || (marcados.size === 1 && !marcados.has(foco));

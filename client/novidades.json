@@ -1,4 +1,5 @@
 [
+  {"fase": 525, "itens": ["DANFE indisponível: o app procura o XML no caminho do sistema antigo (N:) e avisa se achou ou por que não deu, com o que fazer em seguida"]},
   {"fase": 524, "itens": ["NFe: botão 'Buscar deste caminho' lê o XML do N: (sistema antigo) pelo agente de impressão e anexa à nota, para gerar o DANFE; agente 1.8.0 (POST /ler)"]},
   {"fase": 523, "itens": ["NFe: o erro da API (HTTP 500 'Erro interno', certificado, schema XSD) agora mostra o motivo real (campo detalhe) ao autorizar"]},
   {"fase": 522, "itens": ["Diferença de ICMS: 'Dif. ICMS' da nota agora é só o que a complementar leva (itens com ICMS a menos); o ICMS destacado a mais em outros itens aparece na coluna 'A mais' e não abate mais (antes a soma misturava os sinais e não batia com o DANFE da complementar)"]},
