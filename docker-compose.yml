@@ -11,9 +11,11 @@ services:
       PORT: "5071"
       TZ: America/Sao_Paulo
       BACKUP_DIR: /backups         # pasta da rotina de backup (no servidor: ./backups)
+      XML_ANTIGOS_DIR: ${XML_ANTIGOS_DIR:-/home/sanches/levpao}   # XMLs do sistema antigo no servidor (mesmo caminho dentro do contêiner); 📂 Buscar XML lê daqui
     volumes:
       - dados:/dados               # chaves, layouts, certificado A3, XMLs
       - ./backups:/backups         # backups .sql.gz do banco
+      - ${XML_ANTIGOS_DIR:-/home/sanches/levpao}:${XML_ANTIGOS_DIR:-/home/sanches/levpao}:ro   # somente leitura; mude XML_ANTIGOS_DIR (arquivo .env ao lado do compose) se a pasta for outra
     extra_hosts:
       - "host.docker.internal:host-gateway"   # se o MySQL roda no próprio servidor, use DB_HOST=host.docker.internal
   app:

@@ -1027,6 +1027,13 @@ As abas **Programação diária / Programação fixa / Reclamações** saíram d
 4. Chaves, layouts, certificado A3 e XMLs ficam no volume `dados` (sobrevivem às atualizações). Para a pasta de XML/PDF usar um caminho do host, troque o volume por um *bind mount*.
 5. O **agente de impressão** continua rodando no Windows (fora do Docker); aponte `AGENTE_URL`/`AGENTE_TOKEN` no `.env`. Pasta de rede dos XMLs (`NFE_ARQUIVOS_DIR`) precisa estar montada no container para a API enxergá-la.
 
+## Fase 526 — Buscar o XML no servidor (caminho colado ou pela chave)
+
+- Detalhe da nota › **📂 Buscar XML no servidor**: cole o caminho completo do XML (ex.: `/home/sanches/levpao/Arqs/NFe/202007/NFe/<chave>-nfe.xml`) ou deixe vazio para o app procurar pela chave da nota. O XML passa pela mesma validação do 📎 Anexar XML (chave, CNPJ, protocolo). `POST /nfe/:id/xml-caminho`.
+- Só lê dentro das pastas liberadas: `XML_ANTIGOS_DIR` (padrão `/home/sanches/levpao`), a pasta da API e a do app. No Docker a pasta é montada somente leitura **no mesmo caminho** (docker-compose.yml); para outra pasta, ponha `XML_ANTIGOS_DIR=/outra/pasta` num arquivo `.env` ao lado do docker-compose.yml.
+- DANFE indisponível: a busca automática agora tenta primeiro o servidor (pela chave) e só depois o N: pelo agente; informa o que achou ou, se não achou, tudo o que tentou.
+- Caminho do Windows (N:\…, C:\…) não é lido pelo servidor: nesse caso use 📎 Anexar XML.
+
 ## Fase 525 — DANFE indisponível: o app procura o XML e informa
 
 - Ao pedir o DANFE de uma nota e ele falhar, o app agora procura sozinho o XML no caminho do sistema antigo (N:), pelo agente de impressão, e informa o resultado: **achou** (anexa à nota; em impressão direta já imprime de novo, senão pede para clicar em DANFE outra vez) ou **não achou** (mostra o caminho tentado, o motivo e o que fazer: 📎 Anexar XML, pedir ao contador/cliente ou baixar na SEFAZ pela chave). Também vai para o Log e a auditoria. Notas sem caminho do sistema antigo recebem o aviso com os próximos passos. Só para DANFE de uma nota (não em lote).

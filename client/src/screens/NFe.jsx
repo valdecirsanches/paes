@@ -532,25 +532,29 @@ export default function NFe({ onFechar }) {
    * Informa o que achou ou por que não deu, com o que fazer em seguida. Devolve true se o XML foi anexado.
    */
   const buscaXmlAntigo = async (id, rot, motivo) => {
-    let n = null; try { n = await api.get(`/nfe/${id}`); } catch { /* segue sem a nota */ }
-    const cam = String(n?.nfe_xml_file ?? '').trim();
     const longo = { timeOut: 30000, extendedTimeOut: 10000 };
-    if (!/-nfe\.xml$/i.test(cam)) {
-      registraLog(`DANFE ${rot}: ${motivo}. Sem caminho de XML do sistema antigo na nota.`);
-      mensagem('aviso', `DANFE ${rot} indisponível (${motivo}). A nota não tem caminho de XML do sistema antigo para eu procurar. O que fazer: anexe o XML autorizado (detalhe da nota › 📎 Anexar XML) — peça ao contador/cliente ou baixe na SEFAZ pela chave.`, longo);
-      return false;
-    }
+    const motivos = [];
+    // 1) no servidor, pela chave (pasta dos XMLs antigos, da API e do app)
     try {
-      await trazXmlLegado(id, cam, api);
-      audita('XML trazido do N: (sistema antigo)', { entidade: 'nfe', idRegistro: id, tela: 'NFe', detalhes: { caminho: cam, motivoDanfe: motivo } });
-      registraLog(`DANFE ${rot}: XML achado em ${cam} e anexado à nota.`); cacheDet.current.clear();
+      const r = await api.post(`/nfe/${id}/xml-caminho`, {});
+      audita('XML achado pela chave no servidor', { entidade: 'nfe', idRegistro: id, tela: 'NFe', detalhes: { arquivo: r.arquivo, motivoDanfe: motivo } });
+      registraLog(`DANFE ${rot}: XML achado no servidor e anexado (${r.arquivo}).`); cacheDet.current.clear();
       return true;
-    } catch (e) {
-      audita('XML do N: não encontrado', { entidade: 'nfe', idRegistro: id, ok: false, erro: e.message, tela: 'NFe', detalhes: { caminho: cam } });
-      registraLog(`DANFE ${rot}: ${motivo}. Procurei o XML em ${cam}: ${e.message}`);
-      mensagem('erro', `DANFE ${rot} indisponível (${motivo}). Procurei o XML do sistema antigo em ${cam} e não consegui: ${e.message}. O que fazer: se o arquivo existe em outro lugar, escolha-o em 📎 Anexar XML; se não existe mais, peça o XML ao contador/cliente ou baixe na SEFAZ pela chave.`, longo);
-      return false;
+    } catch (e) { motivos.push(`no servidor: ${e.message}`); }
+    // 2) no caminho do sistema antigo (N:), por este computador (agente de impressão), se a nota tiver esse caminho
+    let cam = ''; try { cam = String((await api.get(`/nfe/${id}`)).nfe_xml_file ?? '').trim(); } catch { /* segue */ }
+    if (/-nfe\.xml$/i.test(cam)) {
+      try {
+        await trazXmlLegado(id, cam, api);
+        audita('XML trazido do N: (sistema antigo)', { entidade: 'nfe', idRegistro: id, tela: 'NFe', detalhes: { caminho: cam, motivoDanfe: motivo } });
+        registraLog(`DANFE ${rot}: XML achado em ${cam} e anexado à nota.`); cacheDet.current.clear();
+        return true;
+      } catch (e) { motivos.push(`em ${cam} (neste computador): ${e.message}`); }
     }
+    audita('XML não encontrado', { entidade: 'nfe', idRegistro: id, ok: false, erro: motivos.join(' | '), tela: 'NFe' });
+    registraLog(`DANFE ${rot}: ${motivo}. Busca do XML: ${motivos.join(' | ')}`);
+    mensagem('erro', `DANFE ${rot} indisponível (${motivo}). Procurei o XML e não achei — ${motivos.join('; ')}. O que fazer: no detalhe da nota use 📂 Buscar XML no servidor (cole o caminho completo do arquivo) ou 📎 Anexar XML; se não tem o arquivo, peça ao contador/cliente ou baixe na SEFAZ pela chave.`, longo);
+    return false;
   };
   const danfeDe = async (ids0, repetido = false) => {
     const ids = ids0.filter(Boolean); if (!ids.length) return;
@@ -614,8 +618,8 @@ export default function NFe({ onFechar }) {
       if (lote || repetido) { notificar('aviso', `DANFE ${rot} indisponível — o motivo está no Log.`); return; }
       const achou = await buscaXmlAntigo(ids[0], rot, e.message);
       if (!achou) return;
-      if (direto) { notificar('ok', `XML de ${rot} achado no N: e anexado. Imprimindo o DANFE…`); await danfeDe(ids, true); } // impressão direta não abre janela: pode repetir sozinha
-      else { notificar('ok', `XML de ${rot} achado no N: e anexado à nota. Clique em DANFE de novo.`); recarregaDetalhe.current?.(ids[0]); }
+      if (direto) { notificar('ok', `XML de ${rot} achado e anexado. Imprimindo o DANFE…`); await danfeDe(ids, true); } // impressão direta não abre janela: pode repetir sozinha
+      else { notificar('ok', `XML de ${rot} achado e anexado à nota. Clique em DANFE de novo.`); recarregaDetalhe.current?.(ids[0]); }
     }
   };
   const danfe = () => {
@@ -1229,7 +1233,10 @@ export default function NFe({ onFechar }) {
                                         <input type="text" style={{ flex: 1 }} value={val2} onChange={(e) => setArqDraft((d) => ({ ...d, [k]: e.target.value }))} />
                                         <button type="button" className="nc-b prim" disabled={!mudou || ocupado} onClick={() => acao(async () => { await api.put(`/nfe/${nota.id}/arquivos`, { [k]: val2 }); setArqDraft((d) => { const n2 = { ...d }; delete n2[k]; return n2; }); cacheDet.current.clear(); recarregaDetalhe.current?.(nota.id); notificar('ok', 'Caminho gravado. O valor anterior ficou na Auditoria.'); })}>Gravar</button>
                                         <button type="button" className="nc-b" disabled={!mudou} onClick={() => setArqDraft((d) => { const n2 = { ...d }; delete n2[k]; return n2; })}>↩</button>
-                                        {k === 'nfe_xml_app' && /-nfe\.xml$/i.test(nota.nfe_xml_file ?? '') && <button type="button" className="nc-b" disabled={ocupado} title="Lê o XML no caminho do sistema antigo (N:) por este computador, através do agente de impressão, e anexa à nota" onClick={() => acao(async () => { await trazXmlLegado(nota.id, nota.nfe_xml_file, api); audita('XML trazido do N: (sistema antigo)', { entidade: 'nfe', idRegistro: nota.id, tela: 'NFe', detalhes: { caminho: nota.nfe_xml_file } }); cacheDet.current.clear(); recarregaDetalhe.current?.(nota.id); notificar('ok', 'XML lido do N: e anexado. Tente imprimir o DANFE de novo.'); })}>📂 Buscar deste caminho</button>}
+                                        {k === 'nfe_xml_app' && <button type="button" className="nc-b" disabled={ocupado} title="Procura o XML no servidor: cole o caminho completo ou deixe vazio para procurar pela chave da nota" onClick={async () => {
+                                          const c = await entrada('Caminho completo do XML no servidor (ex.: /home/sanches/levpao/Arqs/NFe/202007/NFe/<chave>-nfe.xml). Deixe vazio para procurar pela chave da nota nas pastas do servidor:', ''); if (c === null) return;
+                                          acao(async () => { const r = await api.post(`/nfe/${nota.id}/xml-caminho`, { caminho: c.trim() }); audita('XML buscado no servidor', { entidade: 'nfe', idRegistro: nota.id, tela: 'NFe', detalhes: { caminho: c.trim() || '(pela chave)' } }); cacheDet.current.clear(); recarregaDetalhe.current?.(nota.id); notificar('ok', `XML achado${c.trim() ? '' : ' pela chave'} e anexado. Tente imprimir o DANFE de novo.`); });
+                                        }}>📂 Buscar XML no servidor</button>}
                                         {k === 'nfe_xml_app' && <label className="nc-b" style={{ cursor: 'pointer' }} title="Escolha o XML autorizado (…-nfe.xml) no seu computador: o DANFE passa a sair dele quando a API não tem a nota">📎 Anexar XML<input type="file" accept=".xml,text/xml" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (!f) return; const rd = new FileReader(); rd.onload = () => acao(async () => { await api.post(`/nfe/${nota.id}/xml-upload`, { xml_b64: String(rd.result).split(',')[1] ?? '' }); cacheDet.current.clear(); recarregaDetalhe.current?.(nota.id); notificar('ok', 'XML anexado. Tente imprimir o DANFE de novo.'); }); rd.readAsDataURL(f); }} /></label>}
                                         {k === 'nfe_xml_app' && ['AUTORIZADA', 'CANCELADA'].includes(nota.status_e) && <button type="button" className="nc-b" disabled={ocupado} title="Envia o XML autorizado à API para ela registrar a nota e gerar o DANFE no layout aceito" onClick={() => acao(async () => { const r = await api.post(`/nfe/${nota.id}/registrar-na-api`, {}); cacheDet.current.clear(); recarregaDetalhe.current?.(nota.id); notificar(r.ok ? 'ok' : 'aviso', r.ok ? 'Nota registrada na API e DANFE atualizado.' : `A API recebeu o XML mas não entregou o DANFE (${r.arquivos?.pdf}).`); })}>🔗 Registrar na API</button>}
                                         {k === 'nfe_xml_app' && ['AUTORIZADA', 'CANCELADA'].includes(nota.status_e) && <button type="button" className="nc-b" disabled={ocupado} title="Baixa de novo o XML e o DANFE da API para os campos do sistema novo, sem mexer no N: do sistema antigo" onClick={() => acao(async () => { const r = await api.post(`/nfe/${nota.id}/refazer-arquivos`, {}); cacheDet.current.clear(); recarregaDetalhe.current?.(nota.id); notificar(r.ok ? 'ok' : 'aviso', r.ok ? 'Arquivos do app refeitos a partir da API.' : `Não consegui refazer tudo (xml: ${r.arquivos?.xml}; pdf: ${r.arquivos?.pdf}). O que havia foi mantido.`); })}>♻ Refazer pela API</button>}

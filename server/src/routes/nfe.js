@@ -17,6 +17,7 @@ import { destinatarios, assuntoPadrao, mensagemPadrao, assuntoCancelamento, mens
 import { enriquece, arquivoDoEvento } from '../services/eventosNfe.js';
 import { baseGravacao, paraBanco, paraLocal, caminhoXmlLegado, ehCaminhoLegado } from '../services/caminhosNfe.js';
 import { acharArquivoNota, lerArquivoNota, baseArquivos } from '../services/arquivosApi.js';
+import { lerXmlPorCaminho, raizesXml } from '../services/xmlAntigos.js';
 import { aplicaReducaoIbs, montaJsonNfe, validaParaAutorizar, dataHoraBr, regimeDoCrt, ehDevolucao, ehComplementar, agoraBrasilia, umDiaDepois } from '../services/nfeJson.js';
 import * as wa from '../services/whatsapp.js';
 import * as ec from '../services/emailContador.js';
@@ -1058,11 +1059,9 @@ const NFE_EDITAVEIS = ['cliente_razao_social', 'cliente_cnpj', 'cliente_uf_icms'
   'transportadora_nome', 'transportadora_endereco', 'transportadora_cidade', 'transportadora_uf', 'transportadora_ie', 'transportadora_cnpj', 'transportadora_veiculo_placa', 'transportadora_veiculo_uf', 'transportadora_rntc',
   'volume_qtde', 'volume_numero', 'volume_especie', 'volume_marca', 'peso_bruto', 'peso_liquido', 'texto_corpo', 'csosn', 'nfe_modelo', 'nfe_serie', 'movimento_es'];
 /** Anexa à nota o XML autorizado (arquivo do PC do usuário): vale quando a API não tem a nota (404) e o XML só existe no sistema antigo. Guarda no campo do app e o DANFE passa a sair dele. */
-router.post('/:id/xml-upload', async (req, res) => {
-  const nfe = await getNfe(idValido(req.params.id)); const cfg = await getCfg();
-  const b64 = String(req.body?.xml_b64 ?? '');
-  if (!b64 || !/^[A-Za-z0-9+/=\r\n]+$/.test(b64)) throw invalid('Arquivo XML ausente ou inválido.');
-  const buf = Buffer.from(b64, 'base64'); const t = buf.toString('utf8');
+/** Valida o XML autorizado contra a nota e o anexa (grava em disco, aponta nfe_xml_file e refaz o DANFE na próxima impressão). */
+async function anexaXml(req, nfe, cfg, buf, origem) {
+  const t = buf.toString('utf8');
   const chave = /Id="NFe(\d{44})"/.exec(t)?.[1] ?? /<chNFe>(\d{44})<\/chNFe>/.exec(t)?.[1];
   if (!chave) throw invalid('Este XML não é de NF-e (não achei a chave de acesso).');
   if (!/<protNFe[\s>]/.test(t)) throw invalid('Este XML não tem o protocolo de autorização (<protNFe>): envie o XML autorizado (…-nfe.xml / procNFe).');
@@ -1074,8 +1073,34 @@ router.post('/:id/xml-upload', async (req, res) => {
   const p = await gravaArquivo(cfg.cnpj, ambiente, `${chave}-procNFe.xml`, buf);
   await gravaCaminhoApp(nfe.id, 'nfe_xml_file', p);
   await pool.query("update tb_nfe set nfe_pdf_app = '', nfe_chave = if(nfe_chave is null or nfe_chave = '', ?, nfe_chave) where id = ?", [chave, nfe.id]); // o DANFE é refeito do XML na próxima impressão
-  registra({ idUsuario: req.user?.id, usuario: req.user?.usuario ?? '', metodo: 'POST', rota: req.originalUrl, entidade: 'nfe', acao: 'XML anexado manualmente à NFe', idRegistro: nfe.id, status: 200, detalhes: { chave, arquivo: p, antes: { nfe_xml_app: nfe.nfe_xml_app, nfe_xml_file: nfe.nfe_xml_file } }, origem: 'api' });
-  res.json({ ok: true, chave, arquivo: p, nota: await getNfe(nfe.id) });
+  registra({ idUsuario: req.user?.id, usuario: req.user?.usuario ?? '', metodo: 'POST', rota: req.originalUrl, entidade: 'nfe', acao: origem, idRegistro: nfe.id, status: 200, detalhes: { chave, arquivo: p, antes: { nfe_xml_app: nfe.nfe_xml_app, nfe_xml_file: nfe.nfe_xml_file } }, origem: 'api' });
+  return { ok: true, chave, arquivo: p, nota: await getNfe(nfe.id) };
+}
+router.post('/:id/xml-upload', async (req, res) => {
+  const nfe = await getNfe(idValido(req.params.id)); const cfg = await getCfg();
+  const b64 = String(req.body?.xml_b64 ?? '');
+  if (!b64 || !/^[A-Za-z0-9+/=\r\n]+$/.test(b64)) throw invalid('Arquivo XML ausente ou inválido.');
+  res.json(await anexaXml(req, nfe, cfg, Buffer.from(b64, 'base64'), 'XML anexado manualmente à NFe'));
+});
+/**
+ * Busca o XML numa pasta do SERVIDOR e anexa. Com { caminho }: lê aquele arquivo (só pastas liberadas).
+ * Sem caminho: procura pela chave da nota nas pastas liberadas (XML_ANTIGOS_DIR, pasta da API, pasta do app).
+ */
+router.post('/:id/xml-caminho', async (req, res) => {
+  const nfe = await getNfe(idValido(req.params.id)); const cfg = await getCfg();
+  const caminho = String(req.body?.caminho ?? '').trim();
+  let buf; let achadoEm = caminho;
+  if (caminho) {
+    try { buf = await lerXmlPorCaminho(caminho); } catch (e) { throw new AppError(e.status ?? 422, e.message); }
+  } else {
+    const chave = String(nfe.nfe_chave ?? '').replace(/\D/g, '');
+    if (chave.length !== 44) throw invalid('A nota não tem chave de acesso: informe o caminho completo do XML.');
+    buf = await achaXmlLocal({ chave, arquivoBanco: '', bases: raizesXml() });
+    achadoEm = '(busca pela chave)';
+    if (!buf?.length) throw new AppError(404, `Não achei nenhum XML com a chave ${chave} em: ${raizesXml().join(', ') || '(nenhuma pasta liberada)'}. Se o XML está em outra pasta do servidor, informe o caminho completo (ela precisa estar em XML_ANTIGOS_DIR).`);
+  }
+  const r = await anexaXml(req, nfe, cfg, buf, caminho ? `XML da pasta do servidor anexado à NFe (${caminho})` : 'XML achado pela chave nas pastas do servidor e anexado à NFe');
+  res.json({ ...r, achadoEm });
 });
 
 /** Caminho 1: registra na API a nota já autorizada (XML) para ela gerar o DANFE no layout aceito; depois baixa XML/DANFE da API. */
@@ -1727,7 +1752,7 @@ async function buscaArquivo(nfe, cfg, campo, nomeExt, baixa, orientacao) {
   if (depois && existsSync(paraLocal(depois))) return readFile(paraLocal(depois));
   if (nomeExt === 'xml' && viaChave?.xml?.length) { await guarda(viaChave.xml); return viaChave.xml; }
   if (nomeExt === 'xml') { // última tentativa: procura o XML pela chave nas pastas locais
-    const x = await achaXmlLocal({ chave: nfe.nfe_chave, arquivoBanco: f, bases: [baseGravacao(), baseArquivos()] }).catch(() => null);
+    const x = await achaXmlLocal({ chave: nfe.nfe_chave, arquivoBanco: f, bases: raizesXml() }).catch(() => null);
     if (x?.length) { await guarda(x); return x; }
   }
   // último recurso: a API não tem a nota (ou não responde) mas o XML existe (ex.: anexado à mão) → gera o DANFE do XML, com o desenho da biblioteca local.
