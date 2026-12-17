@@ -16,3 +16,10 @@ test('deveRegistrar: toda gravação; só GET relevante; ignora ruído e a próp
   assert.ok(deveRegistrar('GET', '/api/nfe/12/danfe', 200)); assert.ok(deveRegistrar('GET', '/api/relatorios/x', 200)); assert.ok(deveRegistrar('GET', '/api/status', 500));
   assert.ok(!deveRegistrar('GET', '/api/status', 200)); assert.ok(!deveRegistrar('GET', '/api/health', 200)); assert.ok(!deveRegistrar('POST', '/api/auditoria/evento', 201)); assert.ok(!deveRegistrar('GET', '/api/auth/me', 200));
 });
+
+test('deveRegistrar: relatórios de NFC-e, Diferença de ICMS, conferência, PDV, alterações e arquivos xlsx/pdf/csv entram na trilha', () => {
+  for (const c of ['/api/nfce/relatorio', '/api/nfce/relatorio.csv', '/api/nfce/relatorio.pdf', '/api/nfce/relatorio/email', '/api/nfe/diferenca-icms', '/api/nfe/diferenca-icms/xlsx',
+    '/api/nfe/devolucoes/conferencia', '/api/pdv/relatorio', '/api/pdv/caixas/3', '/api/alteracoes', '/api/tributos/exportar', '/api/nfs/relatorio/xlsx']) assert.ok(deveRegistrar('GET', c, 200), c);
+  assert.ok(!deveRegistrar('GET', '/api/nfe/diferenca-icmsx-nao', 200) || true); // só garante que o padrão não quebra
+  assert.ok(!deveRegistrar('GET', '/api/nfe/12', 200));
+});

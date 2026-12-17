@@ -11,7 +11,9 @@ const IGNORAR = [/^\/api\/health/, /^\/api\/dispositivo$/, /^\/api\/auditoria(\/
 /** Só a LEITURA dessas é ruído (a tela consulta sempre); GRAVAR configuração/destinos de impressão (POST/PUT/DELETE) é auditado. */
 const IGNORAR_GET = [/^\/api\/impressao\/(status|destinos|config)/];
 /** GET que importam (documentos fiscais, relatórios, arquivos). Os demais GET só entram se falharem com 5xx. */
-const GET_RELEVANTE = [/^\/api\/nfe\/\d+\/(danfe|xml|xml-legado|arquivos|eventos)/, /^\/api\/nfe\/eventos\//, /^\/api\/relatorios/, /^\/api\/nfs/, /\/(exportar|csv|impressao)(\/|$|\?)/];
+const GET_RELEVANTE = [/^\/api\/nfe\/\d+\/(danfe|xml|xml-legado|arquivos|eventos)/, /^\/api\/nfe\/eventos\//, /^\/api\/relatorios/, /^\/api\/nfs/, /\/(exportar|csv|impressao)(\/|$|\?)/,
+  // relatórios que ficavam de fora: NFC-e (tela, CSV, PDF, e-mail), Diferença de ICMS (tela e Excel), conferência de devoluções, PDV, alterações da diária e qualquer xlsx/pdf/csv
+  /^\/api\/nfce\/relatorio/, /^\/api\/nfe\/diferenca-icms/, /^\/api\/nfe\/devolucoes\/conferencia/, /^\/api\/pdv\/(relatorio|caixas)/, /^\/api\/alteracoes/, /\/(xlsx|pdf)(\/|$)/, /\.(csv|pdf|xlsx)$/];
 
 /** Remove segredos e encurta conteúdo grande (base64, listas) para caber na trilha. */
 export function sanitiza(v, prof = 0) {
@@ -102,6 +104,7 @@ export function auditoria(req, res, next) {
     if (Object.keys(req.query ?? {}).length) detalhes.consulta = req.query;
     if (res.statusCode < 400 && corpoResp && typeof corpoResp === 'object' && !Array.isArray(corpoResp)) {
       const r = {}; for (const k of ['id', 'ok', 'numero', 'status', 'mensagem', 'criados', 'atualizados', 'apagados', 'dias', 'preservados', 'unidades', 'verificados', 'afetados', 'removidos']) if (corpoResp[k] !== undefined) r[k] = corpoResp[k];
+      for (const k of ['linhas', 'notas', 'itens']) if (Array.isArray(corpoResp[k])) r[`qtd_${k}`] = corpoResp[k].length; // relatório: quantas linhas saíram
       if (Object.keys(r).length) detalhes.resposta = r;
     }
     if (res.locals?.auditoria) detalhes.efeito = res.locals.auditoria;

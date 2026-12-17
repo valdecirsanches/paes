@@ -1,5 +1,6 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../api.js';
+import { audita } from '../lib/auditoria.js';
 import { Modal } from '../components/ui.jsx';
 import { Toast, confirmar } from '../components/toast.jsx';
 import { useJanela } from '../components/janela.js';
@@ -170,6 +171,7 @@ export default function Tributos() {
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([`﻿${csv}`], { type: 'text/csv;charset=utf-8' }));
     a.download = 'Tributos.csv'; document.body.appendChild(a); a.click(); a.remove();
+    audita('Exportou tributos (CSV)', { entidade: 'tributos', tela: 'Tributos', detalhes: { formato: 'csv', linhas: tributos.length } });
     notificar('ok', 'Arquivo gerado com sucesso (Tributos.csv).');
   };
   const [menuExp, setMenuExp] = useState(false);

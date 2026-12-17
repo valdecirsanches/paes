@@ -5,6 +5,8 @@ import { bool, brData, diaExtenso, fmtQtde, hhmm } from './rules.js';
 export const esc = (v) => String(v ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 export function imprimirHtml(corpo, css) {
+  // trilha de auditoria: relatório/impressão feita pelo navegador (não passa por rota própria); import dinâmico para não puxar a API nos testes em Node
+  try { const resumo = String(corpo).replace(/<style[\s\S]*?<\/style>/gi, ' ').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 90); import('./auditoria.js').then((m) => m.audita('Imprimiu relatório/documento (navegador)', { entidade: 'impressao', tela: document.title || '', detalhes: { inicio_do_texto: resumo, tamanho: String(corpo).length } })).catch(() => {}); } catch { /* sem auditoria */ }
   const f = document.createElement('iframe');
   f.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0';
   document.body.appendChild(f);
