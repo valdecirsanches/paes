@@ -2608,3 +2608,10 @@ button.lk-versao{background:none!important;border:0!important;box-shadow:none!im
 .rn-pag button{border:1px solid #d8cdbb;background:#fffdf8;border-radius:8px;min-width:32px;height:30px;cursor:pointer;color:#3b2d18;font:inherit}
 .rn-pag button:hover:not(:disabled){background:#f6ecdb;border-color:var(--cor-btn)}.rn-pag button:disabled{opacity:.4;cursor:default}
 .rn-pag select{border:1px solid #d8cdbb;border-radius:8px;padding:4px 6px;background:#fffdf8;font:inherit}
+
+/* programação CANCELADA (item l-bloq, linha preta): selecionada/em edição NÃO vira amarelo (parecia ativa).
+   Mantém a linha escura (preto diferente) e mostra a seleção com contorno claro (fase 529) */
+.grade tr.l-bloq.sel td,.grade tr.l-bloq.edit td,.diaria .grade tr.l-bloq.edit td,.fixa .grade tr.l-bloq.edit td,.diaria.fixa .grade tr.l-bloq.edit td{background:#2a2a2a!important;color:#ff6b6b!important;font-weight:700}
+.grade tr.l-bloq.sel td:not(.ind),.grade tr.l-bloq.edit td:not(.ind),.fixa .grade tr.l-bloq.edit td:not(.ind){box-shadow:inset 0 2px 0 #e8e8e8,inset 0 -2px 0 #e8e8e8}
+.grade tr.l-bloq.sel td:last-child,.grade tr.l-bloq.edit td:last-child{box-shadow:inset 0 2px 0 #e8e8e8,inset 0 -2px 0 #e8e8e8,inset -2px 0 0 #e8e8e8}
+.grade tr.l-bloq.sel td.ind,.grade tr.l-bloq.edit td.ind,.fixa .grade tr.l-bloq.edit td.ind{background:#000!important;color:#fff!important;animation:none;box-shadow:inset 0 2px 0 #e8e8e8,inset 0 -2px 0 #e8e8e8,inset 2px 0 0 #e8e8e8}

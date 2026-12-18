@@ -1027,6 +1027,10 @@ As abas **Programação diária / Programação fixa / Reclamações** saíram d
 4. Chaves, layouts, certificado A3 e XMLs ficam no volume `dados` (sobrevivem às atualizações). Para a pasta de XML/PDF usar um caminho do host, troque o volume por um *bind mount*.
 5. O **agente de impressão** continua rodando no Windows (fora do Docker); aponte `AGENTE_URL`/`AGENTE_TOKEN` no `.env`. Pasta de rede dos XMLs (`NFE_ARQUIVOS_DIR`) precisa estar montada no container para a API enxergá-la.
 
+## Fase 529 — Programação cancelada: seleção não vira amarelo
+
+- Itens de uma programação cancelada (linha preta, texto vermelho) selecionados ou em edição ficavam amarelos, parecendo ativos. Agora mantêm a linha escura (preto um pouco mais claro, texto vermelho) e a seleção aparece por um contorno claro em volta da linha (e no indicador ▶/✎). Só CSS (`styles.css`).
+
 ## Fase 528 — Pasta do .env já preenchida e botões do arquivo XML reorganizados
 
 - A pergunta do 📂 Buscar XML e o campo de Configurações › NF-e já vêm preenchidos com a pasta do servidor (`XML_ANTIGOS_DIR` do `server/.env`; sem ela, `/home/sanches/levpao`, a mesma que o compose monta). A pasta salva na tela tem prioridade. `GET /nfe/xml-pasta` devolve `{ pasta, padrao }`. O compose não sobrescreve mais `XML_ANTIGOS_DIR` (vale o `server/.env`); a montagem usa a variável do `.env` ao lado do compose ou o padrão.
