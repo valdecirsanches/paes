@@ -1,0 +1,59 @@
+#!/usr/bin/env bash
+# Atualiza o AppBakery neste servidor: baixa o código do GitHub, recompila o Docker, sobe e confere se respondeu.
+#
+#   ./atualiza              atualiza e sobe (modo normal: banco pelo DB_HOST do server/.env)
+#   ./atualiza --local      usa docker-compose.local.yml (API e tela na rede do próprio computador; DB_HOST=127.0.0.1)
+#   ./atualiza --forcar     recompila sem usar o cache do Docker
+#   ./atualiza --logs       só mostra os últimos logs da API
+#   ./atualiza --simula     mostra o que faria, sem executar
+# Para ficar sempre no modo local nesta máquina:  touch .modo-local   (apague o arquivo para voltar ao normal)
+set -euo pipefail
+cd "$(dirname "${BASH_SOURCE[0]}")"
+
+LOCAL=0; FORCAR=0; SIMULA=0; SO_LOGS=0
+[ -f .modo-local ] && LOCAL=1
+for a in "$@"; do
+  case "$a" in
+    --local) LOCAL=1 ;; --forcar) FORCAR=1 ;; --simula) SIMULA=1 ;; --logs) SO_LOGS=1 ;;
+    -h|--help) sed -n '2,10p' "$0"; exit 0 ;;
+    *) echo "Opção desconhecida: $a (use --help)"; exit 2 ;;
+  esac
+done
+
+roda() { echo "+ $*"; [ "$SIMULA" = 1 ] || "$@"; }
+
+# Docker sem permissão (usuário fora do grupo docker)? usa sudo.
+DOCKER=(docker)
+if [ "$SIMULA" = 0 ] && ! docker info >/dev/null 2>&1; then
+  if sudo -n true 2>/dev/null || [ -t 0 ]; then DOCKER=(sudo docker); echo "(usando sudo para o Docker)"; else echo "Sem permissão no Docker: rode 'sudo usermod -aG docker \$USER' e entre de novo."; exit 1; fi
+fi
+COMPOSE=("${DOCKER[@]}" compose -f docker-compose.yml)
+[ "$LOCAL" = 1 ] && COMPOSE+=(-f docker-compose.local.yml) && echo "Modo LOCAL (rede do próprio computador)."
+
+if [ "$SO_LOGS" = 1 ]; then "${COMPOSE[@]}" logs api --tail 60; exit 0; fi
+
+[ -f server/.env ] || { echo "Falta o server/.env (copie de server/.env.example e preencha DB_HOST, DB_USER, DB_PASSWORD, DB_NAME)."; exit 1; }
+
+ANTES=$(git rev-parse --short HEAD)
+roda git pull --ff-only
+DEPOIS=$(git rev-parse --short HEAD)
+if [ "$ANTES" = "$DEPOIS" ]; then echo "Código já estava atualizado ($DEPOIS)."; else echo "Atualizado: $ANTES → $DEPOIS"; git --no-pager log --oneline "$ANTES..$DEPOIS" 2>/dev/null | head -15 || true; fi
+
+[ "$FORCAR" = 1 ] && roda "${COMPOSE[@]}" build --no-cache
+roda "${COMPOSE[@]}" up -d --build --force-recreate
+[ "$SIMULA" = 1 ] && exit 0
+
+FASE=$(grep -oE "FASE = '[0-9]+'" client/vite.config.js | grep -oE '[0-9]+' || echo '?')
+echo "Versão 1.$FASE (fase $FASE) subindo… aguardando a API responder."
+for i in $(seq 1 30); do
+  SAIDA=$(curl -fsS -m 3 http://127.0.0.1:5072/api/health 2>/dev/null || true)
+  if [ -n "$SAIDA" ]; then
+    echo "API respondeu: $SAIDA"
+    case "$SAIDA" in *'"ok":false'*) echo "⚠ O servidor subiu, mas o banco não conectou: confira DB_HOST/DB_PASSWORD no server/.env (docker compose exec api printenv DB_HOST)."; exit 3 ;; esac
+    echo "✔ Pronto: http://localhost:5072"; exit 0
+  fi
+  sleep 2
+done
+echo "✖ A API não respondeu em 60 s. Últimas linhas do log:"
+"${COMPOSE[@]}" logs api --tail 30
+exit 1
