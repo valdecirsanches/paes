@@ -1,0 +1,24 @@
+name: AppBakeryTray (exe do Windows)
+on:
+  workflow_dispatch:
+  push:
+    paths: ['tray-app/**', '.github/workflows/tray-app.yml']
+jobs:
+  exe:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: '8.0.x' }
+      - name: Autoteste da lógica (servidores de mentira)
+        run: dotnet run --project tray-app/Cli/AppBakery.Cli.csproj -- --teste
+      - name: Publicar AppBakeryTray.exe
+        run: >
+          dotnet publish tray-app/Tray/AppBakeryTray.csproj -c Release -r win-x64 --self-contained true
+          -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -o publicar
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AppBakeryTray
+          path: |
+            publicar/AppBakeryTray.exe
+            tray-app/appbakery.exemplo.json

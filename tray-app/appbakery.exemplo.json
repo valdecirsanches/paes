@@ -1,0 +1,13 @@
+{
+  // Endereços do sistema, rede local primeiro. Usa o primeiro que responder e troca sozinho se ele cair.
+  "enderecos": ["http://192.168.10.50:5072"],
+  // Agente de impressão deste computador
+  "agenteUrl": "http://127.0.0.1:9101",
+  "intervaloSeg": 10,
+  "timeoutSeg": 3,
+  // true = grava os endereços acima no agente (precisa do agente 1.9.0 ou mais novo)
+  "ajustarAgente": false,
+  // opcional: programa para iniciar o agente quando ele estiver parado
+  // "agenteComando": "C:\\AgenteImpressao\\iniciar.bat",
+  "zoom": 1.0
+}

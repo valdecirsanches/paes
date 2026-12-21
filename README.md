@@ -1027,6 +1027,11 @@ As abas **Programação diária / Programação fixa / Reclamações** saíram d
 4. Chaves, layouts, certificado A3 e XMLs ficam no volume `dados` (sobrevivem às atualizações). Para a pasta de XML/PDF usar um caminho do host, troque o volume por um *bind mount*.
 5. O **agente de impressão** continua rodando no Windows (fora do Docker); aponte `AGENTE_URL`/`AGENTE_TOKEN` no `.env`. Pasta de rede dos XMLs (`NFE_ARQUIVOS_DIR`) precisa estar montada no container para a API enxergá-la.
 
+## Fase 532 — AppBakery Tray (programa de bandeja para os terminais Windows)
+
+- Nova pasta `tray-app/` (.NET 8): ícone na bandeja (verde/amarelo/vermelho) que monitora o servidor da rede local e o agente de impressão, explica de que lado está a falha, abre o sistema numa janela própria (WebView2) no primeiro endereço que responder e troca sozinho se ele cair. Detalhes e como gerar o `.exe`: `tray-app/README.md`. O `.exe` sai do GitHub Actions (`tray-app.yml`) ou do `publicar.bat`.
+- A lógica (`Core/`) tem autoteste e versão de console que roda no Ubuntu: `cd tray-app/Cli && dotnet run -- --teste`. A janela da bandeja (`Tray/`) só compila/roda no Windows e **ainda não foi compilada nem executada**.
+
 ## Fase 531 — Agente de impressão 1.9.0: vários endereços do sistema (funciona sem internet)
 
 - O agente se conecta ao sistema pelo endereço gravado nele (antes só um, normalmente `https://paes.x-star.com.br`, pelo túnel da Cloudflare): sem internet esse endereço não abre e as impressões vindas do sistema falham. Agora o campo **Endereço(s) do sistema** (página do agente, `http://127.0.0.1:9101`) aceita vários, separados por espaço — ex.: `http://192.168.10.50:5072 https://paes.x-star.com.br`. O agente usa o que responder e, se um cair, passa ao próximo sozinho (rede local sem internet; domínio fora da empresa). Todos entram em "Origens permitidas".
