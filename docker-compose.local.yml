@@ -1,0 +1,15 @@
+# Modo 100% LOCAL: API e front usam a rede do próprio computador (network_mode: host).
+# Assim o "127.0.0.1" do server/.env (DB_HOST=127.0.0.1) é o MySQL desta máquina — nada sai para a internet.
+# Uso:  docker compose -f docker-compose.yml -f docker-compose.local.yml up -d --force-recreate
+# Volta ao normal:  docker compose up -d --force-recreate   (sem o -f local)
+# Requer Docker Compose 2.24+ (usa !reset). Portas usadas no próprio computador: 5071 (API) e 5072 (tela).
+services:
+  api:
+    network_mode: host
+    extra_hosts: !reset []
+  app:
+    network_mode: host
+    ports: !reset []
+    environment:
+      PORT: "5072"
+      API_URL: http://127.0.0.1:5071
