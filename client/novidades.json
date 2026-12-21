@@ -1,4 +1,5 @@
 [
+  {"fase": 535, "itens": ["./atualiza reconhece os serviços paes-backend/paes-frontend do servidor e usa o script de atualização que já existe nele"]},
   {"fase": 534, "itens": ["./atualiza também atualiza servidor sem Docker (serviços systemd): compila antes de reiniciar e confere a saúde da API"]},
   {"fase": 533, "itens": ["Script ./atualiza na raiz do projeto: baixa o código, recompila o Docker, sobe e confere se a API e o banco responderam (opção --local para o modo da própria máquina)"]},
   {"fase": 532, "itens": ["Novo programa de bandeja AppBakery Tray (Windows): mostra se o servidor e o agente de impressão respondem, abre o sistema no primeiro endereço disponível e avisa quando a conexão cai"]},

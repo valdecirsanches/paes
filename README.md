@@ -1027,6 +1027,10 @@ As abas **Programação diária / Programação fixa / Reclamações** saíram d
 4. Chaves, layouts, certificado A3 e XMLs ficam no volume `dados` (sobrevivem às atualizações). Para a pasta de XML/PDF usar um caminho do host, troque o volume por um *bind mount*.
 5. O **agente de impressão** continua rodando no Windows (fora do Docker); aponte `AGENTE_URL`/`AGENTE_TOKEN` no `.env`. Pasta de rede dos XMLs (`NFE_ARQUIVOS_DIR`) precisa estar montada no container para a API enxergá-la.
 
+## Fase 535 — `./atualiza` no servidor com serviços `paes-backend`/`paes-frontend`
+
+- Detecta os serviços `paes-backend`/`paes-frontend` (node em Docker, código em `~/apps/paes`) e, se existir `~/atualizar-paes`, executa esse script e confere `/api/health`. Sem o script, usa o modo systemd genérico (reinicia as unidades encontradas).
+
 ## Fase 534 — `./atualiza` também para servidor sem Docker
 
 - `./atualiza` detecta sozinho o modo: Docker (se houver containers do projeto) ou systemd (`paes-api`/`paes-app`, node direto). No modo systemd faz `git pull`, `npm ci` no servidor e no cliente, `vite build` e só então reinicia os serviços, conferindo `/api/health`. `--systemd` e `--docker` forçam o modo; `--logs` usa o `journalctl` no modo systemd.

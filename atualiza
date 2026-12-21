@@ -26,16 +26,23 @@ roda() { echo "+ $*"; [ "$SIMULA" = 1 ] || "$@"; }
 
 # Modo: Docker ou systemd (node direto). Detecta pelo que está rodando.
 if [ -z "$MODO" ]; then
-  if command -v docker >/dev/null 2>&1 && [ -n "$( (docker compose ps -q 2>/dev/null || sudo -n docker compose ps -q 2>/dev/null) | head -1)" ]; then MODO=docker
+  if systemctl list-unit-files paes-backend.service 2>/dev/null | grep -q paes-backend; then MODO=systemd
+  elif command -v docker >/dev/null 2>&1 && [ -n "$( (docker compose ps -q 2>/dev/null || sudo -n docker compose ps -q 2>/dev/null) | head -1)" ]; then MODO=docker
   elif systemctl list-unit-files 'paes-*' 2>/dev/null | grep -q '^paes-'; then MODO=systemd
   else MODO=docker; fi
 fi
 echo "Modo: $MODO"
 if [ "$MODO" = systemd ]; then
   [ -f server/.env ] || { echo "Falta o server/.env."; exit 1; }
-  UNID=$(systemctl list-unit-files 'paes-api.service' 'paes-app.service' --no-legend 2>/dev/null | awk '{print $1}' | tr '\n' ' ')
+  # Servidor com serviços paes-backend/paes-frontend (node em Docker): usa o script que já funciona lá, se existir.
+  if systemctl list-unit-files paes-backend.service 2>/dev/null | grep -q paes-backend && [ -x "$HOME/atualizar-paes" ] && [ "$SIMULA" = 0 ] && [ "$SO_LOGS" = 0 ]; then
+    echo "Usando $HOME/atualizar-paes (build e serviços deste servidor)."; "$HOME/atualizar-paes"
+    for i in $(seq 1 20); do S=$(curl -fsS -m 3 http://127.0.0.1:5072/api/health 2>/dev/null || true); [ -n "$S" ] && { echo "API respondeu: $S"; exit 0; }; sleep 2; done
+    echo "✖ A API não respondeu em 40 s: sudo journalctl -u paes-backend -n 40 --no-pager"; exit 1
+  fi
+  UNID=$(systemctl list-unit-files 'paes-backend.service' 'paes-frontend.service' 'paes-api.service' 'paes-app.service' --no-legend 2>/dev/null | awk '{print $1}' | tr '\n' ' ')
   [ -n "$UNID" ] || { echo "Não achei as unidades paes-api/paes-app no systemd. Instale-as de deploy/ (veja o README) ou use --docker."; exit 1; }
-  if [ "$SO_LOGS" = 1 ]; then sudo journalctl -u paes-api -n 60 --no-pager; exit 0; fi
+  if [ "$SO_LOGS" = 1 ]; then sudo journalctl -u paes-backend -u paes-api -n 60 --no-pager; exit 0; fi
   ANTES=$(git rev-parse --short HEAD); roda git pull --ff-only; DEPOIS=$(git rev-parse --short HEAD)
   if [ "$ANTES" = "$DEPOIS" ]; then echo "Código já estava atualizado ($DEPOIS)."; else echo "Atualizado: $ANTES → $DEPOIS"; fi
   # compila ANTES de reiniciar: se falhar, a versão no ar continua rodando
@@ -49,7 +56,7 @@ if [ "$MODO" = systemd ]; then
     if [ -n "$SAIDA" ]; then echo "API respondeu: $SAIDA"; case "$SAIDA" in *'"ok":false'*) echo "⚠ Subiu, mas o banco não conectou (confira o server/.env)."; exit 3 ;; esac; echo "✔ Pronto."; exit 0; fi
     sleep 2
   done
-  echo "✖ Não respondeu em 60 s:"; sudo journalctl -u paes-api -n 30 --no-pager; exit 1
+  echo "✖ Não respondeu em 60 s:"; sudo journalctl -u paes-backend -u paes-api -n 30 --no-pager; exit 1
 fi
 
 # Docker sem permissão (usuário fora do grupo docker)? usa sudo.
