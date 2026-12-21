@@ -9,7 +9,11 @@ export const estadoTunel = { ligado: false, conectado: false, ultimoErro: '', de
 
 export function iniciaTunel({ cfg, fetchImpl = fetch, esperaErroMs = 4000, aoCorrigirUrl } = {}) {
   let parar = false; let ciclo = 0;
-  const base = () => String(cfg.sistema_url ?? '').trim().replace(/\/+$/, '');
+  // Vários endereços (ex.: "http://192.168.10.50:5072 https://paes.x-star.com.br"): usa o primeiro que responder e, se cair
+  // (ex.: sem internet o domínio não abre; sem a rede local o IP não abre), passa ao próximo.
+  let ix = 0;
+  const lista = () => String(cfg.sistema_url ?? '').split(/[\s,;]+/).map((u) => u.trim().replace(/\/+$/, '')).filter(Boolean);
+  const base = () => { const l = lista(); return l.length ? l[ix % l.length] : ''; };
   const auth = () => ({ Authorization: `Bearer ${String(cfg.sistema_token ?? '').trim()}` });
   const dorme = (ms) => new Promise((ok) => setTimeout(ok, ms));
 
@@ -43,6 +47,7 @@ export function iniciaTunel({ cfg, fetchImpl = fetch, esperaErroMs = 4000, aoCor
         // endereço gravado com https, mas o sistema só fala http (ex.: servidor de desenvolvimento): corrige sozinho e tenta de novo
         if (e.cause?.code === 'ERR_SSL_WRONG_VERSION_NUMBER' && /^https:/i.test(cfg.sistema_url ?? '')) { cfg.sistema_url = cfg.sistema_url.replace(/^https:/i, 'http:'); try { aoCorrigirUrl?.(cfg.sistema_url); } catch { /* segue */ } estadoTunel.ultimoErro = 'Endereço corrigido para http.'; continue; }
         estadoTunel.conectado = false; estadoTunel.desde = 0;
+        if (lista().length > 1) ix += 1; // tenta o próximo endereço na volta seguinte
         estadoTunel.ultimoErro = e.name === 'TimeoutError' ? 'O sistema não respondeu.' : (e.cause?.code ? `Sem conexão com o sistema (${e.cause.code}).` : e.message);
         await dorme(esperaErroMs);
       }

@@ -7,7 +7,7 @@ COPY client ./
 RUN npx vite build
 
 FROM node:22-alpine
-ENV NODE_ENV=production TZ=America/Sao_Paulo
+ENV NODE_ENV=production TZ=America/Sao_Paulo UV_THREADPOOL_SIZE=16
 RUN apk add --no-cache tzdata
 WORKDIR /app
 COPY server/package.json server/package-lock.json server/

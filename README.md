@@ -1027,6 +1027,11 @@ As abas **Programação diária / Programação fixa / Reclamações** saíram d
 4. Chaves, layouts, certificado A3 e XMLs ficam no volume `dados` (sobrevivem às atualizações). Para a pasta de XML/PDF usar um caminho do host, troque o volume por um *bind mount*.
 5. O **agente de impressão** continua rodando no Windows (fora do Docker); aponte `AGENTE_URL`/`AGENTE_TOKEN` no `.env`. Pasta de rede dos XMLs (`NFE_ARQUIVOS_DIR`) precisa estar montada no container para a API enxergá-la.
 
+## Fase 530 — Falta de internet: menos espera e como deixar o sistema 100% na intranet
+
+- O ícone do WhatsApp (sondagem a cada 30 s por tela aberta) esperava até 25 s pelo servidor Evolution; sem internet isso empilhava conexões e consultas de DNS. Agora a sondagem espera 4 s e, se falhar, não tenta de novo por 45 s (`status({ rapido: true })`). As demais ações do WhatsApp mantêm 25 s. `UV_THREADPOOL_SIZE=16` na imagem: resoluções de DNS que demoram não seguram mais o login (hash de senha), arquivos e compressão.
+- **Intranet**: sem internet, quem usa `https://paes.x-star.com.br` (túnel Cloudflare) fica sem sistema, e o agente de impressão (conexão com o sistema) também. Use o endereço do servidor na rede local (ex.: `http://192.168.10.50:5072`) nos terminais e no agente: página do agente (`http://127.0.0.1:9101`) › Conexão com o sistema › Endereço do sistema; e em Origens permitidas inclua o mesmo endereço.
+
 ## Fase 529 — Programação cancelada: seleção não vira amarelo
 
 - Itens de uma programação cancelada (linha preta, texto vermelho) selecionados ou em edição ficavam amarelos, parecendo ativos. Agora mantêm a linha escura (preto um pouco mais claro, texto vermelho) e a seleção aparece por um contorno claro em volta da linha (e no indicador ▶/✎). Só CSS (`styles.css`).

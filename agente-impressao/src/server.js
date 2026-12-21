@@ -18,7 +18,7 @@ export function reiniciaProcesso() {
   setTimeout(() => process.exit(0), 300);
 }
 
-const VERSAO = '1.8.0'; // 1.8.0: POST /ler (lê *-nfe.xml das pastas liberadas, para trazer o XML do N: ao app); 1.7.0: POST /cancelar-impressao (esvazia a fila do agente e das impressoras); 1.6.0: impressão assíncrona (assincrono:true devolve na hora; andamento em /status › impressao), sem remover da fila trabalho lento, prazo de envio por rede só na conexão; 1.5.1: rustdesk.js carregado só quando usado (arquivo ausente não derruba mais o agente); 1.5.0: acesso remoto (instala/configura o RustDesk e informa o ID); // 1.4.0: modo bandeja (icone ao lado do relogio, sem janela preta; src/bandeja.ps1); // 1.3.1: agente.log (início, saída e erros; ajuda a descobrir por que o agente fecha) e saída silenciosa se a porta já está em uso (cópia duplicada); 1.3.0: POST /reiniciar (botão "Reiniciar agente" no sistema; o agente se reabre sozinho); 1.2.1: corrige sozinho endereço https quando o sistema só fala http; 1.2.0: o agente CONECTA ao sistema (túnel reverso, sem porta/IP/firewall) e o "acesso pela rede" deixou de existir; 1.1.2: 1.1.2: impressão por imagem sempre em orientação retrato (Brother vinha em paisagem); 1.1.1: DANFE A4 encaixado na área imprimível (rodapé não corta); 1.1.0: gravação do XML da NF-e no N: (POST /gravar)
+const VERSAO = '1.9.0'; // 1.9.0: vários endereços do sistema (rede local + domínio; sem internet usa o que responder); 1.8.0: POST /ler (lê *-nfe.xml das pastas liberadas, para trazer o XML do N: ao app); 1.7.0: POST /cancelar-impressao (esvazia a fila do agente e das impressoras); 1.6.0: impressão assíncrona (assincrono:true devolve na hora; andamento em /status › impressao), sem remover da fila trabalho lento, prazo de envio por rede só na conexão; 1.5.1: rustdesk.js carregado só quando usado (arquivo ausente não derruba mais o agente); 1.5.0: acesso remoto (instala/configura o RustDesk e informa o ID); // 1.4.0: modo bandeja (icone ao lado do relogio, sem janela preta; src/bandeja.ps1); // 1.3.1: agente.log (início, saída e erros; ajuda a descobrir por que o agente fecha) e saída silenciosa se a porta já está em uso (cópia duplicada); 1.3.0: POST /reiniciar (botão "Reiniciar agente" no sistema; o agente se reabre sozinho); 1.2.1: corrige sozinho endereço https quando o sistema só fala http; 1.2.0: o agente CONECTA ao sistema (túnel reverso, sem porta/IP/firewall) e o "acesso pela rede" deixou de existir; 1.1.2: 1.1.2: impressão por imagem sempre em orientação retrato (Brother vinha em paisagem); 1.1.1: DANFE A4 encaixado na área imprimível (rodapé não corta); 1.1.0: gravação do XML da NF-e no N: (POST /gravar)
 const MAX_CORPO = 4 * 1024 * 1024;
 
 /** Cria o servidor. `deps` permite trocar os transportes nos testes. */
@@ -216,12 +216,13 @@ export function criaServidor({ cfg, arquivoCfg, deps = {} } = {}) {
         if (req.method === 'GET' && url.pathname === '/api/sistema') return r(200, { url: cfg.sistema_url, tem_token: Boolean(cfg.sistema_token), ...estadoTunel });
         if (req.method === 'POST' && url.pathname === '/api/sistema') {
           const b = await lerJson(req);
-          const u = String(b.url ?? '').trim().replace(/\/+$/, '');
-          if (u && !/^https?:\/\/[A-Za-z0-9.-]+(:\d+)?$/.test(u)) return r(422, { message: 'Endereço inválido. Use o formato https://paes.seudominio.com.br' });
+          const enderecos = String(b.url ?? '').split(/[\s,;]+/).map((x) => x.trim().replace(/\/+$/, '')).filter(Boolean); // um ou vários (o primeiro que responder vale)
+          if (enderecos.some((x) => !/^https?:\/\/[A-Za-z0-9.-]+(:\d+)?$/.test(x))) return r(422, { message: 'Endereço inválido. Use o formato https://paes.seudominio.com.br (para vários, separe por espaço).' });
+          const u = enderecos.join(' ');
           const t = String(b.token ?? '').trim();
           if (t && (t.length < 16 || /\s/.test(t))) return r(422, { message: 'Token inválido (16 caracteres ou mais, sem espaços).' });
           cfg.sistema_url = u; if (t) cfg.sistema_token = t;
-          if (u && !cfg.origens.includes(u)) cfg.origens.push(u); // o mesmo endereço também pode imprimir direto pelo navegador deste PC
+          for (const x of enderecos) if (!cfg.origens.includes(x)) cfg.origens.push(x); // o mesmo endereço também pode imprimir direto pelo navegador deste PC
           salvaConfig(cfg, arquivoCfg); deps.aoMudarSistema?.();
           return r(200, { ok: true, url: cfg.sistema_url, tem_token: Boolean(cfg.sistema_token) });
         }

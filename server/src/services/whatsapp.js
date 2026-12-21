@@ -69,11 +69,11 @@ export function normalizaNumero(v) {
   return d;
 }
 
-async function chama(c, method, path, body, extra = {}) {
+async function chama(c, method, path, body, extra = {}, timeoutMs = 25000) {
   if (!c.url) throw new AppError(422, 'Informe o endereço do servidor do WhatsApp na configuração.');
   const headers = { 'Content-Type': 'application/json', Accept: 'application/json', ...(c.apikey ? (c.provedor === 'waha' ? { 'X-Api-Key': c.apikey } : { apikey: c.apikey }) : {}), ...extra };
   let res;
-  try { res = await fetch(`${c.url}${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body), signal: AbortSignal.timeout(25000) }); } catch (e) {
+  try { res = await fetch(`${c.url}${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body), signal: AbortSignal.timeout(timeoutMs) }); } catch (e) {
     throw new AppError(502, `Não consegui falar com o servidor do WhatsApp (${c.url}): ${e.name === 'TimeoutError' ? 'tempo esgotado' : e.message}`);
   }
   const txt = await res.text(); let b; try { b = JSON.parse(txt); } catch { b = { texto: txt.slice(0, 300) }; }
@@ -113,20 +113,29 @@ export async function criarSessao() {
 }
 
 /** { estado: 'conectado'|'aguardando_qr'|'iniciando'|'parado'|'inexistente'|'erro', bruto } */
-export async function status() {
+async function statusReal(timeoutMs) {
   const c = await getConfig();
   if (c.provedor === 'waha') {
-    const r = await chama(c, 'GET', `/api/sessions/${encodeURIComponent(c.sessao)}`);
+    const r = await chama(c, 'GET', `/api/sessions/${encodeURIComponent(c.sessao)}`, undefined, {}, timeoutMs);
     if (r.status === 404) return { estado: 'inexistente', provedor: c.provedor, sessao: c.sessao };
     if (r.status >= 400) throw new AppError(502, `WAHA respondeu HTTP ${r.status}: ${motivo(r)}`);
     const st = String(r.body?.status ?? '').toUpperCase();
     return { estado: ({ WORKING: 'conectado', SCAN_QR_CODE: 'aguardando_qr', STARTING: 'iniciando', STOPPED: 'parado', FAILED: 'erro' })[st] ?? 'erro', detalhe: st, provedor: c.provedor, sessao: c.sessao, numero: r.body?.me?.id ?? null };
   }
-  const r = await chama(c, 'GET', `/instance/connectionState/${encodeURIComponent(c.sessao)}`);
+  const r = await chama(c, 'GET', `/instance/connectionState/${encodeURIComponent(c.sessao)}`, undefined, {}, timeoutMs);
   if (r.status === 404) return { estado: 'inexistente', provedor: c.provedor, sessao: c.sessao };
   if (r.status >= 400) throw new AppError(502, `Evolution respondeu HTTP ${r.status}: ${motivo(r)}`);
   const st = String(r.body?.instance?.state ?? r.body?.state ?? '').toLowerCase();
   return { estado: ({ open: 'conectado', connecting: 'aguardando_qr', close: 'parado' })[st] ?? 'erro', detalhe: st, provedor: c.provedor, sessao: c.sessao };
+}
+
+// Sondagem automática do ícone do topo (a cada 30 s por tela aberta): espera pouco e, se a rede caiu, não insiste por 45 s —
+// antes cada sondagem esperava até 25 s sem internet e empilhava conexões/consultas de DNS no servidor.
+let zapSemRedeEm = 0;
+export async function status({ rapido = false } = {}) {
+  if (!rapido) return statusReal(25000);
+  if (Date.now() - zapSemRedeEm < 45000) throw new AppError(502, 'WhatsApp sem resposta (nova tentativa em instantes).');
+  try { return await statusReal(4000); } catch (e) { zapSemRedeEm = Date.now(); throw e; }
 }
 
 /** QR Code para ler no celular (data URL de imagem) ou null se já estiver conectado. */

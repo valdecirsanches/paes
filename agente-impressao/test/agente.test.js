@@ -159,6 +159,21 @@ test('túnel: token recusado vira mensagem clara e o agente segue tentando', asy
   const t = iniciaTunel({ cfg, fetchImpl: async () => new Response('{}', { status: 401 }), esperaErroMs: 10 });
   try { await esperaAte(() => estadoTunel.ultimoErro); assert.match(estadoTunel.ultimoErro, /recusou o token/); assert.equal(estadoTunel.conectado, false); } finally { t.para(); s.close(); }
 });
+test('túnel: com vários endereços, o que cai (sem internet) é trocado pelo que responde (rede local)', async () => {
+  const { s, cfg } = await monta();
+  cfg.sistema_url = 'https://fora.test http://lan.test:5072'; cfg.sistema_token = 't'.repeat(20);
+  const vistos = []; let respondeu = false;
+  const fetchImpl = async (url, opc = {}) => {
+    if (url.includes('/api/agente-tunel/proximo')) {
+      vistos.push(new URL(url).host);
+      if (url.startsWith('https://fora.test')) throw Object.assign(new TypeError('fetch failed'), { cause: { code: 'ENOTFOUND' } });
+      respondeu = true; return new Response('', { status: 204 });
+    }
+    return fetch(url, opc);
+  };
+  const t = iniciaTunel({ cfg, fetchImpl, esperaErroMs: 10 });
+  try { await esperaAte(() => respondeu); assert.equal(vistos[0], 'fora.test'); assert.ok(vistos.includes('lan.test:5072')); } finally { t.para(); s.close(); }
+});
 test('POST /api/sistema grava endereço e token (só pela página do agente) e a escuta continua local', async () => {
   const { s, cfg, call } = await monta();
   const base = `http://127.0.0.1:${cfg.porta}`;

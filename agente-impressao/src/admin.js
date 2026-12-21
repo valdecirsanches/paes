@@ -29,7 +29,7 @@ th{background:#e3eef9}fieldset{border:1px solid #b6d3ef;margin:16px 0;padding:12
 <button id="smb-procurar" type="button">Procurar impressoras</button><div id="smb-lista" role="status"></div></fieldset>
 <fieldset><legend>Conexão com o sistema (para os outros computadores imprimirem aqui)</legend>
 <small>Este agente conecta ao sistema web e busca os trabalhos de impressão — não precisa abrir porta, firewall nem IP fixo. O instalador baixado do sistema já preenche tudo; para conectar à mão, copie o token em <b>Ferramentas › Configurar impressoras</b>.</small><br>
-<label>Endereço do sistema <input id="sis-url" size="40" placeholder="https://paes.seudominio.com.br" value="${esc(cfg.sistema_url ?? '')}"></label>
+<label>Endereço(s) do sistema (rede local primeiro; separe por espaço) <input id="sis-url" size="40" placeholder="http://192.168.10.50:5072 https://paes.seudominio.com.br" value="${esc(cfg.sistema_url ?? '')}"></label>
 <label>Token <input id="sis-token" size="36" type="password" autocomplete="off" placeholder="${cfg.sistema_token ? '(gravado — deixe em branco para manter)' : 'cole o token do sistema'}"></label>
 <button id="sis-salvar" type="button">Salvar e conectar</button> <b id="sis-estado" role="status">verificando…</b><div id="sis-msg" role="status"></div></fieldset>
 <fieldset><legend>Gravação do XML da NF-e (compatibilidade com o sistema antigo)</legend>

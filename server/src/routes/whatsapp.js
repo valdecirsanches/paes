@@ -13,7 +13,7 @@ router.put('/config', soAdmin, async (req, res) => { const c = await w.salvaConf
 router.get('/estado', async (_req, res) => {
   const c = await w.getConfig();
   if (!c.ativo || !c.url) return res.json({ ativo: false, estado: 'desativado' });
-  try { res.json({ ativo: true, estado: (await w.status()).estado }); } catch { res.json({ ativo: true, estado: 'erro' }); }
+  try { res.json({ ativo: true, estado: (await w.status({ rapido: true })).estado }); } catch { res.json({ ativo: true, estado: 'erro' }); }
 });
 // Imagem de abertura (enviada antes da primeira mensagem de cada envio). Só o administrador troca.
 router.get('/imagem', async (_req, res) => { const i = await w.lerImagem(true); if (!i) return res.status(404).json({ error: 'Sem imagem.' }); res.setHeader('Content-Type', i.tipo); res.send(Buffer.from(i.dados)); });
