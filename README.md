@@ -1027,6 +1027,12 @@ As abas **Programação diária / Programação fixa / Reclamações** saíram d
 4. Chaves, layouts, certificado A3 e XMLs ficam no volume `dados` (sobrevivem às atualizações). Para a pasta de XML/PDF usar um caminho do host, troque o volume por um *bind mount*.
 5. O **agente de impressão** continua rodando no Windows (fora do Docker); aponte `AGENTE_URL`/`AGENTE_TOKEN` no `.env`. Pasta de rede dos XMLs (`NFE_ARQUIVOS_DIR`) precisa estar montada no container para a API enxergá-la.
 
+## Fase 531 — Agente de impressão 1.9.0: vários endereços do sistema (funciona sem internet)
+
+- O agente se conecta ao sistema pelo endereço gravado nele (antes só um, normalmente `https://paes.x-star.com.br`, pelo túnel da Cloudflare): sem internet esse endereço não abre e as impressões vindas do sistema falham. Agora o campo **Endereço(s) do sistema** (página do agente, `http://127.0.0.1:9101`) aceita vários, separados por espaço — ex.: `http://192.168.10.50:5072 https://paes.x-star.com.br`. O agente usa o que responder e, se um cair, passa ao próximo sozinho (rede local sem internet; domínio fora da empresa). Todos entram em "Origens permitidas".
+- O instalador do computador das impressoras grava o endereço pelo qual o administrador abriu o sistema: para já sair com a rede local, abra o sistema por `http://192.168.10.50:5072` antes de baixar o instalador.
+- **Atualize o agente** (1.9.0) em cada computador de impressão.
+
 ## Fase 530 — Falta de internet: menos espera e como deixar o sistema 100% na intranet
 
 - O ícone do WhatsApp (sondagem a cada 30 s por tela aberta) esperava até 25 s pelo servidor Evolution; sem internet isso empilhava conexões e consultas de DNS. Agora a sondagem espera 4 s e, se falhar, não tenta de novo por 45 s (`status({ rapido: true })`). As demais ações do WhatsApp mantêm 25 s. `UV_THREADPOOL_SIZE=16` na imagem: resoluções de DNS que demoram não seguram mais o login (hash de senha), arquivos e compressão.
