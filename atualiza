@@ -6,21 +6,51 @@
 #   ./atualiza --forcar     recompila sem usar o cache do Docker
 #   ./atualiza --logs       só mostra os últimos logs da API
 #   ./atualiza --simula     mostra o que faria, sem executar
+#   ./atualiza --systemd    força o modo sem Docker (node + serviços paes-api/paes-app); --docker força o Docker
+# Sem opção, escolhe sozinho: Docker se houver containers deste projeto, senão serviços systemd.
 # Para ficar sempre no modo local nesta máquina:  touch .modo-local   (apague o arquivo para voltar ao normal)
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")"
 
-LOCAL=0; FORCAR=0; SIMULA=0; SO_LOGS=0
+LOCAL=0; FORCAR=0; SIMULA=0; SO_LOGS=0; MODO=''
 [ -f .modo-local ] && LOCAL=1
 for a in "$@"; do
   case "$a" in
-    --local) LOCAL=1 ;; --forcar) FORCAR=1 ;; --simula) SIMULA=1 ;; --logs) SO_LOGS=1 ;;
-    -h|--help) sed -n '2,10p' "$0"; exit 0 ;;
+    --local) LOCAL=1 ;; --forcar) FORCAR=1 ;; --simula) SIMULA=1 ;; --logs) SO_LOGS=1 ;; --systemd) MODO=systemd ;; --docker) MODO=docker ;;
+    -h|--help) sed -n '2,13p' "$0"; exit 0 ;;
     *) echo "Opção desconhecida: $a (use --help)"; exit 2 ;;
   esac
 done
 
 roda() { echo "+ $*"; [ "$SIMULA" = 1 ] || "$@"; }
+
+# Modo: Docker ou systemd (node direto). Detecta pelo que está rodando.
+if [ -z "$MODO" ]; then
+  if command -v docker >/dev/null 2>&1 && [ -n "$( (docker compose ps -q 2>/dev/null || sudo -n docker compose ps -q 2>/dev/null) | head -1)" ]; then MODO=docker
+  elif systemctl list-unit-files 'paes-*' 2>/dev/null | grep -q '^paes-'; then MODO=systemd
+  else MODO=docker; fi
+fi
+echo "Modo: $MODO"
+if [ "$MODO" = systemd ]; then
+  [ -f server/.env ] || { echo "Falta o server/.env."; exit 1; }
+  UNID=$(systemctl list-unit-files 'paes-api.service' 'paes-app.service' --no-legend 2>/dev/null | awk '{print $1}' | tr '\n' ' ')
+  [ -n "$UNID" ] || { echo "Não achei as unidades paes-api/paes-app no systemd. Instale-as de deploy/ (veja o README) ou use --docker."; exit 1; }
+  if [ "$SO_LOGS" = 1 ]; then sudo journalctl -u paes-api -n 60 --no-pager; exit 0; fi
+  ANTES=$(git rev-parse --short HEAD); roda git pull --ff-only; DEPOIS=$(git rev-parse --short HEAD)
+  if [ "$ANTES" = "$DEPOIS" ]; then echo "Código já estava atualizado ($DEPOIS)."; else echo "Atualizado: $ANTES → $DEPOIS"; fi
+  # compila ANTES de reiniciar: se falhar, a versão no ar continua rodando
+  roda bash -c 'cd server && npm ci --omit=dev --no-audit --no-fund'
+  roda bash -c 'cd client && npm ci --no-audit --no-fund && npx vite build'
+  roda sudo systemctl restart $UNID
+  [ "$SIMULA" = 1 ] && exit 0
+  echo "Reiniciado: $UNID. Aguardando a API responder."
+  for i in $(seq 1 30); do
+    SAIDA=$(curl -fsS -m 3 http://127.0.0.1:5072/api/health 2>/dev/null || true)
+    if [ -n "$SAIDA" ]; then echo "API respondeu: $SAIDA"; case "$SAIDA" in *'"ok":false'*) echo "⚠ Subiu, mas o banco não conectou (confira o server/.env)."; exit 3 ;; esac; echo "✔ Pronto."; exit 0; fi
+    sleep 2
+  done
+  echo "✖ Não respondeu em 60 s:"; sudo journalctl -u paes-api -n 30 --no-pager; exit 1
+fi
 
 # Docker sem permissão (usuário fora do grupo docker)? usa sudo.
 DOCKER=(docker)
