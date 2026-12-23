@@ -1027,6 +1027,11 @@ As abas **Programação diária / Programação fixa / Reclamações** saíram d
 4. Chaves, layouts, certificado A3 e XMLs ficam no volume `dados` (sobrevivem às atualizações). Para a pasta de XML/PDF usar um caminho do host, troque o volume por um *bind mount*.
 5. O **agente de impressão** continua rodando no Windows (fora do Docker); aponte `AGENTE_URL`/`AGENTE_TOKEN` no `.env`. Pasta de rede dos XMLs (`NFE_ARQUIVOS_DIR`) precisa estar montada no container para a API enxergá-la.
 
+## Fase 537 — Agente 1.9.1: impressão por imagem sem a janela "Preparando trabalho de impressão..."
+
+- A impressão por imagem do driver do Windows (DANFE em A4 e etiquetas) usava o controlador padrão do .NET, que abre na tela a janela "Preparando trabalho de impressão..." com "Cancelar impressão"; no DANFE (A4, imagem grande) ela ficava aberta e atrasava o envio. Agora usa `StandardPrintController` (sem janela). O nome do trabalho na fila continua `PaesEtiqueta-xxxx` (é o mesmo para DANFE e etiquetas).
+- **Atualize o agente** (1.9.1) nos computadores que imprimem (reinstale pelo sistema: Ferramentas › Instalar agente de impressão).
+
 ## Fase 536 — Aviso de servidor lento/instável e comandas que ficavam em branco
 
 - **Causa provável:** em Faturamento, se a consulta das comandas do item falhava (API reiniciando, banco ocupado), a tela trocava a lista por "Nenhuma comanda" sem avisar; ao refazer a consulta, as comandas voltavam.

@@ -61,6 +61,8 @@ try {
   $pd.PrinterSettings.PrinterName=$Impressora
   if(-not $pd.PrinterSettings.IsValid){ throw "Impressora não encontrada: $Impressora" }
   $pd.PrinterSettings.Copies=[int16]$Copias
+  # sem a janela "Preparando trabalho de impressão..." do .NET (ela aparecia na tela do terminal, ficava aberta em página A4 grande e ainda atrasava o envio)
+  $pd.PrintController=New-Object System.Drawing.Printing.StandardPrintController
   $w=[int][math]::Round($LarguraMm/25.4*100); $h=[int][math]::Round($AlturaMm/25.4*100)
   # prefere um papel que o driver já tenha com este tamanho (ex.: "62mm x 45mm" da Brother); senão cria um personalizado
   $papel=$null

@@ -105,7 +105,7 @@ test('administração: só pela própria página; gravar/excluir destino', async
 });
 test('scripts do PowerShell: parâmetros por argumento (sem interpolação)', () => {
   for (const sc of [PS_RAW, PS_PNG]) { assert.match(sc, /^param\(/); assert.doesNotMatch(sc, /\$\{/); }
-  assert.match(PS_PNG, /PaperSize/); assert.match(PS_RAW, /"RAW"/);
+  assert.match(PS_PNG, /StandardPrintController/); assert.match(PS_PNG, /PaperSize/); assert.match(PS_RAW, /"RAW"/);
 });
 
 test('teste de destino: liberado ao sistema web e gera PNG próprio para imagem-driver', async () => {
