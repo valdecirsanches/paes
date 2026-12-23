@@ -1,4 +1,5 @@
 [
+  {"fase": 536, "itens": ["Faturamento: se a consulta das comandas falhar, a tela não mostra mais lista vazia: avisa, tenta de novo e recarrega sozinha quando o servidor volta", "Faixa no topo avisa quando o servidor está lento ou instável (aguarde, não precisa chamar o suporte)", "Servidor registra no log os pedidos lentos (mais de 3 s) e os erros 5xx"]},
   {"fase": 535, "itens": ["./atualiza reconhece os serviços paes-backend/paes-frontend do servidor e usa o script de atualização que já existe nele"]},
   {"fase": 534, "itens": ["./atualiza também atualiza servidor sem Docker (serviços systemd): compila antes de reiniciar e confere a saúde da API"]},
   {"fase": 533, "itens": ["Script ./atualiza na raiz do projeto: baixa o código, recompila o Docker, sobe e confere se a API e o banco responderam (opção --local para o modo da própria máquina)"]},

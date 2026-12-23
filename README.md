@@ -1027,6 +1027,14 @@ As abas **Programação diária / Programação fixa / Reclamações** saíram d
 4. Chaves, layouts, certificado A3 e XMLs ficam no volume `dados` (sobrevivem às atualizações). Para a pasta de XML/PDF usar um caminho do host, troque o volume por um *bind mount*.
 5. O **agente de impressão** continua rodando no Windows (fora do Docker); aponte `AGENTE_URL`/`AGENTE_TOKEN` no `.env`. Pasta de rede dos XMLs (`NFE_ARQUIVOS_DIR`) precisa estar montada no container para a API enxergá-la.
 
+## Fase 536 — Aviso de servidor lento/instável e comandas que ficavam em branco
+
+- **Causa provável:** em Faturamento, se a consulta das comandas do item falhava (API reiniciando, banco ocupado), a tela trocava a lista por "Nenhuma comanda" sem avisar; ao refazer a consulta, as comandas voltavam.
+- Agora a lista **mantém o que tinha**, mostra "Não foi possível carregar as comandas agora — tentando de novo…" e repete a cada 4 s.
+- Faixa no topo (`AvisoConexao`): amarela "servidor respondendo devagar" (pedido > 5 s) e vermelha "sem resposta do servidor… aguarde"; ao normalizar (checagem de `/api/health` a cada 4 s) mostra "Conexão normalizada" e a tela de Faturamento recarrega sozinha.
+- `api.js`: leituras (GET) repetem uma vez sozinhas em erro de rede/502/503/504; tempo máximo de espera (90 s leitura, 180 s demais) em vez de esperar para sempre. Lógica em `lib/conexao.js` (testada).
+- Servidor: pedidos com mais de 3 s (`LENTO_MS`) ou erro 5xx vão ao log como `[lento] ...` com o estado do pool do banco, para achar a causa (`docker logs paes-backend | grep lento`).
+
 ## Fase 535 — `./atualiza` no servidor com serviços `paes-backend`/`paes-frontend`
 
 - Detecta os serviços `paes-backend`/`paes-frontend` (node em Docker, código em `~/apps/paes`) e, se existir `~/atualizar-paes`, executa esse script e confere `/api/health`. Sem o script, usa o modo systemd genérico (reinicia as unidades encontradas).

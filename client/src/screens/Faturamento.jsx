@@ -66,7 +66,7 @@ function Num({ valor, onMudar, formato, somenteLeitura, className = '' }) {
 }
 
 /** Aba "Edição": formulário do item focado (campos do dsprr), em cartões. */
-function Edicao({ linha, draft, mudar, resolver, comandas, onExcluirComanda, onSalvar, onDesfazer, ocupado, mudarLinha, setMudarLinha }) {
+function Edicao({ linha, draft, mudar, resolver, comandas, comandasErro, onExcluirComanda, onSalvar, onDesfazer, ocupado, mudarLinha, setMudarLinha }) {
   const v = { ...linha, ...draft, ...derivados({ ...linha, ...draft }) };
   const sujo = Object.keys(draft).length > 0;
   const [selCmd, setSelCmd] = useState(null);
@@ -139,7 +139,7 @@ function Edicao({ linha, draft, mudar, resolver, comandas, onExcluirComanda, onS
                       <td>{c.id_comanda}</td><td>{brData(c.data_emissao)}</td><td className="n">{fmtQtde(c.qtde)}</td><td>{c.status}</td>
                     </tr>
                   ))}
-                  {comandas.length === 0 && <tr className="semlinha"><td colSpan={4} className="vazio">Nenhuma comanda</td></tr>}
+                  {comandas.length === 0 && <tr className="semlinha"><td colSpan={4} className="vazio">{comandasErro ? '⚠ Não foi possível carregar as comandas agora — tentando de novo…' : 'Nenhuma comanda'}</td></tr>}
                 </tbody>
               </table>
             </div>
@@ -281,6 +281,7 @@ export default function Faturamento({ onFechar, abrirTela }) {
   const [marcados, setMarcados] = useState(() => new Set());
   const [draft, setDraft] = useState({});
   const [comandas, setComandas] = useState([]);
+  const [comandasErro, setComandasErro] = useState(false);
   const [painel, setPainel] = useState(null); // id da comanda aberta
   const [aviso, setAviso] = useState(null);
   const [ocupado, setOcupado] = useState(false);
@@ -342,10 +343,21 @@ export default function Faturamento({ onFechar, abrirTela }) {
   // o foco precisa estar entre as linhas visíveis (filtro dos radios)
   useEffect(() => { if (linhas && !visiveis.some((r) => r.id === foco)) setFoco(visiveis[0]?.id ?? null); }, [visiveis]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Lista de comandas do item: se a consulta falhar NÃO mostra "vazio" (parecia que não havia comandas): mantém o que tinha, avisa e tenta de novo
+  const [tentaCmd, setTentaCmd] = useState(0);
   useEffect(() => {
-    if (!foco) { setComandas([]); return; }
-    api.get(`/faturamento/diaria/${foco}/comandas`).then(setComandas).catch(() => setComandas([]));
-  }, [foco, linhas]);
+    if (!foco) { setComandas([]); setComandasErro(false); return undefined; }
+    let vivo = true; let t;
+    api.get(`/faturamento/diaria/${foco}/comandas`).then((r) => { if (vivo) { setComandas(r); setComandasErro(false); } })
+      .catch(() => { if (vivo) { setComandasErro(true); t = setTimeout(() => setTentaCmd((n) => n + 1), 4000); } });
+    return () => { vivo = false; clearTimeout(t); };
+  }, [foco, linhas, tentaCmd]);
+  // o servidor voltou depois de uma instabilidade: recarrega a grade e as comandas, que podem ter ficado em branco
+  useEffect(() => {
+    const volta = () => { recarga.current?.(); setTentaCmd((n) => n + 1); };
+    window.addEventListener('conexao-restaurada', volta);
+    return () => window.removeEventListener('conexao-restaurada', volta);
+  }, []);
 
   // ---- calendários (d1Click / d2Click)
   const clicouD1 = (v) => { setD1(v); if (!cbDatas) { setD2(v); setEmissao(v); } };
@@ -613,7 +625,7 @@ export default function Faturamento({ onFechar, abrirTela }) {
 
           <div className="fat-pagina" hidden={aba !== 'edicao'}>
             {atual
-              ? <Edicao linha={atual} draft={draft} mudar={mudar} resolver={resolver} comandas={comandas} onExcluirComanda={excluirComanda}
+              ? <Edicao linha={atual} draft={draft} mudar={mudar} resolver={resolver} comandas={comandas} comandasErro={comandasErro} onExcluirComanda={excluirComanda}
                   onSalvar={() => salvar(true)} onDesfazer={() => setDraft({})} ocupado={ocupado} mudarLinha={mudarLinha} setMudarLinha={setMudarLinha} />
               : <p className="vazio">Selecione uma linha na grade (Atualizar) e use duplo clique para editar.</p>}
           </div>

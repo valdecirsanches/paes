@@ -49,6 +49,19 @@ export const app = express();
 const origens = (process.env.CORS_ORIGIN || '').split(',').map((s) => s.trim()).filter(Boolean);
 app.use(cors({ origin: origens.length ? origens : true }));
 app.use(express.json({ limit: '6mb' })); // etiquetas em PNG/base64 vão para a ponte de impressão
+// Diagnóstico de instabilidade: pedido que demora mais de LENTO_MS (padrão 3 s) ou termina em 5xx vai para o log com a espera do pool do banco
+app.use('/api', (req, res, next) => {
+  const ini = Date.now();
+  res.on('finish', () => {
+    const ms = Date.now() - ini;
+    if (/^\/api\/(health|agente-tunel)/.test(req.originalUrl)) return;
+    if (ms >= Number(process.env.LENTO_MS || 3000) || res.statusCode >= 500) {
+      const p = pool.pool?._allConnections?.length ?? '?'; const f = pool.pool?._freeConnections?.length ?? '?'; const q = pool.pool?._connectionQueue?.length ?? '?';
+      console.warn(`[lento] ${new Date().toISOString()} ${req.method} ${req.originalUrl.slice(0, 120)} → ${res.statusCode} em ${ms} ms (banco: ${p} conexões, ${f} livres, ${q} na fila)`);
+    }
+  });
+  next();
+});
 
 // Agente de impressão (conecta de dentro para fora, autenticado pelo token do agente): antes de dispositivo/login/auditoria
 app.use('/api/agente-tunel', agenteTunelRoutes);

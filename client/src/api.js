@@ -1,3 +1,4 @@
+import { criaMonitor, passageiro } from './lib/conexao.js';
 // Número do dispositivo: cópia no armazenamento do site; vai em todo pedido (x-dispositivo) para o servidor restaurar o cookie se ele for apagado.
 const CHAVE_DISP = 'paes_dispositivo';
 export const guardaDispositivo = (c) => { try { if (c) localStorage.setItem(CHAVE_DISP, c); } catch { /* sem armazenamento */ } };
@@ -14,15 +15,60 @@ function req(method, path, body) {
   emAndamento.set(chave, p);
   return p;
 }
+// Saúde da conexão: pedidos lentos ou que falham por rede/5xx acendem o aviso "servidor instável" (AvisoConexao) e, quando volta, as telas recarregam.
+export const conexao = criaMonitor();
+let ultimoAviso = 'ok';
+const avisa = () => {
+  const e = conexao.estado();
+  if (e !== ultimoAviso) { ultimoAviso = e; window.dispatchEvent(new CustomEvent('conexao-estado', { detail: e })); }
+};
+let sondando = false;
+async function sondaSaude() { // com falha, pergunta ao /api/health a cada 4 s até o servidor responder
+  if (sondando) return; sondando = true;
+  try {
+    while (conexao.falhou()) {
+      await new Promise((r) => setTimeout(r, 4000));
+      try {
+        const c = new AbortController(); const t = setTimeout(() => c.abort(), 6000);
+        const r = await fetch('/api/health', { signal: c.signal }); clearTimeout(t);
+        const j = await r.json().catch(() => ({}));
+        if (r.ok && j.ok !== false && conexao.marcaOk()) { window.dispatchEvent(new Event('conexao-restaurada')); avisa(); }
+      } catch { /* continua sondando */ }
+    }
+  } finally { sondando = false; }
+}
+if (typeof window !== 'undefined') setInterval(avisa, 1000);
+const TEMPO_GET = 90000; const TEMPO_OUTROS = 180000; // evita ficar esperando para sempre: depois disso avisa em vez de deixar a tela em branco
 async function req1(method, path, body) {
+  for (let tentativa = 0; ; tentativa += 1) {
+    try { return await req0(method, path, body); } catch (e) {
+      if (method === 'GET' && tentativa === 0 && passageiro(e)) { await new Promise((r) => setTimeout(r, 1200)); continue; } // leitura: repete uma vez sozinha
+      throw e;
+    }
+  }
+}
+async function req0(method, path, body) {
   let res;
+  const id = conexao.inicio();
+  const ctl = new AbortController();
+  const limite = setTimeout(() => ctl.abort(), method === 'GET' ? TEMPO_GET : TEMPO_OUTROS);
   try {
     res = await fetch(`/api${path}`, {
       method,
+      signal: ctl.signal,
       headers: { 'Content-Type': 'application/json', ...(lerDispositivo() ? { 'x-dispositivo': lerDispositivo() } : {}) },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
-  } catch { throw Object.assign(new Error('Sem comunicação com o servidor (a API pode estar reiniciando). Tente de novo em instantes.'), { status: 0, rede: true }); }
+  } catch (e) {
+    clearTimeout(limite);
+    conexao.fim(id, false); avisa(); sondaSaude();
+    throw Object.assign(new Error(e?.name === 'AbortError' ? 'O servidor demorou demais para responder. Aguarde um instante e tente de novo.' : 'Sem comunicação com o servidor (a API pode estar reiniciando). Tente de novo em instantes.'), { status: 0, rede: true });
+  }
+  clearTimeout(limite);
+  const vivo = ![502, 503, 504].includes(res.status);
+  if (conexao.fim(id, vivo) === 'restaurada') window.dispatchEvent(new Event('conexao-restaurada'));
+  if (!vivo) sondaSaude();
+  avisa();
   const data = await res.json().catch(() => ({}));
   api.ultimoTiming = res.headers.get('server-timing') || '';
   if (path === '/dispositivo' && data.codigo) guardaDispositivo(data.codigo); // guarda a cópia do número
