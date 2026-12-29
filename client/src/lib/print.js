@@ -305,9 +305,9 @@ export function demonstrativoTexto(linhas, dataSaida, unidadeNome, usuario = '')
 
 /* ---------- Tabela de preços (u_produtos / u_clientes: botão "Tabela de preços") ---------- */
 const m2 = (v) => Number(v ?? 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 4 });
-export function tabelaPrecos(clienteNome, produtos) {
+export function tabelaPrecos(clienteNome, produtos, { titulo = 'TABELA DE PREÇOS' } = {}) {
   const linhas = [...produtos].sort((a, b) => String(a.descricao).localeCompare(String(b.descricao), 'pt-BR'));
-  const corpo = `<h1>LEV-PAO COMERCIO DE PAES LTDA</h1><h2>TABELA DE PREÇOS${clienteNome ? ` — ${esc(clienteNome)}` : ''}</h2>
+  const corpo = `<h1>LEV-PAO COMERCIO DE PAES LTDA</h1><h2>${esc(titulo)}${clienteNome ? ` — ${esc(clienteNome)}` : ''}</h2>
     <table><thead><tr><th>Código</th><th>Descrição do produto</th><th>UN</th><th class="d">Preço</th><th class="d">Cada</th></tr></thead><tbody>
     ${linhas.map((p) => `<tr><td>${esc(p.codigo)}</td><td>${esc(p.descricao)}</td><td>${esc(p.un)}</td><td class="d">${m2(p.preco)}</td><td class="d">${esc(p.divisor_basico)}</td></tr>`).join('')}
     </tbody></table><p class="rod">${esc(new Date().toLocaleString('pt-BR'))}</p>`;

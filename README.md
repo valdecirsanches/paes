@@ -1027,6 +1027,14 @@ As abas **Programação diária / Programação fixa / Reclamações** saíram d
 4. Chaves, layouts, certificado A3 e XMLs ficam no volume `dados` (sobrevivem às atualizações). Para a pasta de XML/PDF usar um caminho do host, troque o volume por um *bind mount*.
 5. O **agente de impressão** continua rodando no Windows (fora do Docker); aponte `AGENTE_URL`/`AGENTE_TOKEN` no `.env`. Pasta de rede dos XMLs (`NFE_ARQUIVOS_DIR`) precisa estar montada no container para a API enxergá-la.
 
+## Fase 538 — Outros › Reajuste tabela de preços (u_reajuste)
+
+- Tela como a do sistema antigo: clientes à esquerda (com busca), **Índice de reajuste (%)** e botões no meio, tabela do cliente à direita (código, descrição, preço, cada, un; com o índice digitado mostra a coluna **Reajustado** como prévia).
+- **Aplicar o reajuste na tabela atual:** `preco = preco × (1 + índice/100)` em todos os produtos do cliente (`tb_produtos.id_cliente`), com confirmação. **Cancelar o reajuste aplicado**, **Imprimir tabela atual / com reajuste** (A4, "TABELA DE PREÇOS ATUAL" / "REAJUSTADA") e **Exportar** (Excel; com o índice digitado inclui o preço reajustado).
+- **Diferença para o antigo:** cada aplicação é registrada em `tb_reajuste_precos` (criada sozinha) e o cancelamento devolve o **preço anterior exato** (só dos produtos cujo preço não mudou depois). O antigo dividia pelo índice digitado, e errava com índice de um dígito (5 → ÷1,5) e deixava centavos de diferença. Reajuste feito no sistema antigo (sem registro): o Cancelar pede o índice e divide por `1 + índice/100`.
+- Aceita índice de -90% a 500% (negativo = redução), 3 casas. Todas as gravações passam pela auditoria.
+- Testado com MySQL (MariaDB) de teste: aplicar, prévia, cancelar preservando alteração manual, cancelar sem registro e exportar.
+
 ## Fase 537 — Agente 1.9.1: impressão por imagem sem a janela "Preparando trabalho de impressão..."
 
 - A impressão por imagem do driver do Windows (DANFE em A4 e etiquetas) usava o controlador padrão do .NET, que abre na tela a janela "Preparando trabalho de impressão..." com "Cancelar impressão"; no DANFE (A4, imagem grande) ela ficava aberta e atrasava o envio. Agora usa `StandardPrintController` (sem janela). O nome do trabalho na fila continua `PaesEtiqueta-xxxx` (é o mesmo para DANFE e etiquetas).

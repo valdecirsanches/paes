@@ -14,6 +14,7 @@ import Extras from './screens/Extras.jsx';
 import { ligaCaixaAlta } from './lib/caixaAlta.js';
 import ExtrasBaixa from './screens/ExtrasBaixa.jsx';
 import RelatorioNfes from './screens/RelatorioNfes.jsx';
+import Reajuste from './screens/Reajuste.jsx';
 import DiferencaIcms from './screens/DiferencaIcms.jsx';
 import NfsConfirmadas from './screens/NfsConfirmadas.jsx';
 import Faturamento from './screens/Faturamento.jsx';
@@ -78,6 +79,7 @@ const TELAS = {
   aparencia: { titulo: 'Aparência', Tela: Aparencia },
   funcionarios: { titulo: 'Cadastro de funcionários', Tela: Funcionarios },
   relnfes: { titulo: 'Relatório de NFEs', Tela: RelatorioNfes },
+  reajuste: { titulo: 'Reajuste tabela de preços', Tela: Reajuste },
   difIcms: { titulo: 'Diferença de ICMS', Tela: DiferencaIcms },
   relnfce: { titulo: 'Relatório de NFC-e', Tela: RelatorioNfce },
   cupomfiscal: { titulo: 'Cupom Fiscal (PDV)', Tela: CupomFiscal },
@@ -92,7 +94,7 @@ const MENUS = [
   { id: 'prog', rotulo: 'Programação', icone: '🗓️', itens: [['dashboard', 'Dashboard', '📊'], ['diaria', 'Fixa/Diária', '📋'], ['conflitos', 'Verificar problemas de programação', '🔎'], ['mercadorias', 'Mercadorias', '🛒'], ['producao', 'Produção', '🥖'], ['itinerario', 'Itinerário', '🧭'], ['cargas', 'Cargas', '🚚'], ['reclamacoes', 'Reclamações', '💬']] },
   { id: 'fat', rotulo: 'Faturamento', icone: '💳', itens: [['faturamento', 'Faturamento', '💳'], ['comandas', 'Controle de comandas', '🧾'], ['cupomfiscal', 'Cupom Fiscal (PDV)', '🧾'], ['relnfce', 'Relatório de NFC-e', '📊'], ['nfe', 'NFe', '📑'], ['tributos', 'Tributos', '🏷️'], ['quitacao', 'Quitação', '💰']] },
   { id: 'cad', rotulo: 'Cadastros', icone: '👥', itens: [['clientes', 'Clientes', '🏢'], ['produtos', 'Produtos', '🍞'], ['funcionarios', 'Funcionários', '🧑‍🍳'], ['usuarios', 'Usuários', '🔑']] },
-  { id: 'outros', rotulo: 'Outros', icone: '📦', itens: [['extrasbaixa', 'Pedidos extras', '🛍'], ['relnfes', 'Relatório de NFEs', '📊'], ['difIcms', 'Diferença de ICMS', '🧮'], ['nfsconf', 'Leitura de NFs confirmadas', '📥'], ['configfiscal', 'Configuração Fiscal', '⚙️'], ['configwhatsapp', 'Configuração WhatsApp', '💬'], ['acessoremoto', 'Acesso remoto', '🖥']] },
+  { id: 'outros', rotulo: 'Outros', icone: '📦', itens: [['extrasbaixa', 'Pedidos extras', '🛍'], ['relnfes', 'Relatório de NFEs', '📊'], ['reajuste', 'Reajuste tabela de preços', '💲'], ['difIcms', 'Diferença de ICMS', '🧮'], ['nfsconf', 'Leitura de NFs confirmadas', '📥'], ['configfiscal', 'Configuração Fiscal', '⚙️'], ['configwhatsapp', 'Configuração WhatsApp', '💬'], ['acessoremoto', 'Acesso remoto', '🖥']] },
   { id: 'ferr', rotulo: 'Ferramentas', icone: '🛠️', itens: [['impressoras', 'Configurar impressoras', '🖨️'], ['instalar', 'Instalar agente de impressão', '⬇️'], ['dispositivos', 'Dispositivos autorizados', '🖥'], ['auditoria', 'Auditoria', '🕵️'], ['telaprincipal', 'Imagem da tela principal', '🖼'], ['vozassistente', 'Voz do assistente', '🔊'], ['backup', 'Backup e restauração', '💾'], ['aparencia', 'Aparência (cores)', '🎨']] },
 ];
 // telas em que o texto digitado vai sempre em MAIÚSCULAS (Diária/Fixa e Cadastros)
