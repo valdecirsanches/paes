@@ -1027,6 +1027,10 @@ As abas **Programação diária / Programação fixa / Reclamações** saíram d
 4. Chaves, layouts, certificado A3 e XMLs ficam no volume `dados` (sobrevivem às atualizações). Para a pasta de XML/PDF usar um caminho do host, troque o volume por um *bind mount*.
 5. O **agente de impressão** continua rodando no Windows (fora do Docker); aponte `AGENTE_URL`/`AGENTE_TOKEN` no `.env`. Pasta de rede dos XMLs (`NFE_ARQUIVOS_DIR`) precisa estar montada no container para a API enxergá-la.
 
+## Fase 539 — Reajuste de preços só para clientes ativos
+
+- Em Outros › Reajuste tabela de preços a lista mostra só clientes **ativos** (`tb_clientes.ativo <> 'INATIVO'`) e o servidor recusa aplicar/cancelar reajuste em cliente inativo.
+
 ## Fase 538 — Outros › Reajuste tabela de preços (u_reajuste)
 
 - Tela como a do sistema antigo: clientes à esquerda (com busca), **Índice de reajuste (%)** e botões no meio, tabela do cliente à direita (código, descrição, preço, cada, un; com o índice digitado mostra a coluna **Reajustado** como prévia).

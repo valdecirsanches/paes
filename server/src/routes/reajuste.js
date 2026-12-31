@@ -11,8 +11,10 @@ const router = Router();
 const quem = (req) => String(req.user?.usuario ?? '').slice(0, 60);
 const SQL_TAB = 'select id, codigo, descricao, preco, divisor_basico, un from tb_produtos where id_cliente = ? order by descricao';
 
+// Clientes INATIVOS não aparecem e não podem ter a tabela reajustada/cancelada (tb_clientes.ativo = 'INATIVO')
+const SQL_CLI_ATIVO = "coalesce(ativo, 'ATIVO') <> 'INATIVO'";
 router.get('/clientes', async (_req, res) => {
-  const [rows] = await pool.query('select id, codigo, razao_social from tb_clientes order by razao_social');
+  const [rows] = await pool.query(`select id, codigo, razao_social from tb_clientes where ${SQL_CLI_ATIVO} order by razao_social`);
   res.json(rows);
 });
 
@@ -60,8 +62,8 @@ router.post('/clientes/:id/aplicar', async (req, res) => {
   const indice = indiceValido(req.body?.indice);
   await garanteTabela(pool);
   const r = await tx(async (c) => {
-    const [[cli]] = await c.query('select id from tb_clientes where id = ?', [id]);
-    if (!cli) throw notFound('Cliente');
+    const [[cli]] = await c.query(`select id from tb_clientes where id = ? and ${SQL_CLI_ATIVO}`, [id]);
+    if (!cli) throw invalid('Cliente inexistente ou inativo: o reajuste só vale para clientes ativos.');
     const [antes] = await c.query('select id, preco from tb_produtos where id_cliente = ? for update', [id]);
     if (!antes.length) throw invalid('Este cliente não tem produtos na tabela de preços.');
     await c.query('update tb_produtos set preco = preco * (1 + cast(? as decimal(12,6)) / 100) where id_cliente = ?', [String(indice), id]);
@@ -81,8 +83,8 @@ router.post('/clientes/:id/cancelar', async (req, res) => {
   const id = idValido(req.params.id, 'Cliente');
   await garanteTabela(pool);
   const out = await tx(async (c) => {
-    const [[cli]] = await c.query('select id from tb_clientes where id = ?', [id]);
-    if (!cli) throw notFound('Cliente');
+    const [[cli]] = await c.query(`select id from tb_clientes where id = ? and ${SQL_CLI_ATIVO}`, [id]);
+    if (!cli) throw invalid('Cliente inexistente ou inativo: o cancelamento só vale para clientes ativos.');
     const [[ult]] = await c.query('select lote, indice from tb_reajuste_precos where id_cliente = ? and desfeito_em is null order by id desc limit 1', [id]);
     if (ult) {
       const [[tot]] = await c.query('select count(*) n from tb_reajuste_precos where lote = ?', [ult.lote]);
